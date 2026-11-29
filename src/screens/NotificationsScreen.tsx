@@ -20,15 +20,32 @@ import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeade
 import { useProfile } from '../hooks/useProfile';
 import { UPCOMING_HIGHLIGHTS, DiscoverMatchup } from '../constants/discoverData';
 import { useAppNavigation } from '../navigation/NavigationContext';
+import { navigateToMatch } from '../navigation/navHelpers';
+import { streamingApiService } from '../services/streamingApiService';
 
 export const NotificationsScreen: React.FC = () => {
   const { goBack, navigate, switchTab } = useAppNavigation();
   const { profile, toggleMatchReminder } = useProfile();
 
-  // Find reminder matchups
-  const reminderMatches: DiscoverMatchup[] = UPCOMING_HIGHLIGHTS.filter(m =>
-    profile.matchReminderIds.includes(m.id)
-  );
+  // Resolve reminder matchups across persisted snapshots, live/upcoming caches, and highlights
+  const reminderMatches: DiscoverMatchup[] = React.useMemo(() => {
+    const ids = profile.matchReminderIds || [];
+    if (ids.length === 0) return [];
+
+    const dynamicPool = [
+      ...streamingApiService.getCachedLiveMatches(),
+      ...streamingApiService.getCachedUpcomingMatches(),
+    ].map(m => streamingApiService.convertLiveMatchToMatchup(m));
+
+    return ids
+      .map(id => {
+        if (profile.matchRemindersMeta?.[id]) return profile.matchRemindersMeta[id];
+        const cached = dynamicPool.find(m => m.id === id);
+        if (cached) return cached;
+        return UPCOMING_HIGHLIGHTS.find(m => m.id === id) || null;
+      })
+      .filter((m): m is DiscoverMatchup => Boolean(m));
+  }, [profile.matchReminderIds, profile.matchRemindersMeta]);
 
   return (
     <View style={styles.root}>
@@ -59,12 +76,7 @@ export const NotificationsScreen: React.FC = () => {
               key={match.id}
               activeOpacity={0.8}
               style={styles.reminderCard}
-              onPress={() => {
-                navigate({
-                  name: 'MatchDetails',
-                  params: { matchup: match },
-                });
-              }}
+              onPress={() => navigateToMatch(navigate, match)}
             >
               <View style={styles.bellIconBox}>
                 <BellRing size={20} color="#7952FC" strokeWidth={2.4} />
@@ -76,7 +88,9 @@ export const NotificationsScreen: React.FC = () => {
                   {match.homeTeam.name} vs {match.awayTeam.name}
                 </Text>
                 <Text style={styles.timeLabel}>
-                  {match.kickoffDate} • {match.kickoffTime}
+                  {[match.kickoffDate, (match.kickoffTime || '').replace(/\s*\(EAT\)/i, '').trim()]
+                    .filter(Boolean)
+                    .join(' • ')}
                 </Text>
               </View>
 
@@ -85,7 +99,7 @@ export const NotificationsScreen: React.FC = () => {
                 style={styles.removeBtn}
                 onPress={e => {
                   e.stopPropagation();
-                  toggleMatchReminder(match.id);
+                  toggleMatchReminder(match);
                 }}
               >
                 <Trash2 size={16} color="#A098B5" strokeWidth={2} />

@@ -522,7 +522,7 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
             <TouchableOpacity
               activeOpacity={0.85}
               style={[styles.remindMePill, isReminderSet && styles.remindMePillActive]}
-              onPress={() => toggleMatchReminder(activeMatch.id)}
+              onPress={() => toggleMatchReminder(activeMatch)}
             >
               {isReminderSet ? (
                 <BellRing size={15} color="#FFFFFF" strokeWidth={2.4} />

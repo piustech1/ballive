@@ -13,21 +13,48 @@ import { ArrowLeft, Bell, BellRing, Calendar } from 'lucide-react-native';
 import Colors from '../../../theme/colors';
 import { SecondaryScreenHeader } from '../../../components/common/SecondaryScreenHeader';
 import { TeamCrest } from '../../../components/common/TeamCrest';
-import { UPCOMING_HIGHLIGHTS } from '../../../constants/discoverData';
+import { DiscoverMatchup, UPCOMING_HIGHLIGHTS } from '../../../constants/discoverData';
+import type { LiveMatch } from '../../../constants/mockData';
+import { streamingApiService } from '../../../services/streamingApiService';
 
 interface MatchRemindersModalProps {
   visible: boolean;
   matchReminderIds: string[];
-  onToggleReminder: (matchId: string) => void;
+  matchRemindersMeta?: Record<string, DiscoverMatchup>;
+  onToggleReminder: (matchOrId: string | DiscoverMatchup | LiveMatch) => void;
   onClose: () => void;
 }
 
 export const MatchRemindersModal: React.FC<MatchRemindersModalProps> = ({
   visible,
   matchReminderIds,
+  matchRemindersMeta,
   onToggleReminder,
   onClose,
 }) => {
+  const fixtureList = React.useMemo(() => {
+    const byId = new Map<string, DiscoverMatchup>();
+    if (matchRemindersMeta) {
+      Object.values(matchRemindersMeta).forEach(m => {
+        if (m?.id) byId.set(m.id, m);
+      });
+    }
+    streamingApiService
+      .getCachedUpcomingMatches()
+      .filter(m => m.status === 'UPCOMING')
+      .slice(0, 12)
+      .forEach(m => {
+        const converted = streamingApiService.convertLiveMatchToMatchup(m);
+        if (!byId.has(converted.id)) {
+          byId.set(converted.id, converted);
+        }
+      });
+    UPCOMING_HIGHLIGHTS.forEach(m => {
+      if (!byId.has(m.id)) byId.set(m.id, m);
+    });
+    return Array.from(byId.values());
+  }, [matchRemindersMeta, visible]);
+
   return (
     <Modal
       visible={visible}
@@ -50,7 +77,7 @@ export const MatchRemindersModal: React.FC<MatchRemindersModalProps> = ({
         >
           <Text style={styles.sectionHeading}>UPCOMING FIXTURES</Text>
 
-          {UPCOMING_HIGHLIGHTS.map(matchup => {
+          {fixtureList.map(matchup => {
             const isReminderSet = matchReminderIds.includes(matchup.id);
 
             return (
@@ -104,12 +131,12 @@ export const MatchRemindersModal: React.FC<MatchRemindersModalProps> = ({
                 {/* Card Footer: Venue & Reminder Action */}
                 <View style={styles.cardFooter}>
                   <Text style={styles.venueText} numberOfLines={1}>
-                    📍 {matchup.venue}
+                    📍 {matchup.venue || 'Stadium Broadcast'}
                   </Text>
 
                   <TouchableOpacity
                     style={[styles.reminderBtn, isReminderSet && styles.reminderBtnActive]}
-                    onPress={() => onToggleReminder(matchup.id)}
+                    onPress={() => onToggleReminder(matchup)}
                     activeOpacity={0.75}
                     accessibilityRole="button"
                     accessibilityLabel={isReminderSet ? 'Cancel reminder' : 'Set reminder'}

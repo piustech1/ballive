@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag name (e.g. v2.8.9)'
+        description: 'Release tag name (e.g. v2.8.10)'
         required: false
-        default: 'v2.8.9'
+        default: 'v2.8.10'
   release:
     types: [published]
 
@@ -78,16 +78,15 @@ jobs:
       - name: 🚀 Publish BALLIVE.apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.9') }}
-          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.9' }} — Profile UI, 15-Player Avatars, Category Matches & Official League Banners"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.10') }}
+          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.10' }} — Upcoming Match Curved Hero Redesign, Minimal Probability Bar & Bookmark/Reminder Fixes"
           body: |
-            ## 🚀 BALLIVE v2.8.9 — Profile UI Polish, 15-Player Avatar Selector, Stream Reliability & League Artwork
+            ## 🚀 BALLIVE v2.8.10 — Upcoming Match Details Hero Redesign & Reliability Fixes
 
-            - 🎨 **Profile UI & Player Avatar Selector**: Subtle corner-curved header, removed `24h` time format pill, solid dual-tone filled row icons & flat monochrome counters, plus a full-screen 15-player portrait `AvatarPickerModal` with vibrant discs.
-            - 🔖 **Saved Page Cleanup**: Zero pre-populated mock follows by default with legacy cleanup on load.
-            - 📡 **Live Stream Auto-Eviction & Timeout Guards**: Removes finished broadcasts within ~1 minute, stops masking empty direct DAG fixtures with 24/7 channels, and replaces infinite spinners with an explicit offline/retry state.
-            - 🗂️ **Homepage Category Routing**: Tapping Homepage Category tiles opens `CategoryMatchesScreen` showing strictly filtered Live & Upcoming matches (`All` / `Live` / `Upcoming`).
-            - 🏆 **Official League Banners & Resolvers**: Bundled 16 official competition banners under `assets/images/thumbnails/`, added `rugby` (`Top 14`) support, and fixed competition/sport classification collisions (`Malaysia Super League`, `K League`, `Liga Femenina`, `NCAAW`).
+            - 🖼️ **Continuous Curved Match-Image Hero**: Removed the separate player header on upcoming matches and extended match-specific artwork edge-to-edge behind the status bar and notch with a smooth SVG inward-curving bottom edge and floating Back/Share controls.
+            - 🎯 **Aspect-Preserving Artwork & Cache Parity**: Prevented over-zooming/cropping of team crests inside hero thumbnails and aligned TheSportsDB `event_${id}` cache keys so cards and details match identically.
+            - 📊 **Minimal Win Probability Bar**: Removed the enclosing card, title, subtitle, and source attribution on upcoming matches, placing the compact probability bar directly on `#0E0D14` beneath an unboxed matchup & kickoff identity strip.
+            - 🔖 **Bookmark & Kickoff Reminder Fixes**: Fixed dynamic fixture saving (`SavedMatchesService.toMatchRecord`), added full match/kickoff snapshot persistence for notifications & `MatchRemindersModal`, and isolated upcoming vs live route states.
 
             ### 📱 Download & Install
             1. Download `BALLIVE.apk` below directly to your Android device.
@@ -96,8 +95,8 @@ jobs:
             ### 🔍 Build Information
             - **Application Name**: BALLIVE
             - **Application ID**: `com.piustech.ballive`
-            - **Version**: 2.8.9
-            - **Version Code**: 64
+            - **Version**: 2.8.10
+            - **Version Code**: 65
             - **Target Android Version**: Android 14 (API 34)
             - **Compile SDK**: Android 15 (API 35)
             - **Architecture**: Universal (arm64-v8a, armeabi-v7a, x86, x86_64)

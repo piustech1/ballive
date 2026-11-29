@@ -293,7 +293,7 @@ export const DiscoverScreen: React.FC = () => {
 
   const handleReminderToggle = useCallback(
     (matchup: DiscoverMatchup) => {
-      toggleMatchReminder(matchup.id);
+      toggleMatchReminder(matchup);
     },
     [toggleMatchReminder]
   );

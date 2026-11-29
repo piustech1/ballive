@@ -43,6 +43,11 @@ export interface MatchArtworkBackgroundProps {
   competitionLogo?: string;
   originalArtworkUrl?: string | null;
   featured?: boolean;
+  disableBorderRadius?: boolean;
+  preserveAspectComposition?: boolean;
+  emblemsTopInset?: number;
+  emblemsBottomInset?: number;
+  topScrim?: boolean;
   style?: StyleProp<ViewStyle>;
   imageStyle?: StyleProp<ImageStyle>;
   children?: React.ReactNode;
@@ -61,6 +66,11 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = ({
   competitionLogo,
   originalArtworkUrl,
   featured = false,
+  disableBorderRadius = false,
+  preserveAspectComposition = false,
+  emblemsTopInset,
+  emblemsBottomInset,
+  topScrim = false,
   style,
   imageStyle,
   children,
@@ -71,14 +81,31 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = ({
   );
 
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
+  const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
+  const [boxSize, setBoxSize] = useState<{ width: number; height: number } | null>(null);
 
   // Reset load states when original artwork URL changes
   useEffect(() => {
     setImageLoadFailed(false);
+    setNaturalSize(null);
   }, [originalArtworkUrl]);
 
   // Determine whether to show overlay genuine artwork
   const shouldUseOriginal = isOriginalGenuine && !imageLoadFailed;
+
+  // Determine whether an original remote poster would be overly cropped under `cover`
+  const needsContainLayer = useMemo(() => {
+    if (!preserveAspectComposition || !shouldUseOriginal || !naturalSize || !boxSize) {
+      return false;
+    }
+    if (naturalSize.width <= 0 || naturalSize.height <= 0 || boxSize.width <= 0 || boxSize.height <= 0) {
+      return false;
+    }
+    const natRatio = naturalSize.width / naturalSize.height;
+    const boxRatio = boxSize.width / boxSize.height;
+    // Prevent aggressive zooming (>20% horizontal crop on panoramic art or severe vertical slice on tall art)
+    return natRatio / boxRatio > 1.2 || boxRatio / natRatio > 1.28;
+  }, [preserveAspectComposition, shouldUseOriginal, naturalSize, boxSize]);
 
   // 2. Resolve league-specific fallback background artwork
   const fallbackSource = useMemo(() => {
@@ -94,11 +121,28 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = ({
     return teamEmblemService.resolveRemoteUrl(awayTeamId, awayCrest, awayTeamName, sport) || DEFAULT_CREST;
   }, [awayCrest, awayTeamId, awayTeamName, sport]);
 
-  // Enlarge fallback emblems from 52 to 68-72 (and 76 on featured cards)
-  const emblemSize = featured ? 76 : 68;
+  // Enlarge fallback emblems cleanly for cards and hero banners
+  const emblemSize = featured ? 76 : preserveAspectComposition ? 74 : 68;
 
   return (
-    <View style={[styles.container, style]}>
+    <View
+      style={[
+        styles.container,
+        disableBorderRadius && { borderRadius: 0 },
+        style,
+      ]}
+      onLayout={e => {
+        if (!preserveAspectComposition) return;
+        const { width, height } = e.nativeEvent.layout;
+        if (width > 0 && height > 0) {
+          setBoxSize(prev =>
+            prev && Math.abs(prev.width - width) <= 1 && Math.abs(prev.height - height) <= 1
+              ? prev
+              : { width, height }
+          );
+        }
+      }}
+    >
       {/* ── BASE LAYER: DEDICATED LEAGUE / SPORT FALLBACK ARTWORK ── */}
       <Image
         source={fallbackSource}
@@ -108,7 +152,16 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = ({
 
       {/* ── EMBLEMS OVERLAY ON FALLBACK THUMBNAIL (Home Left, Away Right) ── */}
       {!shouldUseOriginal ? (
-        <View style={[StyleSheet.absoluteFillObject, styles.emblemsContainer]} pointerEvents="none">
+        <View
+          style={[
+            StyleSheet.absoluteFillObject,
+            styles.emblemsContainer,
+            preserveAspectComposition && { paddingHorizontal: 28 },
+            emblemsTopInset !== undefined && { paddingTop: emblemsTopInset },
+            emblemsBottomInset !== undefined && { paddingBottom: emblemsBottomInset },
+          ]}
+          pointerEvents="none"
+        >
           {/* Left Slot: Home Team Emblem */}
           <View style={styles.leftEmblemSlot}>
             <TeamCrest
@@ -135,22 +188,81 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = ({
 
       {/* ── OVERLAY LAYER: ORIGINAL GENUINE EVENT ARTWORK (When available & loaded) ── */}
       {shouldUseOriginal && originalArtworkUrl ? (
-        <Image
-          source={{ uri: originalArtworkUrl }}
-          style={[
-            StyleSheet.absoluteFillObject,
-            styles.originalImage,
-            imageStyle,
-          ]}
-          resizeMode="cover"
-          onError={() => setImageLoadFailed(true)}
-        />
+        needsContainLayer ? (
+          <>
+            {/* Ambient edge fill behind notch/status bar & bottom curve so zero letterbox bars appear */}
+            <Image
+              source={{ uri: originalArtworkUrl }}
+              style={[StyleSheet.absoluteFillObject, styles.originalImage, { opacity: 0.3 }]}
+              resizeMode="cover"
+              blurRadius={14}
+            />
+            <View
+              style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(14, 10, 22, 0.36)' }]}
+              pointerEvents="none"
+            />
+            <Image
+              source={{ uri: originalArtworkUrl }}
+              style={[
+                {
+                  position: 'absolute',
+                  left: 0,
+                  right: 0,
+                  top: Math.round((emblemsTopInset || 0) * 0.25),
+                  bottom: Math.round((emblemsBottomInset || 0) * 0.25),
+                },
+                imageStyle,
+              ]}
+              resizeMode="contain"
+              onLoad={e => {
+                const src = e.nativeEvent?.source;
+                if (src?.width && src?.height) {
+                  setNaturalSize({ width: src.width, height: src.height });
+                }
+              }}
+              onError={() => setImageLoadFailed(true)}
+            />
+          </>
+        ) : (
+          <Image
+            source={{ uri: originalArtworkUrl }}
+            style={[
+              StyleSheet.absoluteFillObject,
+              styles.originalImage,
+              imageStyle,
+            ]}
+            resizeMode="cover"
+            onLoad={e => {
+              const src = e.nativeEvent?.source;
+              if (src?.width && src?.height) {
+                setNaturalSize({ width: src.width, height: src.height });
+              }
+            }}
+            onError={() => setImageLoadFailed(true)}
+          />
+        )
       ) : null}
+
+      {/* Top status-bar & navigation button readability feather for full-bleed heroes */}
+      {topScrim && (
+        <LinearGradient
+          colors={['rgba(14, 10, 22, 0.56)', 'rgba(14, 10, 22, 0.14)', 'transparent']}
+          locations={[0, 0.48, 1]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.topScrimGradient}
+          pointerEvents="none"
+        />
+      )}
 
       {/* Subtle bottom vignette to ensure card text and live scores remain razor-sharp */}
       <LinearGradient
-        colors={['transparent', 'rgba(14, 10, 22, 0.62)']}
-        start={{ x: 0, y: 0.55 }}
+        colors={
+          preserveAspectComposition
+            ? ['transparent', 'rgba(14, 10, 22, 0.34)']
+            : ['transparent', 'rgba(14, 10, 22, 0.62)']
+        }
+        start={{ x: 0, y: preserveAspectComposition ? 0.68 : 0.55 }}
         end={{ x: 0, y: 1 }}
         style={StyleSheet.absoluteFillObject}
         pointerEvents="none"
@@ -178,6 +290,13 @@ const styles = StyleSheet.create({
   originalImage: {
     width: '100%',
     height: '100%',
+  },
+  topScrimGradient: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '38%',
   },
   emblemsContainer: {
     flexDirection: 'row',

@@ -18,6 +18,7 @@ export interface WinProbabilityBarProps {
   sport?: string;
   probabilityData?: WinProbabilityResult | null;
   isLoading?: boolean;
+  minimal?: boolean;
   onHomePress?: () => void;
   onAwayPress?: () => void;
 }
@@ -32,6 +33,7 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
   sport = 'soccer',
   probabilityData,
   isLoading = false,
+  minimal = false,
   onHomePress,
   onAwayPress,
 }) => {
@@ -60,24 +62,26 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
   const isTwoWay = Boolean(probabilityData?.isTwoWay);
 
   return (
-    <View style={styles.cardContainer}>
-      {/* ── 1. HEADER (Strictly matching reference "LIVE WIN PROBABILITY / EXPLAINER") ── */}
-      <View style={styles.headerRow}>
-        <View style={styles.headerTitleGroup}>
-          <Text style={styles.headerTitle}>LIVE WIN PROBABILITY</Text>
-          <Text style={styles.headerSubtitle}>E X P L A I N E R</Text>
+    <View style={minimal ? styles.minimalContainer : styles.cardContainer}>
+      {/* ── 1. HEADER (Shown only in full card mode, omitted in minimal mode) ── */}
+      {!minimal && (
+        <View style={styles.headerRow}>
+          <View style={styles.headerTitleGroup}>
+            <Text style={styles.headerTitle}>LIVE WIN PROBABILITY</Text>
+            <Text style={styles.headerSubtitle}>E X P L A I N E R</Text>
+          </View>
         </View>
-      </View>
+      )}
 
       {/* ── 2. PROBABILITY BAR OR FALLBACK STATE ── */}
       {isLoading ? (
-        <View style={styles.loadingContainer}>
+        <View style={[styles.loadingContainer, minimal && styles.minimalBarHeight]}>
           <ActivityIndicator size="small" color="#A58BFC" />
           <Text style={styles.loadingText}>Calculating match probability...</Text>
         </View>
       ) : isAvailable ? (
-        <View style={styles.barOuterWrapper}>
-          <View style={styles.barContainer}>
+        <View style={minimal ? undefined : styles.barOuterWrapper}>
+          <View style={[styles.barContainer, minimal && styles.barContainerMinimal]}>
             {/* Home Segment */}
             <TouchableOpacity
               activeOpacity={onHomePress ? 0.8 : 1}
@@ -95,7 +99,7 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
                   teamId={homeTeamId}
                   teamName={homeTeamName}
                   sport={sport}
-                  size={28}
+                  size={minimal ? 26 : 28}
                   containerStyle={styles.crestContainer}
                 />
               </View>
@@ -139,7 +143,7 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
                   teamId={awayTeamId}
                   teamName={awayTeamName}
                   sport={sport}
-                  size={28}
+                  size={minimal ? 26 : 28}
                   containerStyle={styles.crestContainer}
                 />
               </View>
@@ -148,18 +152,20 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
         </View>
       ) : (
         /* Clean, authentic unavailable state without fabricating numbers */
-        <View style={styles.unavailableContainer}>
+        <View style={[styles.unavailableContainer, minimal && styles.unavailableMinimal]}>
           <View style={styles.unavailableRow}>
             <BarChart3 size={15} color="#A098B5" strokeWidth={2} style={styles.unavailableIcon} />
-            <Text style={styles.unavailableText}>
-              Live win probability calculating or unavailable for this fixture
+            <Text style={styles.unavailableText} numberOfLines={1}>
+              {minimal
+                ? 'Win probability unavailable for this fixture'
+                : 'Live win probability calculating or unavailable for this fixture'}
             </Text>
           </View>
         </View>
       )}
 
-      {/* Provider Attribution Subtitle */}
-      {isAvailable && probabilityData?.provider && (
+      {/* Provider Attribution Subtitle (Omitted in minimal mode) */}
+      {!minimal && isAvailable && probabilityData?.provider && (
         <View style={styles.providerRow}>
           <Text style={styles.providerText}>
             Source: {probabilityData.provider}
@@ -177,6 +183,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 14,
+    marginHorizontal: 16,
+    marginBottom: 12,
+  },
+  minimalContainer: {
     marginHorizontal: 16,
     marginBottom: 12,
   },
@@ -215,6 +225,14 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#161224',
     alignItems: 'stretch',
+  },
+  barContainerMinimal: {
+    height: 42,
+    borderRadius: 10,
+  },
+  minimalBarHeight: {
+    height: 42,
+    borderRadius: 10,
   },
   segment: {
     flexDirection: 'row',
@@ -276,6 +294,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.06)',
+  },
+  unavailableMinimal: {
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 0,
+    backgroundColor: '#161224',
   },
   unavailableRow: {
     flexDirection: 'row',

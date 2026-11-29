@@ -363,6 +363,7 @@ export const ProfileScreen: React.FC = () => {
       <MatchRemindersModal
         visible={remindersModalVisible}
         matchReminderIds={profile.matchReminderIds}
+        matchRemindersMeta={profile.matchRemindersMeta}
         onToggleReminder={toggleMatchReminder}
         onClose={() => setRemindersModalVisible(false)}
       />

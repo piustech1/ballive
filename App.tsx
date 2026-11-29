@@ -28,7 +28,7 @@ import {
 import { startupPreloader } from './src/services/startupPreloader';
 
 const AppContent: React.FC = () => {
-  const { currentRoute, activeTab, switchTab, isFullscreen } = useAppNavigation();
+  const { currentRoute, activeTab, switchTab, isFullscreen, stack } = useAppNavigation();
 
   React.useEffect(() => {
     startupPreloader.warmCoreAssetsOnStartup();
@@ -67,14 +67,14 @@ const AppContent: React.FC = () => {
       case 'LiveStreamDetails':
         return (
           <LiveStreamDetailsScreen
-            key={currentRoute.params.match.id}
+            key={`live-${currentRoute.params.match.id}-${stack.length}`}
             match={currentRoute.params.match}
           />
         );
       case 'MatchDetails':
         return (
           <MatchDetailsScreen
-            key={currentRoute.params.matchup.id}
+            key={`match-${currentRoute.params.matchup.id}-${stack.length}`}
             matchup={currentRoute.params.matchup}
           />
         );

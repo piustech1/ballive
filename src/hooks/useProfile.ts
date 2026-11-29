@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { ProfileStorage, UserProfileData } from '../services/profileStorage';
-import type { DiscoverCompetition, PopularLeague, PopularTeam } from '../constants/discoverData';
+import type { DiscoverCompetition, DiscoverMatchup, PopularLeague, PopularTeam } from '../constants/discoverData';
+import type { LiveMatch } from '../constants/mockData';
 
 export const useProfile = () => {
   const [profile, setProfile] = useState<UserProfileData>(() => ProfileStorage.getProfile());
@@ -27,7 +28,8 @@ export const useProfile = () => {
     isTeamFollowed: (teamOrId: string | PopularTeam) => ProfileStorage.isTeamFollowed(teamOrId),
     isLeagueFollowed: (leagueOrId: string | DiscoverCompetition | PopularLeague) =>
       ProfileStorage.isLeagueFollowed(leagueOrId),
-    toggleMatchReminder: (matchId: string) => ProfileStorage.toggleMatchReminder(matchId),
+    toggleMatchReminder: (matchOrId: string | DiscoverMatchup | LiveMatch) =>
+      ProfileStorage.toggleMatchReminder(matchOrId),
     toggleSaveMatch: (matchId: string) => ProfileStorage.toggleSaveMatch(matchId),
   };
 };

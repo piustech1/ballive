@@ -268,31 +268,34 @@ class SavedMatchesService {
   }
 
   private toMatchRecord(match: DiscoverMatchup | LiveMatch): SavedMatchRecord {
-    const isLiveMatch = 'homeBadge' in match || 'streamUrl' in match;
+    const isDiscoverShape =
+      typeof (match as any).homeTeam === 'object' && (match as any).homeTeam !== null;
 
-    if (isLiveMatch) {
+    if (!isDiscoverShape) {
       const lm = match as LiveMatch;
+      const homeName = typeof lm.homeTeam === 'string' ? lm.homeTeam : 'Home Team';
+      const awayName = typeof lm.awayTeam === 'string' ? lm.awayTeam : 'Away Team';
       return {
         id: lm.id,
         competition: lm.competition || 'Sports Match',
         competitionLogo: lm.competitionLogo,
         sport: lm.sport || 'soccer',
         homeTeam: {
-          id: `team-${lm.homeTeam.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-          name: lm.homeTeam,
+          id: `team-${homeName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+          name: homeName,
           crestUrl: lm.homeBadge,
           score: lm.score?.home,
         },
         awayTeam: {
-          id: `team-${lm.awayTeam.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-          name: lm.awayTeam,
+          id: `team-${awayName.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+          name: awayName,
           crestUrl: lm.awayBadge,
           score: lm.score?.away,
         },
         status: lm.status || (lm.isLive ? 'LIVE' : 'UPCOMING'),
         minute: lm.minute,
         playTime: lm.playTime,
-        kickoffDate: lm.kickoffTime,
+        kickoffDate: (lm as any).kickoffDate || lm.kickoffTime,
         kickoffTime: lm.time || lm.kickoffTime,
         rawDate: lm.rawDate,
         venue: lm.venue,

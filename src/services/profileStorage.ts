@@ -1,6 +1,6 @@
 import * as FileSystem from 'expo-file-system';
-import type { DiscoverCompetition, PopularLeague, PopularTeam } from '../constants/discoverData';
-import type { SportType } from '../constants/mockData';
+import type { DiscoverCompetition, DiscoverMatchup, PopularLeague, PopularTeam } from '../constants/discoverData';
+import type { LiveMatch, SportType } from '../constants/mockData';
 
 export interface UserProfileData {
   displayName: string;
@@ -12,6 +12,7 @@ export interface UserProfileData {
   followedTeamsMeta?: Record<string, PopularTeam>;
   followedLeaguesMeta?: Record<string, DiscoverCompetition>;
   matchReminderIds: string[];
+  matchRemindersMeta?: Record<string, DiscoverMatchup>;
   savedMatchIds: string[];
   timeFormat: '12h' | '24h';
   timeZone: string;
@@ -344,6 +345,46 @@ function toCompetitionSnapshot(item: DiscoverCompetition | PopularLeague): Disco
   };
 }
 
+function toMatchReminderSnapshot(match: DiscoverMatchup | LiveMatch): DiscoverMatchup {
+  const isDiscoverShape =
+    typeof (match as any).homeTeam === 'object' && (match as any).homeTeam !== null;
+  if (isDiscoverShape) {
+    const dm = match as DiscoverMatchup;
+    return {
+      ...dm,
+      streams: undefined,
+    };
+  }
+  const lm = match as LiveMatch;
+  const homeName = typeof lm.homeTeam === 'string' ? lm.homeTeam : 'Home Team';
+  const awayName = typeof lm.awayTeam === 'string' ? lm.awayTeam : 'Away Team';
+  return {
+    id: lm.id,
+    competition: lm.competition || 'Sports Match',
+    competitionLogo: lm.competitionLogo || '',
+    sport: (lm.sport || 'soccer') as SportType,
+    homeTeam: {
+      id: `team-${homeName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      name: homeName,
+      crestUrl: lm.homeBadge || '',
+      score: lm.score?.home,
+    },
+    awayTeam: {
+      id: `team-${awayName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      name: awayName,
+      crestUrl: lm.awayBadge || '',
+      score: lm.score?.away,
+    },
+    status: lm.status || 'UPCOMING',
+    kickoffDate: (lm as any).kickoffDate || 'Today',
+    kickoffTime: lm.kickoffTime || lm.time || 'Upcoming',
+    rawDate: lm.rawDate,
+    venue: lm.venue || '',
+    hasLiveBroadcast: Boolean(lm.hasLiveStream),
+    poster: (lm as any).poster || lm.imageUrl || null,
+  };
+}
+
 export const DEFAULT_PROFILE: UserProfileData = {
   displayName: 'Football Fan',
   avatarId: 'ronaldo',
@@ -354,6 +395,7 @@ export const DEFAULT_PROFILE: UserProfileData = {
   followedTeamsMeta: {},
   followedLeaguesMeta: {},
   matchReminderIds: [],
+  matchRemindersMeta: {},
   savedMatchIds: [],
   timeFormat: '12h',
   timeZone: 'Automatic',
@@ -441,6 +483,15 @@ class ProfileStorageService {
             shouldPersistMigration = true;
           }
 
+          const remindersMeta: Record<string, DiscoverMatchup> = {};
+          if (parsed.matchRemindersMeta && typeof parsed.matchRemindersMeta === 'object') {
+            Object.entries(parsed.matchRemindersMeta).forEach(([k, v]) => {
+              if (v && typeof v === 'object') {
+                remindersMeta[k] = v as DiscoverMatchup;
+              }
+            });
+          }
+
           this.currentData = {
             ...DEFAULT_PROFILE,
             ...parsed,
@@ -449,6 +500,7 @@ class ProfileStorageService {
             followedLeagueIds: normLeagues,
             followedTeamsMeta: teamsMeta,
             followedLeaguesMeta: leaguesMeta,
+            matchRemindersMeta: remindersMeta,
           };
 
           if (shouldPersistMigration && FileSystem.documentDirectory) {
@@ -475,6 +527,7 @@ class ProfileStorageService {
       ...this.currentData,
       followedTeamsMeta: { ...(this.currentData.followedTeamsMeta || {}) },
       followedLeaguesMeta: { ...(this.currentData.followedLeaguesMeta || {}) },
+      matchRemindersMeta: { ...(this.currentData.matchRemindersMeta || {}) },
     };
   }
 
@@ -607,19 +660,29 @@ class ProfileStorageService {
     return isFollowed;
   }
 
-  public async toggleMatchReminder(matchId: string): Promise<boolean> {
+  public async toggleMatchReminder(
+    matchOrId: string | DiscoverMatchup | LiveMatch
+  ): Promise<boolean> {
+    const matchId = typeof matchOrId === 'string' ? matchOrId : matchOrId?.id;
+    if (!matchId) return false;
+
     const list = [...this.currentData.matchReminderIds];
+    const nextMeta = { ...(this.currentData.matchRemindersMeta || {}) };
     const index = list.indexOf(matchId);
     let isSet = false;
 
     if (index >= 0) {
       list.splice(index, 1);
+      delete nextMeta[matchId];
     } else {
       list.push(matchId);
+      if (typeof matchOrId !== 'string') {
+        nextMeta[matchId] = toMatchReminderSnapshot(matchOrId);
+      }
       isSet = true;
     }
 
-    await this.updateProfile({ matchReminderIds: list });
+    await this.updateProfile({ matchReminderIds: list, matchRemindersMeta: nextMeta });
     return isSet;
   }
 
