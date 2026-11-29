@@ -9,7 +9,8 @@ import { ChevronRight, LucideIcon } from 'lucide-react-native';
 import Colors from '../../theme/colors';
 
 interface ProfileSectionRowProps {
-  icon: LucideIcon;
+  icon?: LucideIcon;
+  renderIcon?: () => React.ReactNode;
   iconColor?: string;
   label: string;
   subtitle?: string;
@@ -24,6 +25,7 @@ interface ProfileSectionRowProps {
 
 export const ProfileSectionRow: React.FC<ProfileSectionRowProps> = ({
   icon: IconComponent,
+  renderIcon,
   iconColor = Colors.textPrimary,
   label,
   subtitle,
@@ -51,7 +53,11 @@ export const ProfileSectionRow: React.FC<ProfileSectionRowProps> = ({
       accessibilityLabel={`${label}${subtitle ? `, ${subtitle}` : ''}`}
     >
       <View style={styles.iconContainer}>
-        <IconComponent size={19} color={iconColor} strokeWidth={2} />
+        {renderIcon
+          ? renderIcon()
+          : IconComponent
+          ? <IconComponent size={19} color={iconColor} strokeWidth={2} />
+          : null}
       </View>
 
       <View style={styles.textContainer}>
@@ -94,10 +100,10 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(255, 255, 255, 0.04)',
   },
   iconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    backgroundColor: '#241D36',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 12,
@@ -117,16 +123,19 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   badge: {
+    minWidth: 28,
     paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 10,
-    backgroundColor: 'rgba(121, 82, 252, 0.16)',
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: '#251F35',
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: 8,
   },
   badgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#A58BFC',
+    color: '#D5CFE6',
   },
   chevron: {
     marginLeft: 4,

@@ -37,6 +37,7 @@ import {
   Check,
   CheckCircle,
   RefreshCw,
+  WifiOff,
 } from 'lucide-react-native';
 import Colors from '../theme/colors';
 import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeader';
@@ -79,7 +80,7 @@ const PLAYER_HEIGHT = Math.round((SCREEN_WIDTH * 9) / 16);
 export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = ({
   match,
 }) => {
-  const { navigate, isFullscreen, setIsFullscreen } = useAppNavigation();
+  const { navigate, goBack, isFullscreen, setIsFullscreen } = useAppNavigation();
   const { profile, toggleMatchReminder } = useProfile();
   const { isSaved: checkIsSaved, toggleSave } = useSavedMatches();
 
@@ -91,6 +92,9 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
 
   const [activeStreamUrl, setActiveStreamUrl] = useState<string | undefined>(activeMatch.streamUrl);
   const [activeStreams, setActiveStreams] = useState<any[] | undefined>(activeMatch.streams);
+  const [isResolvingStream, setIsResolvingStream] = useState<boolean>(false);
+  const [streamUnavailable, setStreamUnavailable] = useState<boolean>(false);
+  const [streamRetryCount, setStreamRetryCount] = useState<number>(0);
   const [winProb, setWinProb] = useState<WinProbabilityResult | null>(null);
   const [isLoadingProb, setIsLoadingProb] = useState(false);
 
@@ -206,6 +210,7 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
         ? [{ id: 'srv-primary', name: 'Server 1 (Live HD Broadcast)', url: fallbackStream }]
         : undefined
     );
+    setStreamUnavailable(false);
 
     setLiveScore({
       home: activeMatch.homeTeam.score ?? 0,
@@ -220,6 +225,7 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
 
     // Only resolve live streams if fixture is actively live and not concluded
     if (activeMatch.id && isLive && !isFinished) {
+      setIsResolvingStream(true);
       const resolveWithRetry = async (attempt = 1) => {
         if (!isMounted || abortController.signal.aborted) return;
         try {
@@ -233,27 +239,37 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
           if (mirrors.length > 0) {
             setActiveStreams(mirrors);
             setActiveStreamUrl(mirrors[0].url);
-          } else if (attempt < 3) {
-            const delay = attempt === 1 ? 1200 : 2500;
+            setIsResolvingStream(false);
+            setStreamUnavailable(false);
+          } else if (attempt < 2) {
             setTimeout(() => {
               if (isMounted && !abortController.signal.aborted) {
                 resolveWithRetry(attempt + 1);
               }
-            }, delay);
+            }, 1500);
+          } else {
+            setIsResolvingStream(false);
+            setStreamUnavailable(true);
+            streamingApiService.verifyOrEvictLiveMatch(activeMatch).catch(() => {});
           }
         } catch {
-          if (attempt < 3 && isMounted && !abortController.signal.aborted) {
-            const delay = attempt === 1 ? 1200 : 2500;
+          if (attempt < 2 && isMounted && !abortController.signal.aborted) {
             setTimeout(() => {
               if (isMounted && !abortController.signal.aborted) {
                 resolveWithRetry(attempt + 1);
               }
-            }, delay);
+            }, 1500);
+          } else if (isMounted && !abortController.signal.aborted) {
+            setIsResolvingStream(false);
+            setStreamUnavailable(true);
+            streamingApiService.verifyOrEvictLiveMatch(activeMatch).catch(() => {});
           }
         }
       };
 
       resolveWithRetry(1);
+    } else {
+      setIsResolvingStream(false);
     }
 
     // Dynamic Live Matches for Related Streams
@@ -315,7 +331,7 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
       abortController.abort();
       clearInterval(pollInterval);
     };
-  }, [activeMatch.id, activeMatch.streamUrl, activeMatch.homeTeam.name, activeMatch.awayTeam.name, activeMatch.sport]);
+  }, [activeMatch.id, activeMatch.streamUrl, activeMatch.homeTeam.name, activeMatch.awayTeam.name, activeMatch.sport, streamRetryCount]);
 
   const handleEnterFullscreen = useCallback(async () => {
     try {
@@ -427,9 +443,9 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
 
       {/* ── 1. WIDESCREEN / FULLSCREEN STREAM PLAYER CONTAINER ── */}
       <View style={isFullscreen ? styles.fullscreenPlayerWrapper : styles.playerContainer}>
-        {isLive && hasPlayableStream ? (
+        {isLive && hasPlayableStream && !streamUnavailable ? (
           <LiveStreamPlayer
-            key={`player-${activeMatch.id}-${activeStreamUrl || 'default'}`}
+            key={`player-${activeMatch.id}-${activeStreamUrl || 'default'}-${streamRetryCount}`}
             streamUrl={activeStreamUrl || activeMatch.streamUrl}
             streams={activeStreams || activeMatch.streams}
             isLive={isLive}
@@ -439,12 +455,48 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
             awayTeamName={activeMatch.awayTeam.name}
             title={`${activeMatch.homeTeam.name} vs ${activeMatch.awayTeam.name}`}
             onToggleFullscreen={isFullscreen ? handleExitFullscreen : handleEnterFullscreen}
+            onStreamEnded={() => {
+              streamingApiService.verifyOrEvictLiveMatch(activeMatch).catch(() => {});
+            }}
             style={isFullscreen ? { width: '100%', height: '100%' } : undefined}
           />
-        ) : isLive ? (
-          /* Live Stream Buffering Surface (Subtle centered spinner blending seamlessly into dark player) */
+        ) : isLive && isResolvingStream ? (
+          /* Short Stream Resolution Surface (Ends after ~3s if no mirrors available) */
           <View style={styles.upcomingPlayerSurface}>
             <ActivityIndicator size="small" color="#7952FC" />
+          </View>
+        ) : isLive ? (
+          /* Explicit Offline / Ended Fallback (Zero infinite spinner) */
+          <View style={styles.upcomingPlayerSurface}>
+            <View style={[styles.upcomingCountdownIcon, { backgroundColor: 'rgba(239, 68, 68, 0.14)' }]}>
+              <WifiOff size={28} color="#EF4444" strokeWidth={2.2} />
+            </View>
+            <Text style={styles.upcomingPlayerTitle}>Broadcast Ended or Offline</Text>
+            <Text style={styles.upcomingPlayerSubtitle}>
+              This fixture stream is unavailable or the match has concluded.
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={styles.remindMePill}
+                onPress={() => {
+                  setStreamUnavailable(false);
+                  setIsResolvingStream(true);
+                  setStreamRetryCount(c => c + 1);
+                }}
+              >
+                <RefreshCw size={14} color="#FFFFFF" strokeWidth={2.3} />
+                <Text style={styles.remindMePillText}>Retry</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={[styles.remindMePill, { backgroundColor: '#2A2045' }]}
+                onPress={() => goBack()}
+              >
+                <ArrowLeft size={14} color="#FFFFFF" strokeWidth={2.3} />
+                <Text style={styles.remindMePillText}>Go Back</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         ) : isFinished ? (
           /* Completed / Concluded Match Experience */

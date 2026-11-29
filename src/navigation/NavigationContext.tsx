@@ -11,6 +11,7 @@ import {
 
 export type ScreenRoute =
   | { name: 'Main'; tab: TabDestination }
+  | { name: 'CategoryMatches'; params: { categoryId: string; title?: string; sport?: string } }
   | { name: 'AllLiveStreams'; params?: { initialSport?: string } }
   | { name: 'LiveStreamDetails'; params: { match: DiscoverMatchup } }
   | { name: 'MatchDetails'; params: { matchup: DiscoverMatchup } }

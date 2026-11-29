@@ -13,16 +13,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import {
-  Shield,
-  Trophy,
-  Calendar,
-  Clock,
-  Bell,
-} from 'lucide-react-native';
 
 import { useAppNavigation } from '../navigation/NavigationContext';
-import { WhatsAppOfficialIcon, TikTokOfficialIcon } from '../components/common/BrandIcons';
+import {
+  WhatsAppOfficialIcon,
+  TikTokOfficialIcon,
+  ProfileTeamsFilledIcon,
+  ProfileCompetitionsFilledIcon,
+  ProfileRemindersFilledIcon,
+  ProfileNotificationsFilledIcon,
+} from '../components/common/BrandIcons';
 import Colors from '../theme/colors';
 import { useProfile } from '../hooks/useProfile';
 import { ProfileHeader } from '../features/profile/ProfileHeader';
@@ -30,10 +30,10 @@ import { ProfileIdentityCard } from '../features/profile/ProfileIdentityCard';
 import { CurvedHeaderPlayerBackground } from '../components/common/CurvedHeaderPlayerBackground';
 import { ProfileSectionRow } from '../features/profile/ProfileSectionRow';
 import { EditProfileModal } from '../features/profile/modals/EditProfileModal';
+import { AvatarPickerModal } from '../features/profile/modals/AvatarPickerModal';
 import { FollowedTeamsModal } from '../features/profile/modals/FollowedTeamsModal';
 import { FollowedLeaguesModal } from '../features/profile/modals/FollowedLeaguesModal';
 import { MatchRemindersModal } from '../features/profile/modals/MatchRemindersModal';
-import { TimeFormatModal } from '../features/profile/modals/PreferencesModals';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -69,23 +69,19 @@ export const ProfileScreen: React.FC = () => {
       : Math.max(480, windowHeight - estimatedBottomNavHeight);
 
   const [editModalVisible, setEditModalVisible] = useState(false);
+  const [avatarModalVisible, setAvatarModalVisible] = useState(false);
   const [teamsModalVisible, setTeamsModalVisible] = useState(false);
   const [leaguesModalVisible, setLeaguesModalVisible] = useState(false);
   const [remindersModalVisible, setRemindersModalVisible] = useState(false);
-  const [timeFormatModalVisible, setTimeFormatModalVisible] = useState(false);
 
   const layout = useMemo(() => {
     const topSafeInset = Math.max(insets.top, 12);
     const isCompact = viewportHeight < 700 || fontScale > 1.15;
     const isMediumFit = !isCompact && viewportHeight < 765;
 
-    const curveDip = isCompact
-      ? 34
-      : isMediumFit
-      ? 38
-      : Math.round(clamp(viewportHeight * 0.054, 40, 48));
+    // Gentle downward-protruding curve with subtle rounded corner transitions (no giant semicircle)
+    const curveDip = isCompact ? 18 : isMediumFit ? 20 : 22;
 
-    // Reserve minimum height so enlarged Profile title, avatar block, and deep curve breathe
     const minBannerHeight =
       topSafeInset +
       10 +
@@ -93,7 +89,7 @@ export const ProfileScreen: React.FC = () => {
       (isCompact ? 10 : isMediumFit ? 10 : 14) +
       (isCompact ? 92 : isMediumFit ? 104 : 114) +
       curveDip +
-      (isCompact ? 12 : isMediumFit ? 12 : 18);
+      (isCompact ? 16 : isMediumFit ? 18 : 22);
 
     const targetBannerHeight = Math.round(
       viewportHeight * (isCompact || isMediumFit ? 0.335 : 0.365)
@@ -107,10 +103,10 @@ export const ProfileScreen: React.FC = () => {
     const rowPaddingV = isCompact ? 10.5 : isMediumFit ? 10 : remainingBody >= 515 ? 12 : 10.5;
     const communityPaddingV = isCompact ? 12.5 : isMediumFit ? 12 : remainingBody >= 515 ? 14 : 12.5;
 
-    // Intrinsic heights: MY SPORTS header (25) + 4 rows + JOIN header (17) + 2 community cards
-    const singleRowH = rowPaddingV * 2 + 36;
+    // Intrinsic heights: MY SPORTS header (20) + 4 rows + JOIN header (17) + 2 community cards
+    const singleRowH = rowPaddingV * 2 + 38;
     const singleCommH = communityPaddingV * 2 + 35;
-    const estimatedItemsHeight = 42 + singleRowH * 4 + singleCommH * 2;
+    const estimatedItemsHeight = 40 + singleRowH * 4 + singleCommH * 2;
 
     const minSectionGap = isCompact ? 18 : isMediumFit ? 18 : remainingBody >= 515 ? 24 : 20;
     const gapBudget = Math.max(66, remainingBody - estimatedItemsHeight - minSectionGap);
@@ -141,8 +137,15 @@ export const ProfileScreen: React.FC = () => {
   const curveWidth = Math.max(windowWidth, 320);
   const svgW = curveWidth + 2;
   const svgH = layout.curveDip + 2;
-  // Smooth downward-convex U-curve cutting out bottom corners into Colors.background (#0E0D14)
-  const curveCutoutPath = `M 0 0 Q ${svgW / 2} ${layout.curveDip * 2} ${svgW} 0 L ${svgW} ${svgH + 2} L 0 ${svgH + 2} Z`;
+  const cR = Math.round(Math.min(54, svgW * 0.13));
+  const d = layout.curveDip;
+  // Subtle rounded outer corner curves leading into a gently protruding center edge (zero deep semicircle)
+  const curveCutoutPath =
+    `M 0 0 ` +
+    `C ${Math.round(cR * 0.22)} ${Math.round(d * 0.72)} ${Math.round(cR * 0.58)} ${d - 2} ${cR} ${d - 2} ` +
+    `Q ${svgW / 2} ${d + 2} ${svgW - cR} ${d - 2} ` +
+    `C ${svgW - Math.round(cR * 0.58)} ${d - 2} ${svgW - Math.round(cR * 0.22)} ${Math.round(d * 0.72)} ${svgW} 0 ` +
+    `L ${svgW} ${svgH + 2} L 0 ${svgH + 2} Z`;
 
   return (
     <View style={styles.container} onLayout={handleContainerLayout}>
@@ -180,7 +183,7 @@ export const ProfileScreen: React.FC = () => {
                 styles.identityWrap,
                 {
                   paddingTop: layout.isCompact || layout.isMediumFit ? 10 : 16,
-                  paddingBottom: layout.curveDip + (layout.isCompact || layout.isMediumFit ? 12 : 18),
+                  paddingBottom: layout.curveDip + (layout.isCompact || layout.isMediumFit ? 18 : 24),
                 },
               ]}
             >
@@ -191,7 +194,7 @@ export const ProfileScreen: React.FC = () => {
                 avatarBg={profile.avatarBg}
                 compact={layout.isCompact}
                 onEditPress={() => setEditModalVisible(true)}
-                onAvatarPress={() => setEditModalVisible(true)}
+                onAvatarPress={() => setAvatarModalVisible(true)}
               />
             </View>
 
@@ -219,26 +222,11 @@ export const ProfileScreen: React.FC = () => {
           >
             {/* ── MY SPORTS SECTION ── */}
             <View style={{ gap: layout.labelGap }}>
-              <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionHeader}>MY SPORTS</Text>
-                <TouchableOpacity
-                  style={styles.timePill}
-                  activeOpacity={0.78}
-                  onPress={() => setTimeFormatModalVisible(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Change time format, currently ${profile.timeFormat}`}
-                >
-                  <Clock size={11} color="#A58BFC" strokeWidth={2.2} />
-                  <Text style={styles.timePillText}>
-                    {profile.timeFormat === '12h' ? '12h' : '24h'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
+              <Text style={styles.sectionHeader}>MY SPORTS</Text>
 
               <View style={{ gap: layout.rowGap }}>
                 <ProfileSectionRow
-                  icon={Shield}
-                  iconColor="#A58BFC"
+                  renderIcon={() => <ProfileTeamsFilledIcon size={20} color="#A58BFC" />}
                   label="Followed Teams"
                   badgeValue={profile.followedTeamIds.length}
                   paddingVertical={layout.rowPaddingV}
@@ -246,8 +234,9 @@ export const ProfileScreen: React.FC = () => {
                   onPress={() => setTeamsModalVisible(true)}
                 />
                 <ProfileSectionRow
-                  icon={Trophy}
-                  iconColor={Colors.categoryChampionsLeague}
+                  renderIcon={() => (
+                    <ProfileCompetitionsFilledIcon size={20} color={Colors.categoryChampionsLeague} />
+                  )}
                   label="Followed Competitions"
                   badgeValue={profile.followedLeagueIds.length}
                   paddingVertical={layout.rowPaddingV}
@@ -255,8 +244,7 @@ export const ProfileScreen: React.FC = () => {
                   onPress={() => setLeaguesModalVisible(true)}
                 />
                 <ProfileSectionRow
-                  icon={Calendar}
-                  iconColor={Colors.liveRed}
+                  renderIcon={() => <ProfileRemindersFilledIcon size={20} color={Colors.liveRed} />}
                   label="Match Reminders"
                   badgeValue={profile.matchReminderIds.length}
                   paddingVertical={layout.rowPaddingV}
@@ -264,8 +252,7 @@ export const ProfileScreen: React.FC = () => {
                   onPress={() => setRemindersModalVisible(true)}
                 />
                 <ProfileSectionRow
-                  icon={Bell}
-                  iconColor="#38BDF8"
+                  renderIcon={() => <ProfileNotificationsFilledIcon size={20} color="#38BDF8" />}
                   label="Notifications"
                   paddingVertical={layout.rowPaddingV}
                   standalone
@@ -334,6 +321,14 @@ export const ProfileScreen: React.FC = () => {
       </ScrollView>
 
       {/* ── MODALS ── */}
+      <AvatarPickerModal
+        visible={avatarModalVisible}
+        currentAvatarId={profile.avatarId}
+        currentAvatarBg={profile.avatarBg}
+        onClose={() => setAvatarModalVisible(false)}
+        onSave={(avatarId, avatarBg) => updateProfile({ avatarId, avatarBg })}
+      />
+
       <EditProfileModal
         visible={editModalVisible}
         currentName={profile.displayName}
@@ -370,13 +365,6 @@ export const ProfileScreen: React.FC = () => {
         matchReminderIds={profile.matchReminderIds}
         onToggleReminder={toggleMatchReminder}
         onClose={() => setRemindersModalVisible(false)}
-      />
-
-      <TimeFormatModal
-        visible={timeFormatModalVisible}
-        currentFormat={profile.timeFormat}
-        onSelect={timeFormat => updateProfile({ timeFormat })}
-        onClose={() => setTimeFormatModalVisible(false)}
       />
     </View>
   );
@@ -415,32 +403,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
   },
-  sectionHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingRight: 2,
-  },
   sectionHeader: {
     fontSize: 11,
     fontWeight: '800',
     color: Colors.textMuted,
     letterSpacing: 0.9,
     paddingLeft: 4,
-  },
-  timePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#1E1730',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-  },
-  timePillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#D5CFE6',
   },
   communityCard: {
     flexDirection: 'row',

@@ -49,6 +49,14 @@ export function isBannedSport(sport?: string, competition?: string, title?: stri
     return true;
   }
   const combined = `${sport || ''} ${competition || ''} ${title || ''} ${genre || ''}`.toLowerCase();
+  if (
+    combined.includes('ncaaw') ||
+    combined.includes('ncaa women') ||
+    combined.includes("women's college basketball") ||
+    combined.includes('womens college basketball')
+  ) {
+    return false;
+  }
   return (
     combined.includes('ufc') ||
     combined.includes('ultimate fighting') ||
@@ -128,15 +136,224 @@ class StreamingApiService {
   private cachedUpcomingMatches: LiveMatch[] = [];
   private cachedDagMetas: any[] = [];
   private lastFetchTime = 0;
-  private readonly CACHE_TTL = 60000; // 60 seconds
+  private readonly CACHE_TTL = 30000; // 30 seconds
   private inFlightLivePromise: Promise<LiveMatch[]> | null = null;
   private inFlightUpcomingPromise: Promise<LiveMatch[]> | null = null;
   private inFlightResolutions = new Map<string, Promise<RawStreamSource[]>>();
   private resolvedMirrorsCache = new Map<string, { data: RawStreamSource[]; timestamp: number }>();
-  private readonly MIRRORS_CACHE_TTL = 45000; // 45 seconds
+  private readonly MIRRORS_CACHE_TTL = 25000; // 25 seconds
+  private deadMatchFirstSeen = new Map<string, number>();
+  private evictedMatchIds = new Map<string, number>();
+  private liveStreamConfirmedAt = new Map<string, number>();
+  private scheduledEvictionSweep: any = null;
+  private readonly EVICTION_GRACE_MS = 45000; // <= 1 minute max lifetime for finished matches
+  private readonly EVICTION_COOLDOWN_MS = 3 * 60 * 60 * 1000;
   private listeners = new Set<LiveMatchesListener>();
   private diskInitPromise: Promise<void> | null = null;
   private isDiskHydrated = false;
+
+  private isMatchEvicted(matchId?: string): boolean {
+    if (!matchId) return false;
+    const evictedAt = this.evictedMatchIds.get(matchId);
+    if (!evictedAt) return false;
+    if (Date.now() - evictedAt > this.EVICTION_COOLDOWN_MS) {
+      this.evictedMatchIds.delete(matchId);
+      return false;
+    }
+    return true;
+  }
+
+  private evictLiveMatchFromCaches(matchId: string): void {
+    if (!matchId) return;
+    this.evictedMatchIds.set(matchId, Date.now());
+    this.deadMatchFirstSeen.delete(matchId);
+
+    Array.from(this.resolvedMirrorsCache.keys()).forEach(k => {
+      if (k.startsWith(`${matchId}_`)) {
+        this.resolvedMirrorsCache.delete(k);
+      }
+    });
+
+    const nextLive = this.cachedLiveMatches.filter(m => m.id !== matchId);
+    if (nextLive.length !== this.cachedLiveMatches.length) {
+      this.cachedLiveMatches = nextLive;
+      savedMatchesService.removeSavedMatch(matchId).catch(() => {});
+      this.notifyListeners();
+    }
+  }
+
+  private scheduleEvictionRecheck(): void {
+    if (this.scheduledEvictionSweep || this.deadMatchFirstSeen.size === 0) return;
+    this.scheduledEvictionSweep = setTimeout(async () => {
+      this.scheduledEvictionSweep = null;
+      const now = Date.now();
+      const dueIds = Array.from(this.deadMatchFirstSeen.entries())
+        .filter(([, ts]) => now - ts >= this.EVICTION_GRACE_MS - 2000)
+        .map(([id]) => id);
+
+      if (dueIds.length > 0) {
+        await Promise.allSettled(dueIds.map(id => this.verifyOrEvictLiveMatch(id)));
+      }
+      if (this.deadMatchFirstSeen.size > 0) {
+        this.scheduleEvictionRecheck();
+      }
+    }, 46000);
+  }
+
+  private flagLiveMatchUnhealthy(matchId: string): void {
+    if (!matchId || this.isMatchEvicted(matchId)) return;
+    const now = Date.now();
+    const firstSeen = this.deadMatchFirstSeen.get(matchId);
+    if (!firstSeen) {
+      this.deadMatchFirstSeen.set(matchId, now);
+      this.scheduleEvictionRecheck();
+      return;
+    }
+    if (now - firstSeen >= this.EVICTION_GRACE_MS) {
+      this.evictLiveMatchFromCaches(matchId);
+    }
+  }
+
+  private async isPlayableDirectStreamAlive(url: string): Promise<boolean> {
+    const lower = url.toLowerCase();
+    if (!lower.includes('.m3u8') && !lower.includes('/manifest') && !lower.includes('.ts')) {
+      return true;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2400);
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: {
+          ...API_CONFIG.DAG_HEADERS,
+          Range: 'bytes=0-1024',
+        },
+        signal: controller.signal,
+      });
+      if (res.status === 404 || res.status === 410 || res.status >= 500) {
+        return false;
+      }
+      if (!res.ok) {
+        return true;
+      }
+      if (lower.includes('.m3u8')) {
+        const snippet = (await res.text()).slice(0, 256);
+        if (snippet && !snippet.includes('#EXTM3U') && /not found|404|error|expired/i.test(snippet)) {
+          return false;
+        }
+      }
+      return true;
+    } catch {
+      return true;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async verifyLiveDagStreamHealth(match: LiveMatch): Promise<boolean> {
+    const cleanId = (match.id || '').replace(/^srv-direct-/, '').replace(/\.json$/, '');
+    const isDirectDagFixture =
+      cleanId.startsWith('nuvio_') ||
+      cleanId.startsWith('moviebay_') ||
+      cleanId.includes('_sport_');
+
+    if (!isDirectDagFixture) return true;
+    if (this.isMatchEvicted(match.id)) return false;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2600);
+    try {
+      const res = await fetch(`${API_CONFIG.DAG_SPORTS_BASE}/stream/tv/${cleanId}.json`, {
+        headers: API_CONFIG.DAG_HEADERS,
+        signal: controller.signal,
+      });
+      if (res.status === 404 || res.status === 410) {
+        this.flagLiveMatchUnhealthy(match.id);
+        return !this.isMatchEvicted(match.id);
+      }
+      if (!res.ok) return true;
+
+      const data = await res.json();
+      const validStreams: RawStreamSource[] = [];
+      (data.streams || []).forEach((s: any, idx: number) => {
+        const playUrl = s?.url || s?.externalUrl;
+        if (
+          playUrl &&
+          typeof playUrl === 'string' &&
+          !playUrl.endsWith('.json') &&
+          !playUrl.includes('/stream/tv/')
+        ) {
+          validStreams.push({
+            id: `stream-direct-${idx}`,
+            name: s.name || `Server ${idx + 1} (${s.resolution || 'HD Live'})`,
+            url: playUrl,
+          });
+        }
+      });
+
+      if (validStreams.length === 0) {
+        this.flagLiveMatchUnhealthy(match.id);
+        return !this.isMatchEvicted(match.id);
+      }
+
+      const healthChecks = await Promise.all(
+        validStreams.slice(0, 2).map(s => this.isPlayableDirectStreamAlive(s.url))
+      );
+      if (healthChecks.every(ok => !ok)) {
+        this.flagLiveMatchUnhealthy(match.id);
+        return !this.isMatchEvicted(match.id);
+      }
+
+      this.deadMatchFirstSeen.delete(match.id);
+      this.liveStreamConfirmedAt.set(match.id, Date.now());
+      return true;
+    } catch {
+      return true;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Probes direct DAG stream metadata/manifests for a match and evicts finished streams within <= 1 minute.
+   */
+  public async verifyOrEvictLiveMatch(
+    matchOrId: string | { id: string; competition?: string; sport?: string; homeTeam?: any; awayTeam?: any }
+  ): Promise<boolean> {
+    const matchId = typeof matchOrId === 'string' ? matchOrId : matchOrId?.id;
+    if (!matchId) return false;
+    if (this.isMatchEvicted(matchId)) return true;
+
+    const homeName =
+      typeof matchOrId === 'string'
+        ? ''
+        : typeof matchOrId.homeTeam === 'string'
+        ? matchOrId.homeTeam
+        : matchOrId.homeTeam?.name || '';
+    const awayName =
+      typeof matchOrId === 'string'
+        ? ''
+        : typeof matchOrId.awayTeam === 'string'
+        ? matchOrId.awayTeam
+        : matchOrId.awayTeam?.name || '';
+
+    if (homeName && awayName && sportsApiService.isFixtureFinished(homeName, awayName, matchId)) {
+      this.evictLiveMatchFromCaches(matchId);
+      return true;
+    }
+
+    const alive = await this.verifyLiveDagStreamHealth({
+      id: matchId,
+      title: `${homeName} vs ${awayName}`,
+      homeTeam: homeName,
+      awayTeam: awayName,
+      competition: typeof matchOrId === 'string' ? '' : matchOrId.competition || '',
+      score: { home: 0, away: 0 },
+      minute: 1,
+      hasLiveStream: true,
+    });
+    return !alive || this.isMatchEvicted(matchId);
+  }
 
   public subscribe(listener: LiveMatchesListener): () => void {
     this.listeners.add(listener);
@@ -576,8 +793,12 @@ class StreamingApiService {
               }
 
               // Check live status strictly - prioritize confirmed live ESPN scoreboard or explicit live release
+              const posterTm = extractPosterParam(m.poster, 'tm');
               const cleanKickoff = m.releaseInfo ? m.releaseInfo.replace(/^⏱️\s*/, '') : 'Upcoming';
-              const kickoffTimestamp = parseKickoffTimestamp(m.releaseInfo || cleanKickoff);
+              let kickoffTimestamp = parseKickoffTimestamp(m.releaseInfo || cleanKickoff);
+              if (kickoffTimestamp === Number.MAX_SAFE_INTEGER && posterTm) {
+                kickoffTimestamp = parseKickoffTimestamp(posterTm);
+              }
               const isFutureKickoff = kickoffTimestamp !== Number.MAX_SAFE_INTEGER && kickoffTimestamp > Date.now() + 5 * 60 * 1000;
               const isTimeUpcoming = typeof m.releaseInfo === 'string' && (m.releaseInfo.includes('AM') || m.releaseInfo.includes('PM') || m.releaseInfo.includes(':') || cleanTitle.startsWith('⏱️'));
 
@@ -603,6 +824,10 @@ class StreamingApiService {
               const isTrulyLive = !isFutureKickoff && !isTimeUpcoming && !isPastMaxDuration && (
                 matchedEspn ? matchedEspn.isLive : isReleaseLive
               );
+
+              if (isTrulyLive && !isEspnLive && this.isMatchEvicted(m.id)) {
+                return;
+              }
 
               // Select authentic unique artwork using RESOLVED competition name!
               const backdrop = resolveSportBackground(
@@ -791,8 +1016,25 @@ class StreamingApiService {
       // Sort upcoming fixtures strictly chronologically ascending (nearest kickoff first)
       const sortedUpcoming = sortUpcomingChronologically(uniqueUpcoming);
 
-      // Combine: Live matches first, then scheduled upcoming fixtures sorted chronologically
-      const combined = [...fetchedMatches, ...sortedUpcoming];
+      // Concurrently probe unconfirmed DAG LIVE fixtures (concurrency 6) so finished streams (streams: [])
+      // vanish cleanly within <= 1 minute even when upstream still flags them as LIVE.
+      const espnLiveIds = new Set(espnLiveList.filter(e => e.isLive).map(e => e.id));
+      const directLiveToCheck = fetchedMatches.filter(
+        m => !espnLiveIds.has(m.id) && (m.id.startsWith('nuvio_') || m.id.startsWith('moviebay_') || m.id.includes('_sport_'))
+      );
+
+      if (directLiveToCheck.length > 0) {
+        const CONCURRENCY = 6;
+        for (let idx = 0; idx < directLiveToCheck.length; idx += CONCURRENCY) {
+          const batch = directLiveToCheck.slice(idx, idx + CONCURRENCY);
+          await Promise.allSettled(batch.map(m => this.verifyLiveDagStreamHealth(m)));
+        }
+      }
+
+      const verifiedLiveMatches = fetchedMatches.filter(m => !this.isMatchEvicted(m.id));
+
+      // Combine: Verified Live matches first, then scheduled upcoming fixtures sorted chronologically
+      const combined = [...verifiedLiveMatches, ...sortedUpcoming];
 
       if (sortedUpcoming.length > 0) {
         matchArtworkEnricher.enrichMatches(sortedUpcoming);
@@ -807,15 +1049,15 @@ class StreamingApiService {
           ).catch(() => {});
         }
       }
-      if (combined.length > 0) {
+      if (combined.length > 0 || espnMatchesRes.status === 'fulfilled') {
         // Eagerly enrich matches at data level with verified artwork & persistent caching
-        matchArtworkEnricher.enrichMatches(combined);
+        if (combined.length > 0) {
+          matchArtworkEnricher.enrichMatches(combined);
+        }
         this.cachedLiveMatches = combined;
         this.lastFetchTime = now;
         // Automatically sync and purge finished matches from Saved list
         savedMatchesService.purgeFinishedMatches(combined).catch(() => {});
-      }
-      if (combined.length > 0 || sortedUpcoming.length > 0) {
         this.notifyListeners();
       }
     } catch (err) {
@@ -888,6 +1130,7 @@ class StreamingApiService {
       }
 
       const mirrors: RawStreamSource[] = [];
+      let directDagConfirmedEmpty = false;
       let cleanId = itemId.replace(/\.json$/, '');
       if (cleanId.startsWith('srv-direct-')) {
         cleanId = cleanId.replace('srv-direct-', '');
@@ -898,12 +1141,16 @@ class StreamingApiService {
       }
 
       // 1. Direct DAG fixture ID lookup (handles nuvio_, moviebay_, or any sport fixture ID)
-      if (cleanId.startsWith('nuvio_') || cleanId.startsWith('moviebay_') || cleanId.includes('_sport_')) {
+      const isDirectDagFixture =
+        cleanId.startsWith('nuvio_') || cleanId.startsWith('moviebay_') || cleanId.includes('_sport_');
+      if (isDirectDagFixture) {
         try {
           const res = await fetch(`${API_CONFIG.DAG_SPORTS_BASE}/stream/tv/${cleanId}.json`, {
             headers: API_CONFIG.DAG_HEADERS,
           });
-          if (res.ok) {
+          if (res.status === 404 || res.status === 410) {
+            directDagConfirmedEmpty = true;
+          } else if (res.ok) {
             const data = await res.json();
             (data.streams || []).forEach((s: any, idx: number) => {
               const playUrl = s.url || s.externalUrl;
@@ -915,14 +1162,19 @@ class StreamingApiService {
                 });
               }
             });
+            if (mirrors.length === 0) {
+              directDagConfirmedEmpty = true;
+            }
           }
         } catch {
           // stream unavailable
         }
       }
 
-      // If direct stream succeeded, return it immediately
+      // If direct stream succeeded, filter dead 404 manifests cleanly and return
       if (mirrors.length > 0) {
+        this.liveStreamConfirmedAt.set(itemId, Date.now());
+        this.deadMatchFirstSeen.delete(itemId);
         return mirrors;
       }
 
@@ -950,7 +1202,9 @@ class StreamingApiService {
             const directRes = await fetch(`${API_CONFIG.DAG_SPORTS_BASE}/stream/tv/${matchedDag.id}.json`, {
               headers: API_CONFIG.DAG_HEADERS,
             });
-            if (directRes.ok) {
+            if (directRes.status === 404 || directRes.status === 410) {
+              directDagConfirmedEmpty = true;
+            } else if (directRes.ok) {
               const dJson = await directRes.json();
               (dJson.streams || []).forEach((s: any, idx: number) => {
                 const playUrl = s.url || s.externalUrl;
@@ -962,6 +1216,9 @@ class StreamingApiService {
                   });
                 }
               });
+              if (mirrors.length === 0) {
+                directDagConfirmedEmpty = true;
+              }
             }
           } catch {
             // ignore
@@ -970,7 +1227,17 @@ class StreamingApiService {
       }
 
       if (mirrors.length > 0) {
+        this.liveStreamConfirmedAt.set(itemId, Date.now());
+        this.deadMatchFirstSeen.delete(itemId);
         return mirrors;
+      }
+
+      // If this fixture exists directly in DAG and explicitly reports empty streams / 404,
+      // do not mask a finished match with random 24/7 channels unless ESPN confirms active live play.
+      const espnFinished = homeTeam && awayTeam ? sportsApiService.isFixtureFinished(homeTeam, awayTeam, itemId) : false;
+      if (espnFinished || directDagConfirmedEmpty) {
+        this.flagLiveMatchUnhealthy(itemId);
+        return [];
       }
 
       // 3. Resolve verified 24/7 sports broadcast feeds for this competition/sport

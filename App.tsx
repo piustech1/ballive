@@ -15,6 +15,7 @@ import { AllLeaguesScreen } from './src/screens/AllLeaguesScreen';
 import { AllTeamsScreen } from './src/screens/AllTeamsScreen';
 import { NotificationsScreen } from './src/screens/NotificationsScreen';
 import { AllLiveStreamsScreen } from './src/screens/AllLiveStreamsScreen';
+import { CategoryMatchesScreen } from './src/screens/CategoryMatchesScreen';
 import { LiveStreamDetailsScreen } from './src/screens/LiveStreamDetailsScreen';
 import {
   NavigationProvider,
@@ -52,6 +53,15 @@ const AppContent: React.FC = () => {
 
   const renderDetailScreen = () => {
     switch (currentRoute.name) {
+      case 'CategoryMatches':
+        return (
+          <CategoryMatchesScreen
+            key={currentRoute.params.categoryId}
+            categoryId={currentRoute.params.categoryId}
+            title={currentRoute.params.title}
+            sport={currentRoute.params.sport}
+          />
+        );
       case 'AllLiveStreams':
         return <AllLiveStreamsScreen />;
       case 'LiveStreamDetails':

@@ -22,13 +22,13 @@ const DARK_COMPATIBLE_ESPN_IDS = new Set([
 ]);
 
 const NON_ENGLISH_PREMIER_MARKERS = [
-  'ukrain', 'egypt', 'kenya', 'fkf', 'ugand', 'turk', 'israel', 'azerbaijan',
-  'russian', 'russia', 'belarus', 'scottish', 'scotland', 'welsh', 'wales',
-  'canadian', 'canada', 'kazakh', 'irish', 'northern-irish', 'cambodia',
+  'ukrain', 'egypt', 'kenya', 'fkf', 'ugand', 'turk', 'israel', 'azerbaijan', 'misli',
+  'malays', 'russian', 'russia', 'belarus', 'scottish', 'scotland', 'welsh',
+  'wales', 'canadian', 'canada', 'kazakh', 'irish', 'northern-irish', 'cambodia',
   'singapore', 'bahrain', 'kuwait', 'oman', 'ghana', 'nigeria', 'tanzania',
   'ethiopia', 'bosnia', 'malta', 'faroe', 'armen', 'georgia', 'thailand',
   'india', 'bangladesh', 'hong-kong', 'south-africa', 'premiership',
-  'ukr-1', 'egy-1', 'ken-1', 'uga-1', 'rus-1', 'tur-1', 'rsa-1', 'sco-1',
+  'ukr-1', 'egy-1', 'ken-1', 'uga-1', 'rus-1', 'tur-1', 'rsa-1', 'sco-1', 'aze-1', 'isr-1',
 ];
 
 /**
@@ -119,7 +119,14 @@ export function resolveCompetitionLogo(competitionIdOrName?: string, sport?: str
     clean.includes('basketball') ||
     clean.includes('euroleague') ||
     clean.includes('eurocup') ||
-    clean.includes('wnba');
+    clean.includes('wnba') ||
+    clean.includes('wnbl') ||
+    clean.includes('ncaaw') ||
+    clean.includes('liga-femenina') ||
+    clean.includes('lf-endesa') ||
+    clean.includes('tipos-sbl') ||
+    clean.includes('rapid-league') ||
+    clean.includes('tauihi');
 
   if (clean.includes('euroleague') || clean.includes('eurocup')) {
     return LEAGUE_EMBLEMS['euroleague'];
@@ -127,11 +134,24 @@ export function resolveCompetitionLogo(competitionIdOrName?: string, sport?: str
   if (clean.includes('fiba') || (isBasketballContext && clean.includes('world-cup'))) {
     return LEAGUE_EMBLEMS['fiba'];
   }
-  if (clean.includes('new-zealand') || clean.includes('nz-nbl') || clean.includes('rapid-league')) {
+  if (
+    clean.includes('new-zealand') ||
+    clean.includes('nz-nbl') ||
+    clean.includes('rapid-league') ||
+    clean.includes('tauihi') ||
+    clean.includes('wnbl') ||
+    clean.includes('liga-femenina') ||
+    clean.includes('lf-endesa') ||
+    clean.includes('slovak') ||
+    clean.includes('tipos-sbl')
+  ) {
     return '';
   }
   if (clean === 'nbl' || clean.includes('national-basketball-league')) {
     return LEAGUE_EMBLEMS['nbl'];
+  }
+  if (clean.includes('ncaaw')) {
+    return '';
   }
   if (clean.includes('ncaa') || clean.includes('college-basketball')) {
     return LEAGUE_EMBLEMS['ncaa'];
@@ -163,7 +183,7 @@ export function resolveCompetitionLogo(competitionIdOrName?: string, sport?: str
   if (clean.includes('khl')) {
     return LEAGUE_EMBLEMS['khl'];
   }
-  if (clean.includes('australian-ice') || clean === 'aihl') {
+  if (clean.includes('australian-ice') || clean === 'aihl' || clean.includes('elitehockey') || clean.includes('norway-elite')) {
     return '';
   }
   if (clean === 'nhl' || clean.includes('nhl-hockey') || clean.includes('national-hockey-league')) {
@@ -176,6 +196,7 @@ export function resolveCompetitionLogo(competitionIdOrName?: string, sport?: str
   // Football / Soccer Specific Tournaments (Never substitute WC26 on miss!)
   if (clean.includes('concacaf')) return LEAGUE_EMBLEMS['concacaf-nations-league'];
   if (clean.includes('uefa-nation') || clean.includes('nations-league')) return LEAGUE_EMBLEMS['uefa-nations-league'];
+  if (clean.includes('caf')) return '';
   if (clean.includes('afcon') || clean.includes('africa-cup')) return LEAGUE_EMBLEMS['afcon'];
   if (clean.includes('libertadores')) return LEAGUE_EMBLEMS['libertadores'];
   if (clean.includes('nwsl')) return LEAGUE_EMBLEMS['nwsl'];
@@ -189,7 +210,7 @@ export function resolveCompetitionLogo(competitionIdOrName?: string, sport?: str
   if (clean.includes('kenyan') || clean.includes('fkf') || clean.includes('kenya-premier') || clean.includes('ken-1')) {
     return LEAGUE_EMBLEMS['kenyan-premier-league'];
   }
-  if (clean.includes('ugand') || clean.includes('uga-1')) return '';
+  if (clean.includes('ugand') || clean.includes('uga-1') || clean.includes('azerbaij') || clean.includes('israel') || clean.includes('malays')) return '';
   if (clean.includes('scottish-premier') || clean.includes('sco-1')) return LEAGUE_EMBLEMS['scottish-premiership'];
   if (clean.includes('south-africa') || clean.includes('dstv-premiership') || clean.includes('betway-premiership') || clean.includes('rsa-1')) {
     return LEAGUE_EMBLEMS['south-african-psl'];
@@ -213,6 +234,7 @@ export function resolveCompetitionLogo(competitionIdOrName?: string, sport?: str
   if (clean.includes('europa') || clean === 'uel') return LEAGUE_EMBLEMS['europa-league'];
   if (
     !clean.includes('afc') &&
+    !clean.includes('caf') &&
     !clean.includes('arab') &&
     !clean.includes('asian') &&
     !clean.includes('champions-super') &&
@@ -241,7 +263,7 @@ export function resolveCompetitionLogo(competitionIdOrName?: string, sport?: str
     return LEAGUE_EMBLEMS['premier-league'];
   }
 
-  if (clean.includes('laliga') || clean.includes('la-liga') || clean.includes('esp-1')) return LEAGUE_EMBLEMS['laliga'];
+  if (!clean.includes('femenina') && (clean.includes('laliga') || clean.includes('la-liga') || clean.includes('esp-1'))) return LEAGUE_EMBLEMS['laliga'];
   if (clean === 'serie-a' || clean.includes('serie-a-') || clean.includes('ita-1')) return LEAGUE_EMBLEMS['serie-a'];
   if (clean.includes('bundes') || clean.includes('ger-1')) return LEAGUE_EMBLEMS['bundesliga'];
   if (clean.includes('ligue-1') || clean.includes('fra-1') || clean === 'ligue1') return LEAGUE_EMBLEMS['ligue-1'];
@@ -257,14 +279,16 @@ export function resolveCompetitionLogo(competitionIdOrName?: string, sport?: str
   if (clean.includes('u-17') || clean.includes('u17') || clean.includes('under-17')) return LEAGUE_EMBLEMS['fifa-u-17'];
   if (clean.includes('champions-super')) return '';
   if (clean.includes('csl') || clean.includes('chinese-super') || clean.includes('china-super')) return LEAGUE_EMBLEMS['csl'];
-  if (clean.includes('isl') || clean.includes('indian-super') || clean.includes('india-super')) return LEAGUE_EMBLEMS['isl'];
+  if (clean === 'isl' || clean.includes('indian-super') || clean.includes('india-super') || clean === 'ind-1') return LEAGUE_EMBLEMS['isl'];
   if (clean.includes('brasileir') || clean.includes('bra-1')) return LEAGUE_EMBLEMS['brasileirao'];
   if (clean.includes('eredivisie') || clean.includes('ned-1')) return LEAGUE_EMBLEMS['eredivisie'];
   if (clean.includes('primeira-liga') || clean.includes('por-1')) return LEAGUE_EMBLEMS['primeira-liga'];
 
-  // FIFA World Cup ONLY when explicitly World Cup / FIFA AND never on basketball/hockey
+  // FIFA World Cup ONLY when explicitly World Cup / FIFA AND never on basketball/hockey/rugby
   if (
     !isBasketballContext &&
+    sp !== 'rugby' &&
+    !clean.includes('rugby') &&
     (clean === 'world-cup' ||
       clean === 'wc' ||
       clean === 'fifa-world-cup' ||
@@ -324,13 +348,30 @@ const SportFallbackIcon: React.FC<{ sport?: string; competitionId?: string; size
   const idLow = (competitionId || '').toLowerCase();
   const iconSize = Math.round(size * 0.58);
 
-  if (sp === 'basketball' || idLow.includes('fiba') || idLow.includes('basket') || idLow.includes('nba')) {
+  if (
+    sp === 'basketball' ||
+    idLow.includes('fiba') ||
+    idLow.includes('basket') ||
+    idLow.includes('nba') ||
+    idLow.includes('wnbl') ||
+    idLow.includes('ncaaw') ||
+    idLow.includes('femenina') ||
+    idLow.includes('rapid') ||
+    idLow.includes('tipos sbl')
+  ) {
     return <Dribbble size={iconSize} color="#F59E0B" strokeWidth={2} />;
   }
-  if (sp === 'hockey' || idLow.includes('hockey') || idLow.includes('mhl') || idLow.includes('aihl') || idLow.includes('nhl')) {
+  if (
+    sp === 'hockey' ||
+    idLow.includes('hockey') ||
+    idLow.includes('elitehockey') ||
+    idLow.includes('mhl') ||
+    idLow.includes('aihl') ||
+    idLow.includes('nhl')
+  ) {
     return <Shield size={iconSize} color="#38BDF8" strokeWidth={2} />;
   }
-  if (sp === 'american_football' || idLow.includes('nfl')) {
+  if (sp === 'american_football' || idLow.includes('nfl') || sp === 'rugby' || idLow.includes('top 14')) {
     return <Award size={iconSize} color="#F97316" strokeWidth={2} />;
   }
   return <Trophy size={iconSize} color="#A58BFC" strokeWidth={2} />;

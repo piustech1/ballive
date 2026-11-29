@@ -1,14 +1,14 @@
 /**
  * BALLIVE Sport Classification & Naming Authority
- * 
+ *
  * Centralized source of truth for sport categorization, user-facing display names,
  * and layout differentiation (team score sports vs combat vs racing/motorsports).
- * 
+ *
  * Rules:
  * - Association Football (soccer) is strictly displayed as: "Football"
  * - American Football (NFL / NCAA gridiron) is strictly displayed as: "American Football"
- * - Combat sports (Boxing, MMA, WWE) and Motorsports (F1, MotoGP, NASCAR)
- *   are identified to prevent inappropriate team-score or "VS" layouts.
+ * - Malaysia Super League / Liga Super Malaysia stays strictly Football ('soccer') even if upstream tags it 'RUGBY'.
+ * - Top 14 / Rugby Union classifies cleanly as 'rugby'.
  */
 
 export type CanonicalSport =
@@ -16,6 +16,7 @@ export type CanonicalSport =
   | 'american_football'
   | 'basketball'
   | 'hockey'
+  | 'rugby'
   | 'tennis'
   | 'cricket'
   | 'other';
@@ -32,6 +33,25 @@ export function getCanonicalSport(
   const c = (competition || '').toLowerCase().trim();
   const e = (eventName || '').toLowerCase().trim();
   const combined = `${s} ${c} ${e}`;
+
+  // 0. Guard mis-tagged football leagues BEFORE rugby / other rules
+  if (
+    c.includes('malaysia super') ||
+    c.includes('malaysian super') ||
+    c.includes('liga super malaysia') ||
+    /\bmfl\b/i.test(c) ||
+    c.includes('k league') ||
+    c.includes('k-league') ||
+    c.includes('kleague') ||
+    c.includes('azerbaijan premier') ||
+    c.includes('misli premyer') ||
+    c.includes('israeli premier') ||
+    c.includes('ligat ha') ||
+    c.includes('caf champions') ||
+    c.includes('caf confederation')
+  ) {
+    return 'soccer';
+  }
 
   // 1. Explicit check for American Football (NFL, NCAAF, Super Bowl)
   if (
@@ -58,6 +78,13 @@ export function getCanonicalSport(
     c.includes('euro league') ||
     c.includes('eurocup') ||
     c.includes('wnba') ||
+    c.includes('wnbl') ||
+    c.includes('ncaaw') ||
+    c.includes('liga femenina') ||
+    c.includes('lf endesa') ||
+    c.includes('tipos sbl') ||
+    c.includes('rapid league') ||
+    c.includes('tauihi') ||
     c.includes('fiba') ||
     c === 'nbl' ||
     c.includes('new zealand nbl')
@@ -65,13 +92,15 @@ export function getCanonicalSport(
     return 'basketball';
   }
 
-  // 3. Hockey (NHL, KHL, DEL, MHL, ICEHL, AIHL, HockeyAllsvenskan)
+  // 3. Hockey (NHL, KHL, DEL, MHL, ICEHL, AIHL, Norway EliteHockey, HockeyAllsvenskan)
   if (
     s === 'hockey' ||
     s === 'ice_hockey' ||
     s === 'nhl' ||
     c.includes('nhl') ||
     c.includes('hockey') ||
+    c.includes('elitehockey') ||
+    c.includes('norway elite') ||
     c.includes('stanley cup') ||
     c.includes('icehl') ||
     c.includes('aihl') ||
@@ -85,7 +114,22 @@ export function getCanonicalSport(
     return 'hockey';
   }
 
-  // 4. Cricket (ICC, IPL, BBL, WBBL)
+  // 4. Rugby (Top 14, Six Nations, Rugby SVNS, Super Rugby)
+  if (
+    s === 'rugby' ||
+    c.includes('rugby') ||
+    c.includes('top 14') ||
+    c.includes('top14') ||
+    c.includes('six nations') ||
+    c.includes('super rugby') ||
+    c.includes('premiership rugby') ||
+    c.includes('united rugby') ||
+    c.includes('svns')
+  ) {
+    return 'rugby';
+  }
+
+  // 5. Cricket (ICC, IPL, BBL, WBBL)
   if (
     s === 'cricket' ||
     c.includes('cricket') ||
@@ -97,7 +141,7 @@ export function getCanonicalSport(
     return 'cricket';
   }
 
-  // 5. Tennis (ATP, WTA, Grand Slam)
+  // 6. Tennis (ATP, WTA, Grand Slam)
   if (
     s === 'tennis' ||
     c.includes('tennis') ||
@@ -111,7 +155,7 @@ export function getCanonicalSport(
     return 'tennis';
   }
 
-  // 6. Association Football (Soccer)
+  // 7. Association Football (Soccer)
   if (
     s === 'soccer' ||
     s === 'football' ||
@@ -125,8 +169,14 @@ export function getCanonicalSport(
     c.includes('champions league') ||
     c.includes('europa league') ||
     c.includes('conference league') ||
+    c.includes('indian super') ||
+    /\bisl\b/i.test(c) ||
     c.includes('fifa world cup') ||
-    (c.includes('world cup') && !c.includes('fiba') && !c.includes('basketball') && !c.includes('cricket') && !c.includes('rugby')) ||
+    (c.includes('world cup') &&
+      !c.includes('fiba') &&
+      !c.includes('basketball') &&
+      !c.includes('cricket') &&
+      !c.includes('rugby')) ||
     c.includes('liga mx') ||
     c.includes('liga profesional') ||
     c.includes('j1') ||
@@ -161,6 +211,8 @@ export function getSportDisplayName(sport?: string | null, competition?: string 
       return 'Basketball';
     case 'hockey':
       return 'Ice Hockey';
+    case 'rugby':
+      return 'Rugby';
     case 'tennis':
       return 'Tennis';
     case 'cricket':
@@ -184,7 +236,8 @@ export function isTeamScoreSport(sport?: string | null, competition?: string | n
     canonical === 'soccer' ||
     canonical === 'american_football' ||
     canonical === 'basketball' ||
-    canonical === 'hockey'
+    canonical === 'hockey' ||
+    canonical === 'rugby'
   );
 }
 

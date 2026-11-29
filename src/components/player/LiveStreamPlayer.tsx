@@ -41,6 +41,7 @@ export interface LiveStreamPlayerProps {
   awayTeamName?: string;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  onStreamEnded?: () => void;
   style?: any;
 }
 
@@ -57,6 +58,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   awayTeamName,
   isFullscreen = false,
   onToggleFullscreen,
+  onStreamEnded,
   style,
 }) => {
   const webViewRef = useRef<WebView>(null);
@@ -144,6 +146,24 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     setErrorMessage('');
   }, [activeStream?.url, retryKey]);
 
+  // React Native safety watchdog: never spin forever if WebView buffering hangs > 16s
+  useEffect(() => {
+    if (!activeStream?.url || hasError || !isBuffering) return;
+    const stallWatchdog = setTimeout(() => {
+      setIsBuffering(false);
+      if (selectedServerIndex < availableServers.length - 1) {
+        setSelectedServerIndex(prev => prev + 1);
+        setIsBuffering(true);
+      } else {
+        setHasError(true);
+        setErrorMessage('Stream timed out or this match broadcast has ended.');
+        onStreamEnded?.();
+      }
+    }, 16000);
+
+    return () => clearTimeout(stallWatchdog);
+  }, [activeStream?.url, hasError, isBuffering, selectedServerIndex, availableServers.length, onStreamEnded]);
+
   const handleServerChange = (index: number) => {
     if (index !== selectedServerIndex && availableServers[index]) {
       setSelectedServerIndex(index);
@@ -162,6 +182,8 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const playerHtml = useMemo(() => {
     const rawUrl = activeStream?.url || '';
     if (!rawUrl) return '';
+    const safeUrlJson = JSON.stringify(rawUrl);
+    const safePosterJson = JSON.stringify(poster || '');
 
     return `
       <!DOCTYPE html>
@@ -208,13 +230,24 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             autoplay
             controls
             controlsList="nodownload"
-            poster="${poster || ''}"
           ></video>
         </div>
 
         <script>
           const video = document.getElementById('streamVideo');
-          const initialSource = "${rawUrl}";
+          const initialSource = ${safeUrlJson};
+          const posterVal = ${safePosterJson};
+          if (posterVal) {
+            video.setAttribute('poster', posterVal);
+          }
+
+          let activeHls = null;
+          let watchdogTimer = null;
+          let playbackStarted = false;
+          let lastProgressAt = Date.now();
+          let fatalNetworkRetries = 0;
+          let fatalMediaRetries = 0;
+          const MAX_FATAL_RETRIES = 2;
 
           function sendMessage(type, payload) {
             if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
@@ -222,24 +255,48 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             }
           }
 
-          video.addEventListener('playing', () => sendMessage('playing'));
-          video.addEventListener('waiting', () => sendMessage('buffering'));
-          video.addEventListener('ended', () => sendMessage('ended'));
-          video.addEventListener('error', (e) => {
-            const err = video.error ? (video.error.message || 'Video playback error') : 'Unknown error';
-            sendMessage('error', { message: err });
+          function stopPlaybackWithError(type, message) {
+            if (watchdogTimer) {
+              clearInterval(watchdogTimer);
+              watchdogTimer = null;
+            }
+            if (activeHls) {
+              try { activeHls.destroy(); } catch (e) {}
+              activeHls = null;
+            }
+            sendMessage(type, { message });
+          }
+
+          video.addEventListener('playing', () => {
+            playbackStarted = true;
+            lastProgressAt = Date.now();
+            sendMessage('playing');
+          });
+          video.addEventListener('timeupdate', () => {
+            if (video.currentTime > 0) {
+              playbackStarted = true;
+              lastProgressAt = Date.now();
+            }
+          });
+          video.addEventListener('waiting', () => {
+            sendMessage('buffering');
+          });
+          video.addEventListener('ended', () => {
+            stopPlaybackWithError('ended', 'This broadcast stream has ended');
+          });
+          video.addEventListener('error', () => {
+            const err = video.error ? (video.error.message || 'Video playback error') : 'Stream offline';
+            stopPlaybackWithError('error', err);
           });
 
           async function startStream() {
-            let streamSource = initialSource;
+            const streamSource = initialSource;
 
-            // Direct JSON metadata endpoints must never be iframed or fetched with forbidden browser headers
             if (streamSource.includes('/stream/tv/') || streamSource.endsWith('.json')) {
-              sendMessage('error', { message: 'Connecting to direct broadcast feed...' });
+              sendMessage('error', { message: 'Direct stream endpoint cannot play as video' });
               return;
             }
 
-            // If the stream source is an embed or web player (e.g. damitv / watch?url=...)
             const isWebEmbed = !streamSource.endsWith('.json') && !streamSource.includes('/stream/tv/') && (
               streamSource.includes('/watch?') ||
               streamSource.includes('/embed/') ||
@@ -249,48 +306,83 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             if (isWebEmbed) {
               const container = document.getElementById('videoContainer');
               if (container) {
-                container.innerHTML = '<iframe id=\"embedFrame\" src=\"' + streamSource + '\" allow=\"autoplay; fullscreen; picture-in-picture; encrypted-media\" allowfullscreen style=\"width:100%;height:100%;border:none;background:#000;\"></iframe>';
-                const frame = document.getElementById('embedFrame');
-                let frameChecked = false;
+                container.innerHTML = '';
+                const frame = document.createElement('iframe');
+                frame.id = 'embedFrame';
+                frame.src = streamSource;
+                frame.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture; encrypted-media');
+                frame.setAttribute('allowfullscreen', 'true');
+                frame.style.cssText = 'width:100%;height:100%;border:none;background:#000;';
+                container.appendChild(frame);
+
+                let resolvedEmbed = false;
                 function checkIframe() {
-                  if (frameChecked) return;
                   try {
-                    const doc = frame.contentDocument || frame.contentWindow.document;
+                    const doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
                     if (doc) {
                       const text = doc.body ? (doc.body.innerText || '') : '';
-                      if (text.includes('Pretty-print') || (text.startsWith('{') && text.includes('streams'))) {
-                        frameChecked = true;
-                        sendMessage('error', { message: 'Broadcast is currently off-air' });
-                        return;
+                      if (
+                        text.includes('Pretty-print') ||
+                        (text.startsWith('{') && text.includes('streams')) ||
+                        /\b(404|not found|stream ended|offline)\b/i.test(text)
+                      ) {
+                        resolvedEmbed = true;
+                        sendMessage('ended', { message: 'Broadcast is currently off-air' });
+                        return true;
                       }
                     }
                   } catch (err) {
-                    // Cross-origin embed is normal for third-party players
+                    // Cross-origin embed
                   }
+                  return false;
                 }
-                if (frame) {
-                  frame.addEventListener('load', () => {
-                    checkIframe();
-                    setTimeout(checkIframe, 600);
-                    setTimeout(checkIframe, 1500);
-                  });
-                }
-                sendMessage('playing');
+
+                frame.addEventListener('load', () => {
+                  const isOfflinePage = checkIframe();
+                  if (!isOfflinePage && !resolvedEmbed) {
+                    resolvedEmbed = true;
+                    sendMessage('playing');
+                    setTimeout(checkIframe, 800);
+                  }
+                });
+                frame.addEventListener('error', () => {
+                  resolvedEmbed = true;
+                  sendMessage('error', { message: 'Failed to load player embed' });
+                });
+                setTimeout(() => {
+                  if (!resolvedEmbed) {
+                    resolvedEmbed = true;
+                    sendMessage('playing');
+                  }
+                }, 4000);
                 return;
               }
             }
 
-            // Priority 1: MSE-based HLS via Hls.js (Required on Android Chromium WebView to prevent DEMUXER_ERROR_COULD_NOT_PARSE)
-            if (Hls.isSupported()) {
+            // Watchdog for continuous stalling or initial connection freeze (> 14s)
+            lastProgressAt = Date.now();
+            watchdogTimer = setInterval(() => {
+              if (!playbackStarted) {
+                if (Date.now() - lastProgressAt > 14000) {
+                  stopPlaybackWithError('ended', 'Broadcast timed out or match has ended');
+                }
+              } else if (!video.paused && video.readyState < 3 && Date.now() - lastProgressAt > 14000) {
+                stopPlaybackWithError('ended', 'Stream stalled or broadcast ended');
+              }
+            }, 2000);
+
+            if (typeof Hls !== 'undefined' && Hls.isSupported()) {
               const hls = new Hls({
                 enableWorker: true,
                 lowLatencyMode: true,
                 backBufferLength: 30,
                 maxBufferLength: 30,
-                manifestLoadingMaxRetry: 5,
-                levelLoadingMaxRetry: 5,
-                fragLoadingMaxRetry: 6,
+                manifestLoadingMaxRetry: 2,
+                manifestLoadingRetryDelay: 1200,
+                levelLoadingMaxRetry: 2,
+                fragLoadingMaxRetry: 2,
               });
+              activeHls = hls;
 
               hls.loadSource(streamSource);
               hls.attachMedia(video);
@@ -302,25 +394,31 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
               });
 
               hls.on(Hls.Events.ERROR, function (event, data) {
-                if (data.fatal) {
-                  switch (data.type) {
-                    case Hls.ErrorTypes.NETWORK_ERROR:
-                      console.log('Network stall, retrying manifest load...');
-                      hls.startLoad();
-                      break;
-                    case Hls.ErrorTypes.MEDIA_ERROR:
-                      console.log('Media error, recovering buffer...');
-                      hls.recoverMediaError();
-                      break;
-                    default:
-                      hls.destroy();
-                      sendMessage('error', { message: 'Feed offline or satellite signal weak' });
-                      break;
+                if (!data.fatal) return;
+                const httpCode = data.response ? data.response.code : 0;
+                if (httpCode === 404 || httpCode === 410) {
+                  stopPlaybackWithError('ended', 'Broadcast has ended or stream unavailable');
+                  return;
+                }
+                if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+                  fatalNetworkRetries++;
+                  if (fatalNetworkRetries <= MAX_FATAL_RETRIES) {
+                    hls.startLoad();
+                  } else {
+                    stopPlaybackWithError('ended', 'Feed ended or network connection lost');
                   }
+                } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+                  fatalMediaRetries++;
+                  if (fatalMediaRetries <= MAX_FATAL_RETRIES) {
+                    hls.recoverMediaError();
+                  } else {
+                    stopPlaybackWithError('error', 'Playback interrupted by stream error');
+                  }
+                } else {
+                  stopPlaybackWithError('error', 'Feed offline or satellite signal unavailable');
                 }
               });
             } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-              // Priority 2: Native HLS (Safari / iOS WebView where Hls.js MSE is not supported)
               video.src = streamSource;
               video.addEventListener('loadedmetadata', function () {
                 video.play().catch(function(e) {
@@ -328,7 +426,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                 });
               });
             } else {
-              sendMessage('error', { message: 'HLS streaming not supported in this environment.' });
+              stopPlaybackWithError('error', 'HLS streaming not supported in this environment.');
             }
           }
 
@@ -348,14 +446,15 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         setHasError(false);
       } else if (data.type === 'buffering') {
         setIsBuffering(true);
-      } else if (data.type === 'error') {
+      } else if (data.type === 'error' || data.type === 'ended') {
         setIsBuffering(false);
         if (selectedServerIndex < availableServers.length - 1) {
           setSelectedServerIndex(prev => prev + 1);
           setIsBuffering(true);
         } else {
           setHasError(true);
-          setErrorMessage(data.payload?.message || 'Broadcast stream is offline');
+          setErrorMessage(data.payload?.message || 'Broadcast stream has ended or is offline');
+          onStreamEnded?.();
         }
       }
     } catch {
@@ -386,12 +485,14 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
               mixedContentMode="always"
               onMessage={handleMessage}
               onError={() => {
+                setIsBuffering(false);
                 setHasError(true);
                 setErrorMessage('Failed to load video stream feed');
+                onStreamEnded?.();
               }}
             />
 
-            {/* Buffering Indicator Overlay (Subtle centered spinner, no text cards) */}
+            {/* Buffering Indicator Overlay (Subtle centered spinner, capped by 14-16s watchdog) */}
             {isBuffering && (
               <View style={styles.bufferingOverlay} pointerEvents="none">
                 <ActivityIndicator size="small" color="#7952FC" />
@@ -399,14 +500,14 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             )}
           </View>
         ) : (
-          /* ── STREAM OFFLINE / RECONNECTING BACKDROP ── */
+          /* ── STREAM OFFLINE / ENDED BACKDROP ── */
           <View style={styles.offlineSurface}>
             <View style={styles.offlineIconRing}>
               <WifiOff size={28} color="#EF4444" strokeWidth={2.2} />
             </View>
-            <Text style={styles.offlineTitle}>Broadcast Stream Offline</Text>
+            <Text style={styles.offlineTitle}>Broadcast Ended or Offline</Text>
             <Text style={styles.offlineSubtitle}>
-              {errorMessage || 'Satellite feed is connecting or temporarily paused for this fixture.'}
+              {errorMessage || 'Satellite feed is offline or this fixture has concluded.'}
             </Text>
 
             <View style={styles.offlineActionRow}>
@@ -416,7 +517,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                 onPress={handleRetry}
               >
                 <RefreshCw size={14} color="#FFFFFF" strokeWidth={2.4} />
-                <Text style={styles.retryBtnText}>Retry Connection</Text>
+                <Text style={styles.retryBtnText}>Retry</Text>
               </TouchableOpacity>
 
               {availableServers.length > 1 && (

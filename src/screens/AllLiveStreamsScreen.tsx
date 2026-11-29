@@ -106,7 +106,7 @@ export const AllLiveStreamsScreen: React.FC = () => {
   const loadMatches = useCallback(async () => {
     try {
       const live = await streamingApiService.getLiveMatches();
-      if (live && live.length > 0) {
+      if (Array.isArray(live)) {
         const converted = live.filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m));
         setAllStreamMatches(converted);
       }
@@ -118,9 +118,18 @@ export const AllLiveStreamsScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    const unsubscribe = streamingApiService.subscribe(live => {
+      if (Array.isArray(live)) {
+        const converted = live.filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m));
+        setAllStreamMatches(converted);
+      }
+    });
     loadMatches();
-    const interval = setInterval(loadMatches, 45000);
-    return () => clearInterval(interval);
+    const interval = setInterval(loadMatches, 35000);
+    return () => {
+      unsubscribe();
+      clearInterval(interval);
+    };
   }, [loadMatches]);
 
   const handleRefresh = async () => {

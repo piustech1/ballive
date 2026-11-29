@@ -472,9 +472,11 @@ class TheSportsDbService {
                 }
                 return true;
               }
-              if (sport === 'basketball' && evSport === 'basketball') return true;
-              if (sport === 'hockey' && (evSport === 'ice hockey' || evSport === 'hockey')) return true;
-              if (sport === 'american_football' && evSport === 'american football') return true;
+              if (sport === 'basketball') return !evSport || evSport === 'basketball';
+              if (sport === 'hockey') return !evSport || evSport === 'ice hockey' || evSport === 'hockey';
+              if (sport === 'american_football') return !evSport || evSport === 'american football';
+              if (sport === 'rugby') return !evSport || evSport.includes('rugby');
+              if (sport === 'soccer' || sport === 'football') return !evSport || evSport === 'soccer' || evSport === 'football';
               return true;
             });
 

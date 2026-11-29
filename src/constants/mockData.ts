@@ -8,6 +8,7 @@ export type SportType =
   | 'basketball'
   | 'hockey'
   | 'american_football'
+  | 'rugby'
   | 'tennis'
   | 'cricket'
   | 'other';

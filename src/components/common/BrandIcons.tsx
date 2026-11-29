@@ -25,6 +25,86 @@ export const TikTokOfficialIcon: React.FC<{ size?: number; color?: string }> = (
   </Svg>
 );
 
+/**
+ * Modern flat dual-tone solid vector icons for Profile Settings Rows (zero wireframe outlines)
+ */
+export const ProfileTeamsFilledIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 20,
+  color = '#A58BFC',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 2.25L4.5 5.4V11.3C4.5 16.32 7.7 20.88 12 22.25C16.3 20.88 19.5 16.32 19.5 11.3V5.4L12 2.25Z"
+      fill={color}
+      opacity={0.92}
+    />
+    <Path
+      d="M12 6.8L13.38 9.6L16.47 10.05L14.23 12.23L14.76 15.3L12 13.85L9.24 15.3L9.77 12.23L7.53 10.05L10.62 9.6L12 6.8Z"
+      fill="#1A152B"
+    />
+  </Svg>
+);
+
+export const ProfileCompetitionsFilledIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 20,
+  color = '#F8BE38',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M7 4C7 3.17 7.67 2.5 8.5 2.5H15.5C16.33 2.5 17 3.17 17 4V9.5C17 12.26 14.76 14.5 12 14.5C9.24 14.5 7 12.26 7 9.5V4Z"
+      fill={color}
+    />
+    <Path
+      d="M6.2 4.5H4.2C3.54 4.5 3 5.04 3 5.7V7.4C3 9.35 4.42 10.97 6.28 11.27C6.1 10.7 6 10.1 6 9.48V4.5H6.2ZM17.8 4.5H19.8C20.46 4.5 21 5.04 21 5.7V7.4C21 9.35 19.58 10.97 17.72 11.27C17.9 10.7 18 10.1 18 9.48V4.5H17.8Z"
+      fill={color}
+      opacity={0.62}
+    />
+    <Rect x="10.7" y="14.2" width="2.6" height="3.6" fill={color} opacity={0.78} />
+    <Rect x="7.5" y="18.2" width="9" height="2.8" rx="1.4" fill={color} />
+  </Svg>
+);
+
+export const ProfileRemindersFilledIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 20,
+  color = '#EF4444',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Rect x="3" y="4.5" width="18" height="16.5" rx="4" fill={color} opacity={0.28} />
+    <Path
+      d="M3 8.5C3 6.29 4.79 4.5 7 4.5H17C19.21 4.5 21 6.29 21 8.5V10H3V8.5Z"
+      fill={color}
+    />
+    <Rect x="7" y="2" width="2.4" height="4.2" rx="1.2" fill={color} />
+    <Rect x="14.6" y="2" width="2.4" height="4.2" rx="1.2" fill={color} />
+    <Path
+      d="M8.5 15.2L10.9 17.6L15.8 12.7"
+      fill="none"
+      stroke={color}
+      strokeWidth={2.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+export const ProfileNotificationsFilledIcon: React.FC<{ size?: number; color?: string }> = ({
+  size = 20,
+  color = '#38BDF8',
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d="M12 2.5C11.17 2.5 10.5 3.17 10.5 4V4.45C7.6 5.12 5.5 7.72 5.5 10.8V14.8L3.9 16.95C3.52 17.46 3.88 18.2 4.52 18.2H19.48C20.12 18.2 20.48 17.46 20.1 16.95L18.5 14.8V10.8C18.5 7.72 16.4 5.12 13.5 4.45V4C13.5 3.17 12.83 2.5 12 2.5Z"
+      fill={color}
+    />
+    <Path
+      d="M9.4 19.3C9.8 20.58 10.82 21.5 12 21.5C13.18 21.5 14.2 20.58 14.6 19.3H9.4Z"
+      fill={color}
+      opacity={0.7}
+    />
+    <Circle cx="18.2" cy="5.6" r="2.6" fill="#FFFFFF" />
+  </Svg>
+);
+
 export const BalliveBrandMark: React.FC<{ size?: number; primaryColor?: string }> = ({
   size = 48,
   primaryColor = '#7952FC',

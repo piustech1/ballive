@@ -6,6 +6,7 @@ import {
   Image,
   TextInput,
   TouchableOpacity,
+  ScrollView,
   StyleSheet,
   Alert,
   KeyboardAvoidingView,
@@ -17,6 +18,7 @@ import {
   AVATAR_COLORS,
   PROFILE_AVATARS,
   resolveProfileAvatar,
+  getAvatarImageStyle,
 } from '../../../constants/avatars';
 
 interface EditProfileModalProps {
@@ -42,9 +44,10 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
   useEffect(() => {
     if (visible) {
+      const opt = resolveProfileAvatar(currentAvatarId);
       setName(currentName);
-      setSelectedAvatarId(currentAvatarId || PROFILE_AVATARS[0].id);
-      setSelectedBg(currentAvatarBg || AVATAR_COLORS[0]);
+      setSelectedAvatarId(opt.id);
+      setSelectedBg(currentAvatarBg || opt.defaultBg);
     }
   }, [visible, currentName, currentAvatarId, currentAvatarBg]);
 
@@ -85,91 +88,106 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          {/* Live Avatar Preview */}
-          <View style={styles.previewSection}>
-            <View style={[styles.avatarPreview, { backgroundColor: selectedBg }]}>
-              {activeAvatar.source ? (
-                <Image
-                  source={activeAvatar.source}
-                  style={styles.avatarImage}
-                  resizeMode="cover"
-                />
-              ) : (
-                <ActiveIcon size={34} color="#FFFFFF" strokeWidth={2.2} />
-              )}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.scrollBody}
+          >
+            {/* Live Avatar Preview */}
+            <View style={styles.previewSection}>
+              <View style={[styles.avatarPreview, { backgroundColor: selectedBg }]}>
+                {activeAvatar.source ? (
+                  <Image
+                    source={activeAvatar.source}
+                    style={getAvatarImageStyle(activeAvatar)}
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <ActiveIcon size={34} color="#FFFFFF" strokeWidth={2.2} />
+                )}
+              </View>
+              <Text style={styles.avatarActiveName}>{activeAvatar.label}</Text>
             </View>
-            <Text style={styles.avatarActiveName}>{activeAvatar.label}</Text>
-          </View>
 
-          {/* Avatar Option Grid */}
-          <Text style={styles.sectionLabel}>Choose Avatar</Text>
-          <View style={styles.avatarGrid}>
-            {PROFILE_AVATARS.map(item => {
-              const IconComp = item.icon;
-              const isSelected = selectedAvatarId === item.id;
-              return (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[styles.avatarGridItem, isSelected && styles.avatarGridItemActive]}
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    setSelectedAvatarId(item.id);
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.gridCircle,
-                      { backgroundColor: isSelected ? selectedBg : item.defaultBg },
-                    ]}
+            {/* Display Name Input */}
+            <View style={styles.inputSection}>
+              <Text style={styles.inputLabel}>Display Name</Text>
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                placeholder="Enter your name"
+                placeholderTextColor={Colors.textPlaceholder}
+                style={styles.input}
+                maxLength={32}
+                autoCorrect={false}
+              />
+            </View>
+
+            {/* Player Avatar Carousel Strip */}
+            <Text style={styles.sectionLabel}>Player Avatar</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.avatarStrip}
+            >
+              {PROFILE_AVATARS.map(item => {
+                const IconComp = item.icon;
+                const isSelected = selectedAvatarId === item.id;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[styles.avatarGridItem, isSelected && styles.avatarGridItemActive]}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      setSelectedAvatarId(item.id);
+                      setSelectedBg(item.defaultBg);
+                    }}
                   >
-                    {item.source ? (
-                      <Image source={item.source} style={styles.avatarImage} resizeMode="cover" />
-                    ) : (
-                      <IconComp size={18} color="#FFFFFF" strokeWidth={2.2} />
-                    )}
-                  </View>
-                  <Text
-                    style={[styles.gridItemLabel, isSelected && styles.gridItemLabelActive]}
-                    numberOfLines={1}
+                    <View
+                      style={[
+                        styles.gridCircle,
+                        { backgroundColor: isSelected ? selectedBg : item.defaultBg },
+                      ]}
+                    >
+                      {item.source ? (
+                        <Image
+                          source={item.source}
+                          style={getAvatarImageStyle(item)}
+                          resizeMode="contain"
+                        />
+                      ) : (
+                        <IconComp size={18} color="#FFFFFF" strokeWidth={2.2} />
+                      )}
+                    </View>
+                    <Text
+                      style={[styles.gridItemLabel, isSelected && styles.gridItemLabelActive]}
+                      numberOfLines={1}
+                    >
+                      {item.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {/* Color Theme Swatches */}
+            <Text style={styles.sectionLabel}>Avatar Accent Color</Text>
+            <View style={styles.paletteRow}>
+              {AVATAR_COLORS.map(color => {
+                const isSelected = selectedBg === color;
+                return (
+                  <TouchableOpacity
+                    key={color}
+                    style={[styles.colorCircle, { backgroundColor: color }]}
+                    onPress={() => setSelectedBg(color)}
+                    activeOpacity={0.8}
                   >
-                    {item.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {/* Color Theme Swatches */}
-          <Text style={styles.sectionLabel}>Avatar Accent Color</Text>
-          <View style={styles.paletteRow}>
-            {AVATAR_COLORS.map(color => {
-              const isSelected = selectedBg === color;
-              return (
-                <TouchableOpacity
-                  key={color}
-                  style={[styles.colorCircle, { backgroundColor: color }]}
-                  onPress={() => setSelectedBg(color)}
-                  activeOpacity={0.8}
-                >
-                  {isSelected && <Check size={15} color="#FFFFFF" strokeWidth={3} />}
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {/* Display Name Input */}
-          <View style={styles.inputSection}>
-            <Text style={styles.inputLabel}>Display Name</Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="Enter your name"
-              placeholderTextColor={Colors.textPlaceholder}
-              style={styles.input}
-              maxLength={32}
-              autoCorrect={false}
-            />
-          </View>
+                    {isSelected && <Check size={14} color="#14111E" strokeWidth={3} />}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </ScrollView>
 
           {/* Action Buttons */}
           <View style={styles.actionsRow}>
@@ -208,6 +226,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 18,
     paddingBottom: Platform.OS === 'android' ? 24 : 34,
+    maxHeight: '88%',
   },
   header: {
     flexDirection: 'row',
@@ -230,25 +249,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  scrollBody: {
+    paddingBottom: 10,
+  },
   previewSection: {
     alignItems: 'center',
     paddingVertical: 14,
   },
   avatarPreview: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 74,
+    height: 74,
+    borderRadius: 37,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
     marginBottom: 6,
   },
-  avatarImage: {
-    width: '100%',
-    height: '100%',
-  },
   avatarActiveName: {
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '700',
     color: '#A58BFC',
   },
@@ -258,34 +276,34 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginBottom: 8,
   },
-  avatarGrid: {
+  avatarStrip: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 14,
+    paddingRight: 8,
+    marginBottom: 16,
   },
   avatarGridItem: {
-    width: '23%',
+    width: 74,
     alignItems: 'center',
     paddingVertical: 8,
     paddingHorizontal: 4,
-    borderRadius: 12,
+    borderRadius: 14,
     backgroundColor: '#1E1A30',
   },
   avatarGridItemActive: {
     backgroundColor: '#2B2248',
   },
   gridCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    marginBottom: 4,
+    marginBottom: 5,
   },
   gridItemLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '600',
     color: '#9891B4',
   },
@@ -295,18 +313,19 @@ const styles = StyleSheet.create({
   },
   paletteRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 16,
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 14,
   },
   colorCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
   inputSection: {
-    marginBottom: 18,
+    marginBottom: 16,
   },
   inputLabel: {
     fontSize: 12,
@@ -326,6 +345,7 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row',
     gap: 12,
+    paddingTop: 6,
   },
   cancelBtn: {
     flex: 1,

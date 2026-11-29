@@ -21,7 +21,7 @@ import { QuickAccessLauncher } from '../features/home/QuickAccessLauncher';
 import { streamingApiService } from '../services/streamingApiService';
 import { startupPreloader } from '../services/startupPreloader';
 import { sortMatchesWithLiveFirst } from '../utils/matchStatus';
-import { getCanonicalSport } from '../utils/sportClassifier';
+import { getCategoryHeaderMeta, matchesCategoryFilter } from '../utils/categoryFilter';
 
 export const HomeScreen: React.FC = () => {
   const { navigate } = useAppNavigation();
@@ -36,9 +36,11 @@ export const HomeScreen: React.FC = () => {
   const loadRealMatches = useCallback(async () => {
     try {
       const real = await streamingApiService.getLiveMatches();
-      if (real && real.length > 0) {
+      if (Array.isArray(real)) {
         setLiveMatches(real);
-        startupPreloader.preloadMatches(real);
+        if (real.length > 0) {
+          startupPreloader.preloadMatches(real);
+        }
       }
     } catch {
       // Keep existing matches on network error
@@ -48,9 +50,17 @@ export const HomeScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    const unsubscribe = streamingApiService.subscribe(live => {
+      if (Array.isArray(live)) {
+        setLiveMatches(live);
+      }
+    });
     loadRealMatches();
-    const timer = setInterval(loadRealMatches, 45000);
-    return () => clearInterval(timer);
+    const timer = setInterval(loadRealMatches, 35000);
+    return () => {
+      unsubscribe();
+      clearInterval(timer);
+    };
   }, [loadRealMatches]);
 
   const handleRefresh = async () => {
@@ -73,7 +83,6 @@ export const HomeScreen: React.FC = () => {
       const aClean = match.awayTeam.trim().toLowerCase();
       if (!hClean || !aClean || hClean === aClean) return false;
 
-      const canonical = getCanonicalSport(match.sport, match.competition);
       const compLower = (match.competition || '').toLowerCase();
       if (/\b(f1|formula\s*1|motogp|nascar|indycar|motorsport)\b/i.test(`${match.sport || ''} ${compLower} ${match.title || ''}`)) {
         return false;
@@ -87,55 +96,9 @@ export const HomeScreen: React.FC = () => {
         match.homeTeam.toLowerCase().includes(searchQuery.toLowerCase()) ||
         match.awayTeam.toLowerCase().includes(searchQuery.toLowerCase());
 
-      // Category filtering (from rectangular tiles)
-      let matchesCategory = true;
+      // Category filtering (shared across Home and CategoryMatchesScreen)
       const cat = selectedCategoryId || (competitionFilter !== 'all' ? competitionFilter : null);
-      if (cat) {
-        if (cat === 'football') {
-          matchesCategory = canonical === 'soccer';
-        } else if (cat === 'nba' || cat === 'basketball') {
-          matchesCategory = canonical === 'basketball';
-        } else if (cat === 'nhl' || cat === 'hockey') {
-          matchesCategory = canonical === 'hockey';
-        } else if (cat === 'nfl' || cat === 'american_football') {
-          matchesCategory = canonical === 'american_football';
-        } else if (cat === 'pl') {
-          matchesCategory =
-            (compLower === 'premier league' ||
-              compLower === 'english premier league' ||
-              compLower === 'epl' ||
-              compLower === 'eng.1') &&
-            !/ugand|egypt|keny|ukrain|turk|russ|scot|israel|azerbaij|saudi|south africa|ghana|nigeri|rwanda|tanzan|ethiop|malawi|zamb|zimbab|singap|malays|hong kong|thailand|taiwan|canada|armen|kazakh|belarus|bosni|bulgar|crimea|malta|northern ireland|wales/i.test(
-              compLower
-            );
-        } else if (cat === 'ucl') {
-          matchesCategory = compLower.includes('uefa champions') || compLower === 'champions league' || compLower === 'ucl';
-        } else if (cat === 'laliga') {
-          matchesCategory = compLower.includes('laliga') || compLower.includes('la liga');
-        } else if (cat === 'seriea') {
-          matchesCategory = compLower.includes('serie a') && !compLower.includes('brasileir');
-        } else if (cat === 'bundesliga') {
-          matchesCategory = compLower.includes('bundesliga');
-        } else if (cat === 'j1' || cat === 'j1_league') {
-          matchesCategory = compLower.includes('j1') || compLower.includes('j.league');
-        } else if (cat === 'saudi_pro') {
-          matchesCategory = (compLower.includes('saudi pro') || compLower.includes('roshn')) && !compLower.includes('first') && !compLower.includes('yelo');
-        } else if (cat === 'saudi_first' || cat === 'saudi_first_division') {
-          matchesCategory = compLower.includes('first division') || compLower.includes('yelo') || compLower.includes('saudi 1st');
-        } else if (cat === 'fifa_u17') {
-          matchesCategory = compLower.includes('u-17') || compLower.includes('u17') || compLower.includes('under-17');
-        } else if (cat === 'csl') {
-          matchesCategory = compLower.includes('chinese super') || compLower.includes('csl');
-        } else if (cat === 'egyptian_premier') {
-          matchesCategory = compLower.includes('egyptian') || compLower.includes('egypt premier');
-        } else if (cat === 'ugandan_premier') {
-          matchesCategory = compLower.includes('ugand') || compLower === 'uga.1';
-        } else if (cat === 'isl') {
-          matchesCategory = compLower.includes('indian super') || compLower.includes('isl');
-        } else if (cat === 'kenyan_premier') {
-          matchesCategory = compLower.includes('kenyan premier') || compLower.includes('fkf') || compLower.includes('kenya premier');
-        }
-      }
+      const matchesCategory = matchesCategoryFilter(match, cat);
 
       // Status filtering (from bottom sheet)
       let matchesStatus = true;
@@ -166,9 +129,15 @@ export const HomeScreen: React.FC = () => {
 
   const handleCategorySelect = useCallback(
     (categoryId: string | null) => {
+      const resolvedId = categoryId || 'all';
+      const meta = getCategoryHeaderMeta(resolvedId);
       navigate({
-        name: 'AllLiveStreams',
-        params: { initialSport: categoryId || 'all' },
+        name: 'CategoryMatches',
+        params: {
+          categoryId: resolvedId,
+          title: meta.title,
+          sport: meta.sport,
+        },
       });
     },
     [navigate]

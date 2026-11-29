@@ -16,6 +16,7 @@ export interface UserProfileData {
   timeFormat: '12h' | '24h';
   timeZone: string;
   language: string;
+  legacyMockCleaned?: boolean;
   notifications: {
     matchKickoffs: boolean;
     liveGoals: boolean;
@@ -170,6 +171,47 @@ const LEAGUE_ID_ALIASES: Record<string, string> = {
   'fifa-world-cup': 'wc',
   'fifa.world': 'wc',
   world_cup: 'wc',
+  'k-league': 'k_league',
+  'k-league-1': 'k_league',
+  'south-korea-k-league': 'k_league',
+  k_league: 'k_league',
+  ncaaw: 'ncaaw',
+  'ncaa-women': 'ncaaw',
+  'norway-elitehockey': 'norway_elitehockey',
+  'norway-elite-hockey-league': 'norway_elitehockey',
+  'elitehockey-ligaen': 'norway_elitehockey',
+  norway_elitehockey: 'norway_elitehockey',
+  'azerbaijan-premier': 'azerbaijan_premier',
+  'azerbaijan-premier-league': 'azerbaijan_premier',
+  'misli-premyer-liqasi': 'azerbaijan_premier',
+  azerbaijan_premier: 'azerbaijan_premier',
+  'womens-rapid-league': 'womens_rapid_league',
+  'women-s-rapid-league': 'womens_rapid_league',
+  'rapid-league': 'womens_rapid_league',
+  womens_rapid_league: 'womens_rapid_league',
+  'liga-femenina': 'liga_femenina',
+  'la-liga-femenina': 'liga_femenina',
+  'lf-endesa': 'liga_femenina',
+  liga_femenina: 'liga_femenina',
+  wnbl: 'wnbl',
+  'basketball-wnbl': 'wnbl',
+  'malaysia-super-league': 'malaysia_super_league',
+  'malaysian-super-league': 'malaysia_super_league',
+  'liga-super-malaysia': 'malaysia_super_league',
+  malaysia_super_league: 'malaysia_super_league',
+  'caf-champions-league': 'caf_champions_league',
+  caf_champions_league: 'caf_champions_league',
+  'top-14': 'top_14',
+  top14: 'top_14',
+  top_14: 'top_14',
+  'slovak-basketball': 'slovak_basketball',
+  'slovak-basketball-league': 'slovak_basketball',
+  'tipos-sbl': 'slovak_basketball',
+  slovak_basketball: 'slovak_basketball',
+  'israeli-premier': 'israeli_premier',
+  'israeli-premier-league': 'israeli_premier',
+  'ligat-haal': 'israeli_premier',
+  israeli_premier: 'israeli_premier',
   tennis: 'tennis',
   cricket: 'cricket',
 };
@@ -304,11 +346,11 @@ function toCompetitionSnapshot(item: DiscoverCompetition | PopularLeague): Disco
 
 export const DEFAULT_PROFILE: UserProfileData = {
   displayName: 'Football Fan',
-  avatarId: 'striker',
-  avatarBg: '#7952FC',
+  avatarId: 'ronaldo',
+  avatarBg: '#F59E0B',
   membership: 'BALLIVE Member',
-  followedTeamIds: ['team-arsenal', 'team-real-madrid', 'team-man-city'],
-  followedLeagueIds: ['pl', 'laliga'],
+  followedTeamIds: [],
+  followedLeagueIds: [],
   followedTeamsMeta: {},
   followedLeaguesMeta: {},
   matchReminderIds: [],
@@ -316,6 +358,7 @@ export const DEFAULT_PROFILE: UserProfileData = {
   timeFormat: '12h',
   timeZone: 'Automatic',
   language: 'English',
+  legacyMockCleaned: true,
   notifications: {
     matchKickoffs: true,
     liveGoals: true,
@@ -343,47 +386,75 @@ class ProfileStorageService {
 
     this.initPromise = (async () => {
       try {
-      const fileInfo = await FileSystem.getInfoAsync(STORAGE_FILE);
-      if (fileInfo.exists) {
-        const raw = await FileSystem.readAsStringAsync(STORAGE_FILE);
-        const parsed = JSON.parse(raw);
+        const fileInfo = await FileSystem.getInfoAsync(STORAGE_FILE);
+        if (fileInfo.exists) {
+          const raw = await FileSystem.readAsStringAsync(STORAGE_FILE);
+          const parsed = JSON.parse(raw);
 
-        const normTeams = Array.from(
-          new Set((parsed.followedTeamIds || DEFAULT_PROFILE.followedTeamIds).map(normalizeTeamId).filter(Boolean))
-        );
-        const normLeagues = Array.from(
-          new Set((parsed.followedLeagueIds || DEFAULT_PROFILE.followedLeagueIds).map(normalizeLeagueId).filter(Boolean))
-        );
+          let normTeams: string[] = Array.from(
+            new Set((parsed.followedTeamIds || DEFAULT_PROFILE.followedTeamIds).map(normalizeTeamId).filter(Boolean))
+          );
+          let normLeagues: string[] = Array.from(
+            new Set((parsed.followedLeagueIds || DEFAULT_PROFILE.followedLeagueIds).map(normalizeLeagueId).filter(Boolean))
+          );
 
-        const teamsMeta: Record<string, PopularTeam> = {};
-        if (parsed.followedTeamsMeta && typeof parsed.followedTeamsMeta === 'object') {
-          Object.entries(parsed.followedTeamsMeta).forEach(([k, v]) => {
-            if (v && typeof v === 'object') {
-              const nk = normalizeTeamId(k);
-              teamsMeta[nk] = { ...(v as PopularTeam), id: nk };
+          const teamsMeta: Record<string, PopularTeam> = {};
+          if (parsed.followedTeamsMeta && typeof parsed.followedTeamsMeta === 'object') {
+            Object.entries(parsed.followedTeamsMeta).forEach(([k, v]) => {
+              if (v && typeof v === 'object') {
+                const nk = normalizeTeamId(k);
+                teamsMeta[nk] = { ...(v as PopularTeam), id: nk };
+              }
+            });
+          }
+
+          const leaguesMeta: Record<string, DiscoverCompetition> = {};
+          if (parsed.followedLeaguesMeta && typeof parsed.followedLeaguesMeta === 'object') {
+            Object.entries(parsed.followedLeaguesMeta).forEach(([k, v]) => {
+              if (v && typeof v === 'object') {
+                const nk = normalizeLeagueId(k);
+                leaguesMeta[nk] = { ...(v as DiscoverCompetition), id: nk };
+              }
+            });
+          }
+
+          // One-time cleanup of untouched v2.8.x pre-seeded mock follows
+          let shouldPersistMigration = false;
+          if (!parsed.legacyMockCleaned) {
+            if (
+              Object.keys(leaguesMeta).length === 0 &&
+              normLeagues.length === 2 &&
+              normLeagues.includes('pl') &&
+              normLeagues.includes('laliga')
+            ) {
+              normLeagues = [];
             }
-          });
-        }
-
-        const leaguesMeta: Record<string, DiscoverCompetition> = {};
-        if (parsed.followedLeaguesMeta && typeof parsed.followedLeaguesMeta === 'object') {
-          Object.entries(parsed.followedLeaguesMeta).forEach(([k, v]) => {
-            if (v && typeof v === 'object') {
-              const nk = normalizeLeagueId(k);
-              leaguesMeta[nk] = { ...(v as DiscoverCompetition), id: nk };
+            if (
+              Object.keys(teamsMeta).length === 0 &&
+              normTeams.length === 3 &&
+              normTeams.includes('team-arsenal') &&
+              normTeams.includes('team-real-madrid') &&
+              normTeams.includes('team-man-city')
+            ) {
+              normTeams = [];
             }
-          });
-        }
+            shouldPersistMigration = true;
+          }
 
-        this.currentData = {
-          ...DEFAULT_PROFILE,
-          ...parsed,
-          followedTeamIds: normTeams,
-          followedLeagueIds: normLeagues,
-          followedTeamsMeta: teamsMeta,
-          followedLeaguesMeta: leaguesMeta,
-        };
-      }
+          this.currentData = {
+            ...DEFAULT_PROFILE,
+            ...parsed,
+            legacyMockCleaned: true,
+            followedTeamIds: normTeams,
+            followedLeagueIds: normLeagues,
+            followedTeamsMeta: teamsMeta,
+            followedLeaguesMeta: leaguesMeta,
+          };
+
+          if (shouldPersistMigration && FileSystem.documentDirectory) {
+            FileSystem.writeAsStringAsync(STORAGE_FILE, JSON.stringify(this.currentData)).catch(() => {});
+          }
+        }
       } catch {
         // Fallback to defaults gracefully
       } finally {
@@ -422,8 +493,8 @@ class ProfileStorageService {
   public isLeagueFollowed(leagueOrId: string | DiscoverCompetition | PopularLeague): boolean {
     const rawId = typeof leagueOrId === 'string' ? leagueOrId : leagueOrId.id;
     const norm = normalizeLeagueId(rawId);
-    const ids = this.currentData.followedLeagueIds || [];
-    if (ids.includes(norm) || ids.includes(rawId)) return true;
+    const ids = (this.currentData.followedLeagueIds || []).map(id => normalizeLeagueId(id) || id);
+    if (ids.includes(norm) || (this.currentData.followedLeagueIds || []).includes(rawId)) return true;
     if (typeof leagueOrId !== 'string' && leagueOrId.name) {
       const nameNorm = normalizeLeagueId(leagueOrId.name);
       if (ids.includes(nameNorm)) return true;
@@ -478,6 +549,7 @@ class ProfileStorageService {
       list.splice(index, 1);
       delete nextMeta[removedId];
       delete nextMeta[normId];
+      delete nextMeta[rawId];
     } else {
       const storeId = normId || nameAliasId || rawId;
       list.push(storeId);
@@ -498,16 +570,31 @@ class ProfileStorageService {
     const compObj = typeof leagueOrId === 'string' ? meta : leagueOrId;
     const rawId = typeof leagueOrId === 'string' ? leagueOrId : leagueOrId.id;
     const normId = normalizeLeagueId(rawId) || (compObj?.name ? normalizeLeagueId(compObj.name) : rawId);
+    const nameNormId = compObj?.name ? normalizeLeagueId(compObj.name) : '';
 
-    const list = Array.from(new Set(this.currentData.followedLeagueIds.map(normalizeLeagueId).filter(Boolean)));
+    const list = Array.from(
+      new Set(
+        this.currentData.followedLeagueIds
+          .map(id => normalizeLeagueId(id) || id)
+          .filter(Boolean)
+      )
+    );
     const nextMeta = { ...(this.currentData.followedLeaguesMeta || {}) };
 
-    const index = list.indexOf(normId);
-    let isFollowed = false;
+    const candidateKeys = new Set([normId, rawId, nameNormId].filter(Boolean));
+    const existingMatches = list.filter(id => candidateKeys.has(id) || candidateKeys.has(normalizeLeagueId(id)));
 
-    if (index >= 0) {
-      list.splice(index, 1);
-      delete nextMeta[normId];
+    let isFollowed = false;
+    if (existingMatches.length > 0) {
+      const filteredList = list.filter(id => !candidateKeys.has(id) && !candidateKeys.has(normalizeLeagueId(id)));
+      candidateKeys.forEach(k => delete nextMeta[k]);
+      Object.keys(nextMeta).forEach(k => {
+        if (candidateKeys.has(normalizeLeagueId(k))) {
+          delete nextMeta[k];
+        }
+      });
+      await this.updateProfile({ followedLeagueIds: filteredList, followedLeaguesMeta: nextMeta });
+      return false;
     } else {
       list.push(normId);
       if (compObj) {

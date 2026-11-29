@@ -24,7 +24,7 @@ export interface CanonicalCompetition {
   region: string;
   logoUrl: string;
   accentColor: string;
-  sport: 'soccer' | 'basketball' | 'hockey' | 'american_football' | 'tennis' | 'cricket' | 'other';
+  sport: 'soccer' | 'basketball' | 'hockey' | 'american_football' | 'rugby' | 'tennis' | 'cricket' | 'other';
   providerAliases: string[];
   clubSignatures: string[];
 }
@@ -147,6 +147,162 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
       'shanghai port',
       'shanghai shenhua',
       'shandong taishan',
+    ],
+  },
+
+  // ── 2B. CAF CHAMPIONS LEAGUE (Checked before UEFA Champions League) ──
+  caf_champions_league: {
+    id: 'caf_champions_league',
+    name: 'CAF Champions League',
+    shortName: 'CAF CL',
+    country: 'Africa',
+    region: 'Africa',
+    logoUrl: '',
+    accentColor: '#15803D',
+    sport: 'soccer',
+    providerAliases: [
+      'caf champions league',
+      'totalenergies caf champions league',
+      'african champions league',
+      'caf confederation cup',
+      'caf cl',
+    ],
+    clubSignatures: [
+      'mamelodi sundowns',
+      'al ahly',
+      'esperance de tunis',
+      'wydad ac',
+      'raja casablanca',
+      'tp mazembe',
+      'young africans',
+      'simba sc',
+    ],
+  },
+
+  // ── 2C. SOUTH KOREA K LEAGUE, MALAYSIA SUPER LEAGUE, AZERBAIJAN PL & ISRAELI PL ──
+  k_league: {
+    id: 'k_league',
+    name: 'K League 1',
+    shortName: 'K League',
+    country: 'South Korea',
+    region: 'East Asia',
+    logoUrl: '',
+    accentColor: '#1E3A8A',
+    sport: 'soccer',
+    providerAliases: [
+      'kor.1',
+      'k league',
+      'k league 1',
+      'k league 2',
+      'k-league',
+      'kleague',
+      'south korea k league',
+      'hana 1q k league',
+    ],
+    clubSignatures: [
+      'ulsan hd',
+      'jeonbuk hyundai',
+      'pohang steelers',
+      'fc seoul',
+      'suwon samsung',
+      'suwon fc',
+      'daegu fc',
+      'gangwon fc',
+      'gwangju fc',
+      'jeju united',
+      'incheon united',
+      'daejeon hana citizen',
+      'gimcheon sangmu',
+      'fc anyang',
+    ],
+  },
+  malaysia_super_league: {
+    id: 'malaysia_super_league',
+    name: 'Malaysia Super League',
+    shortName: 'Malaysia SL',
+    country: 'Malaysia',
+    region: 'Southeast Asia',
+    logoUrl: '',
+    accentColor: '#F59E0B',
+    sport: 'soccer',
+    providerAliases: [
+      'malaysia super league',
+      'malaysian super league',
+      'liga super malaysia',
+      'mfl',
+    ],
+    clubSignatures: [
+      'johor darul tazim',
+      'jdt',
+      'selangor fc',
+      'terengganu',
+      'kuching city',
+      'negeri sembilan',
+      'penang fc',
+      'kedah darul aman',
+      'sri pahang',
+      'perak fc',
+      'kuala lumpur city',
+      'pdrm fc',
+      'kelantan darul naim',
+    ],
+  },
+  azerbaijan_premier: {
+    id: 'azerbaijan_premier',
+    name: 'Azerbaijan Premier League',
+    shortName: 'Azerbaijan PL',
+    country: 'Azerbaijan',
+    region: 'Europe',
+    logoUrl: '',
+    accentColor: '#0284C7',
+    sport: 'soccer',
+    providerAliases: [
+      'aze.1',
+      'az.1',
+      'azerbaijan premier league',
+      'azerbaijan premier',
+      'misli premyer liqasi',
+      'azerbaijani premier league',
+    ],
+    clubSignatures: [
+      'qarabag',
+      'neftchi baku',
+      'sabah fc',
+      'zira fk',
+      'sumqayit',
+      'turan tovuz',
+      'araz nakhchivan',
+      'shamaxi',
+      'kapaz',
+    ],
+  },
+  israeli_premier: {
+    id: 'israeli_premier',
+    name: 'Israeli Premier League',
+    shortName: 'Israeli PL',
+    country: 'Israel',
+    region: 'Europe',
+    logoUrl: '',
+    accentColor: '#2563EB',
+    sport: 'soccer',
+    providerAliases: [
+      'isr.1',
+      'israeli premier league',
+      'israel premier league',
+      'israeli premier',
+      'ligat haal',
+      "ligat ha'al",
+    ],
+    clubSignatures: [
+      'maccabi tel aviv',
+      'maccabi haifa',
+      'hapoel beer sheva',
+      'beitar jerusalem',
+      'maccabi netanya',
+      'hapoel haifa',
+      'bnei sakhnin',
+      'maccabi bnei reineh',
+      'hapoel jerusalem',
     ],
   },
 
@@ -942,6 +1098,24 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     providerAliases: ['euroleague', 'euro league', 'euroleague basketball', 'euroleague women', 'eurocup women', 'eurocup'],
     clubSignatures: ['partizan', 'zalgiris', 'olympiakos', 'panathinaikos', 'fenerbahce beko', 'anadolu efes', 'baskonia', 'virtus bologna', 'crvena zvezda', 'hapoel tel aviv', 'monaco basket'],
   },
+  womens_rapid_league: {
+    id: 'womens_rapid_league',
+    name: "Women's Rapid League",
+    shortName: 'Rapid League',
+    country: 'New Zealand',
+    region: 'Oceania',
+    logoUrl: '',
+    accentColor: '#16A34A',
+    sport: 'basketball',
+    providerAliases: [
+      'womens rapid league',
+      'women s rapid league',
+      'rapid league',
+      'sky broadband rapid league',
+      'tauihi',
+    ],
+    clubSignatures: [],
+  },
   nz_basketball: {
     id: 'nz_basketball',
     name: 'New Zealand NBL',
@@ -951,8 +1125,86 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     logoUrl: '',
     accentColor: '#111827',
     sport: 'basketball',
-    providerAliases: ['new zealand nbl', 'nz nbl', 'new zealand basketball', 'new zealand basketball tournament', 'tauihi', 'sals nbl'],
+    providerAliases: ['new zealand nbl', 'nz nbl', 'new zealand basketball', 'new zealand basketball tournament', 'sals nbl'],
     clubSignatures: [],
+  },
+  ncaaw: {
+    id: 'ncaaw',
+    name: "NCAAW Women's Basketball",
+    shortName: 'NCAAW',
+    country: 'USA',
+    region: 'North America',
+    logoUrl: '',
+    accentColor: '#0284C7',
+    sport: 'basketball',
+    providerAliases: ['ncaaw', 'ncaa women', 'ncaa womens basketball', 'ncaa women s basketball', 'womens college basketball'],
+    clubSignatures: [],
+  },
+  liga_femenina: {
+    id: 'liga_femenina',
+    name: 'Liga Femenina Endesa',
+    shortName: 'LF Endesa',
+    country: 'Spain',
+    region: 'Europe',
+    logoUrl: '',
+    accentColor: '#E11D48',
+    sport: 'basketball',
+    providerAliases: ['liga femenina', 'la liga femenina', 'liga femenina endesa', 'lf endesa'],
+    clubSignatures: [
+      'perfumerias avenida',
+      'valencia basket women',
+      'spar girona',
+      'spar citylift girona',
+      'casademont zaragoza',
+      'gernika bizkaia',
+      'lointek gernika',
+      'araski',
+      'cadi la seu',
+    ],
+  },
+  wnbl: {
+    id: 'wnbl',
+    name: 'WNBL Basketball',
+    shortName: 'WNBL',
+    country: 'Australia',
+    region: 'Oceania',
+    logoUrl: '',
+    accentColor: '#F97316',
+    sport: 'basketball',
+    providerAliases: ['wnbl', 'basketball wnbl', 'womens national basketball league', 'australian wnbl'],
+    clubSignatures: [
+      'southside flyers',
+      'bendigo spirit',
+      'townsville fire',
+      'perth lynx',
+      'sydney flames',
+      'melbourne boomers',
+      'canberra capitals',
+      'adelaide lightning',
+      'geelong united',
+    ],
+  },
+  slovak_basketball: {
+    id: 'slovak_basketball',
+    name: 'Slovak Basketball League',
+    shortName: 'Tipos SBL',
+    country: 'Slovakia',
+    region: 'Central Europe',
+    logoUrl: '',
+    accentColor: '#2563EB',
+    sport: 'basketball',
+    providerAliases: ['slovak basketball', 'slovak basketball league', 'slovakia basketball', 'tipos sbl', 'nike sbl', 'sbl slovakia'],
+    clubSignatures: [
+      'patrioti levice',
+      'inter bratislava',
+      'spisski rytieri',
+      'handlova',
+      'prievidza',
+      'iskra svit',
+      'lucenec',
+      'komarno',
+      'nitra blue wings',
+    ],
   },
   nba: {
     id: 'nba',
@@ -968,6 +1220,38 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
   },
 
   // ── 15. ICE HOCKEY LEAGUES (Specific before NHL) ──
+  norway_elitehockey: {
+    id: 'norway_elitehockey',
+    name: 'Norway EliteHockey Ligaen',
+    shortName: 'EliteHockey',
+    country: 'Norway',
+    region: 'Nordics',
+    logoUrl: '',
+    accentColor: '#DC2626',
+    sport: 'hockey',
+    providerAliases: [
+      'norway elitehockey',
+      'norway elitehockey ligaen',
+      'norway elite hockey league',
+      'norwegian elite hockey',
+      'elitehockey ligaen',
+      'elitehockey',
+      'fjordkraft ligaen',
+      'get ligaen',
+      'ehl',
+    ],
+    clubSignatures: [
+      'storhamar',
+      'valerenga',
+      'stavanger oilers',
+      'frisk asker',
+      'sparta sarpsborg',
+      'lillehammer',
+      'lorenskog',
+      'stjernen',
+      'narvik',
+    ],
+  },
   russia_mhl: {
     id: 'russia_mhl',
     name: 'Russian MHL',
@@ -1053,7 +1337,34 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     clubSignatures: ['toronto maple leafs', 'edmonton oilers', 'boston bruins', 'new york rangers', 'florida panthers', 'colorado avalanche', 'dallas stars'],
   },
 
-  // ── 16. AMERICAN FOOTBALL, TENNIS & CRICKET ──
+  // ── 16. RUGBY UNION, AMERICAN FOOTBALL, TENNIS & CRICKET ──
+  top_14: {
+    id: 'top_14',
+    name: 'Top 14 Rugby',
+    shortName: 'Top 14',
+    country: 'France',
+    region: 'Europe',
+    logoUrl: '',
+    accentColor: '#0F172A',
+    sport: 'rugby',
+    providerAliases: ['top 14', 'top14', 'france top 14', 'french top 14', 'rugby top 14', 'lnr top 14'],
+    clubSignatures: [
+      'stade toulousain',
+      'stade francais',
+      'racing 92',
+      'union bordeaux begles',
+      'stade rochelais',
+      'rc toulon',
+      'asm clermont',
+      'castres olympique',
+      'montpellier herault',
+      'lyon ou',
+      'section paloise',
+      'aviron bayonnais',
+      'usa perpignan',
+      'rc vannes',
+    ],
+  },
   nfl: {
     id: 'nfl',
     name: 'NFL Football',
@@ -1163,13 +1474,13 @@ function isNonFootballChampionsCup(candLower: string, teamsLower: string): boole
 }
 
 const NON_ENGLISH_PREMIER_TERMS = [
-  'ukrain', 'egypt', 'kenya', 'fkf', 'ugand', 'turk', 'israel', 'azerbaijan',
+  'ukrain', 'egypt', 'kenya', 'fkf', 'ugand', 'turk', 'israel', 'azerbaijan', 'misli',
   'indian', 'russian', 'russia', 'belarus', 'scottish', 'scotland', 'welsh',
   'wales', 'canadian', 'canada', 'kazakh', 'irish', 'northern irish',
   'cambodia', 'singapore', 'bahrain', 'kuwait', 'oman', 'ghana', 'nigeria',
   'tanzania', 'ethiopia', 'bosnia', 'malta', 'faroe', 'armen', 'georgia',
-  'thailand', 'bangladesh', 'hong kong', 'south africa', 'premiership',
-  'ukr 1', 'egy 1', 'ken 1', 'uga 1', 'rus 1', 'tur 1', 'rsa 1', 'sco 1',
+  'thailand', 'bangladesh', 'hong kong', 'south africa', 'premiership', 'malays',
+  'ukr 1', 'egy 1', 'ken 1', 'uga 1', 'rus 1', 'tur 1', 'rsa 1', 'sco 1', 'aze 1', 'isr 1',
 ];
 
 export class CompetitionResolverService {
@@ -1210,18 +1521,23 @@ export class CompetitionResolverService {
     const isBasketballContext =
       inputSportLower === 'basketball' ||
       genreLower.includes('basketball') ||
-      candidates.some(c => /fiba|basketball|euroleague|nba/i.test(c));
+      candidates.some(c => /fiba|basketball|euroleague|nba|wnbl|ncaaw|liga femenina|lf endesa|rapid league|tauihi|tipos sbl/i.test(c));
     const isHockeyContext =
       inputSportLower === 'hockey' ||
       inputSportLower === 'ice_hockey' ||
-      genreLower.includes('hockey');
+      genreLower.includes('hockey') ||
+      candidates.some(c => /elitehockey|elite hockey/i.test(c));
+    const isRugbyContext =
+      inputSportLower === 'rugby' ||
+      genreLower.includes('rugby') ||
+      candidates.some(c => /top 14|top14|rugby|svns|six nations/i.test(c));
 
     // ── STAGE 1: DIRECT CANONICAL / ALIAS MATCHING ──
     for (const candidate of candidates) {
       const normCand = normalizeText(candidate);
       if (
         !normCand ||
-        ['football', 'soccer', 'sports', 'global football', 'live sports', 'other', 'basketball', 'hockey'].includes(normCand)
+        ['football', 'soccer', 'sports', 'global football', 'live sports', 'other', 'basketball', 'hockey', 'rugby'].includes(normCand)
       ) {
         continue;
       }
@@ -1232,6 +1548,11 @@ export class CompetitionResolverService {
         if (comp.id === 'del') {
           if (normCand.includes('copa del') || normCand.includes('sol')) continue;
           if (inputSportLower === 'soccer' || inputSportLower === 'football') continue;
+        }
+
+        // Guard Norway EliteHockey so 'ehl' doesn't false-match European Handball/Football cups
+        if (comp.id === 'norway_elitehockey' && normCand === 'ehl' && !isHockeyContext && !normCand.includes('norway')) {
+          continue;
         }
 
         // Strict FIBA Basketball World Cup separation vs FIFA World Cup
@@ -1325,8 +1646,11 @@ export class CompetitionResolverService {
           continue;
         }
 
-        // Strict separation: Argentina Primera vs LaLiga Primera
-        if (comp.id === 'la_liga' && (normCand.includes('argentin') || normCand.includes('paraguay'))) {
+        // Strict separation: Argentina Primera & Spanish Women's Basketball LF Endesa vs LaLiga Football
+        if (
+          comp.id === 'la_liga' &&
+          (normCand.includes('argentin') || normCand.includes('paraguay') || normCand.includes('femenina') || normCand.includes('lf endesa'))
+        ) {
           continue;
         }
 
@@ -1356,10 +1680,38 @@ export class CompetitionResolverService {
         }
 
         // Guard NBA / NHL against specific non-NBA / non-NHL leagues
-        if (comp.id === 'nba' && (normCand.includes('euroleague') || normCand.includes('euro cup') || normCand.includes('eurocup') || normCand.includes('wnba') || normCand.includes('fiba') || normCand.includes('new zealand') || normCand.includes('nz nbl'))) {
+        if (
+          comp.id === 'nba' &&
+          (normCand.includes('euroleague') ||
+            normCand.includes('euro cup') ||
+            normCand.includes('eurocup') ||
+            normCand.includes('wnba') ||
+            normCand.includes('wnbl') ||
+            normCand.includes('ncaaw') ||
+            normCand.includes('femenina') ||
+            normCand.includes('slovak') ||
+            normCand.includes('tipos sbl') ||
+            normCand.includes('rapid league') ||
+            normCand.includes('tauihi') ||
+            normCand.includes('fiba') ||
+            normCand.includes('new zealand') ||
+            normCand.includes('nz nbl'))
+        ) {
           continue;
         }
-        if (comp.id === 'nhl' && (normCand.includes('mhl') || normCand.includes('aihl') || normCand.includes('australian ice') || normCand.includes('icehl') || normCand.includes('ice hockey league') || normCand.includes('allsvenskan') || normCand.includes('khl') || matchesAliasToken(normCand, 'del'))) {
+        if (
+          comp.id === 'nhl' &&
+          (normCand.includes('mhl') ||
+            normCand.includes('aihl') ||
+            normCand.includes('australian ice') ||
+            normCand.includes('icehl') ||
+            normCand.includes('ice hockey league') ||
+            normCand.includes('allsvenskan') ||
+            normCand.includes('elitehockey') ||
+            normCand.includes('norway elite') ||
+            normCand.includes('khl') ||
+            matchesAliasToken(normCand, 'del'))
+        ) {
           continue;
         }
 
@@ -1380,7 +1732,15 @@ export class CompetitionResolverService {
       const sportFilter = inputSportLower;
       for (const comp of Object.values(CANONICAL_COMPETITIONS)) {
         if (!comp.clubSignatures || comp.clubSignatures.length === 0) continue;
-        if (sportFilter && sportFilter !== 'other' && sportFilter !== 'soccer' && comp.sport !== sportFilter) {
+        // Allow Malaysia Super League rescue even when upstream genre erroneously tags RUGBY
+        const allowRugbySoccerRescue = sportFilter === 'rugby' && comp.id === 'malaysia_super_league';
+        if (
+          !allowRugbySoccerRescue &&
+          sportFilter &&
+          sportFilter !== 'other' &&
+          sportFilter !== 'soccer' &&
+          comp.sport !== sportFilter
+        ) {
           continue;
         }
 
@@ -1408,7 +1768,7 @@ export class CompetitionResolverService {
     // Preserve authentic unmapped competition names cleanly with NO FIFA WC26 logo substitution
     const preservedName = posterLg || descLeague || (
       input.competition &&
-      !['football', 'soccer', 'sports', 'global football', 'live sports', 'other', 'basketball', 'hockey'].includes(input.competition.trim().toLowerCase())
+      !['football', 'soccer', 'sports', 'global football', 'live sports', 'other', 'basketball', 'hockey', 'rugby'].includes(input.competition.trim().toLowerCase())
         ? input.competition.trim()
         : null
     );
@@ -1416,12 +1776,16 @@ export class CompetitionResolverService {
       const cleanPreserved = preservedName.trim();
       const normPreserved = cleanPreserved.toLowerCase();
       const inferredSport =
-        input.sport && input.sport !== 'other'
+        normPreserved.includes('malaysia super') || normPreserved.includes('k league')
+          ? 'soccer'
+          : input.sport && input.sport !== 'other'
           ? input.sport
           : isBasketballContext || normPreserved.includes('euroleague') || normPreserved.includes('eurocup') || normPreserved.includes('basket')
           ? 'basketball'
           : isHockeyContext || normPreserved.includes('hockey') || (normPreserved.includes('liga') && input.genres?.includes('HOCKEY')) || normPreserved.includes('shl') || normPreserved.includes('khl')
           ? 'hockey'
+          : isRugbyContext
+          ? 'rugby'
           : 'soccer';
 
       return {
@@ -1502,15 +1866,30 @@ export class CompetitionResolverService {
       'fiba-basketball-world-cup': 'fiba_world_cup',
       j1: 'j1_league',
       'afc-champions-league': 'afc_champions_league',
+      'caf-champions-league': 'caf_champions_league',
       'argentina-primera': 'argentina_primera',
       'liga-mx': 'liga_mx',
       'ukrainian-premier': 'ukrainian_premier',
       'ugandan-premier': 'ugandan_premier',
+      'azerbaijan-premier': 'azerbaijan_premier',
+      'azerbaijan-premier-league': 'azerbaijan_premier',
+      'israeli-premier': 'israeli_premier',
+      'israeli-premier-league': 'israeli_premier',
+      'k-league': 'k_league',
+      'k-league-1': 'k_league',
+      'south-korea-k-league': 'k_league',
+      'malaysia-super-league': 'malaysia_super_league',
       'turkish-super-lig': 'super_lig',
       'turkish-premier-league': 'super_lig',
       'russia-mhl': 'russia_mhl',
       'russian-mhl': 'russia_mhl',
       'hockey-allsvenskan': 'hockey_allsvenskan',
+      'norway-elitehockey': 'norway_elitehockey',
+      'womens-rapid-league': 'womens_rapid_league',
+      'liga-femenina': 'liga_femenina',
+      'top-14': 'top_14',
+      top14: 'top_14',
+      'slovak-basketball': 'slovak_basketball',
       'copa-paraguay': 'copa_paraguay',
       'premier-liga': 'premier_liga',
       'australian-ice-hockey-league': 'aihl',

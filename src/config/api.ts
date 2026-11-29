@@ -190,9 +190,9 @@ export function isUnsupportedStreamingCompetition(competition?: string | null, t
     return true;
   }
 
-  // Liga F (Spain Women's First Division)
+  // Liga F (Spain Women's First Division Football — preserve Liga Femenina Endesa basketball)
   if (
-    combined.includes('liga f') ||
+    (/\bliga f\b/i.test(combined) && !combined.includes('liga femenina')) ||
     combined.includes('esp.w.1') ||
     combined.includes('liga_f') ||
     combined.includes('primera división femenina') ||
@@ -221,27 +221,27 @@ export function isUnsupportedStreamingCompetition(competition?: string | null, t
     return true;
   }
 
-  // Liga MX Femenil & generic Femenil
+  // Liga MX Femenil & generic Femenil (preserve Spanish Liga Femenina Endesa basketball!)
   if (
     combined.includes('liga mx femenil') ||
     combined.includes('mex.w.1') ||
     combined.includes('liga_mx_femenil') ||
     combined.includes('femenil') ||
     combined.includes('femenino') ||
-    combined.includes('femeni')
+    (/\bfemeni\b/i.test(combined) && !combined.includes('femenina'))
   ) {
     return true;
   }
 
-  // Regional women's club leagues with 0 broadcast presence on DAG
+  // Regional women's club football leagues with 0 broadcast presence on DAG
   if (
     combined.includes('w-league') ||
     combined.includes('fra.w') ||
     combined.includes('esp.w') ||
     combined.includes('eng.w') ||
     combined.includes('mex.w') ||
-    combined.includes("women's premier") ||
-    combined.includes("womens premier") ||
+    (combined.includes("women's premier") && !combined.includes('rapid')) ||
+    (combined.includes("womens premier") && !combined.includes('rapid')) ||
     combined.includes("women's championship") ||
     combined.includes("womens championship")
   ) {

@@ -125,10 +125,31 @@ export function normalizeSportKey(
   const c = (competition || '').toLowerCase().trim();
   const teams = `${homeTeam || ''} ${awayTeam || ''}`.toLowerCase().trim();
 
-  // 1. Explicit Basketball Check (Must precede World Cup soccer check so FIBA World Cup stays basketball!)
+  // 0. Guard mis-tagged football leagues BEFORE rugby/other checks
+  if (
+    c.includes('malaysia super') ||
+    c.includes('malaysian super') ||
+    c.includes('liga super malaysia') ||
+    /\bmfl\b/i.test(c) ||
+    c.includes('k league') ||
+    c.includes('k-league') ||
+    c.includes('kleague') ||
+    c.includes('azerbaijan premier') ||
+    c.includes('misli premyer') ||
+    c.includes('israeli premier') ||
+    c.includes('ligat ha') ||
+    c.includes('caf champions')
+  ) {
+    return 'soccer';
+  }
+
+  // 1. Explicit Basketball Check (Must precede World Cup soccer & LaLiga checks!)
   if (
     s === 'basketball' || s === 'nba' ||
-    c.includes('nba') || c.includes('basketball') || c.includes('euroleague') || c.includes('eurocup') || c.includes('wnba') || c.includes('fiba') ||
+    c.includes('nba') || c.includes('basketball') || c.includes('euroleague') || c.includes('eurocup') ||
+    c.includes('wnba') || c.includes('wnbl') || c.includes('ncaaw') || c.includes('liga femenina') ||
+    c.includes('lf endesa') || c.includes('tipos sbl') || c.includes('rapid league') || c.includes('tauihi') ||
+    c.includes('fiba') || c.includes('new zealand nbl') ||
     BASKETBALL_TEAMS.some(t => teams.includes(t))
   ) {
     return 'basketball';
@@ -136,14 +157,29 @@ export function normalizeSportKey(
 
   // 2. Hockey
   if (
-    s === 'hockey' || s === 'nhl' ||
-    c.includes('nhl') || c.includes('hockey') || c.includes('khl') || c.includes('mhl') || c.includes('aihl') || c.includes('icehl') || c.includes('allsvenskan') || c === 'del' || c.includes('germany del') ||
+    s === 'hockey' || s === 'ice_hockey' || s === 'nhl' ||
+    c.includes('nhl') || c.includes('hockey') || c.includes('elitehockey') || c.includes('norway elite') ||
+    c.includes('khl') || c.includes('mhl') || c.includes('aihl') || c.includes('icehl') ||
+    c.includes('allsvenskan') || c === 'del' || c.includes('germany del') ||
     HOCKEY_TEAMS.some(t => teams.includes(t))
   ) {
     return 'hockey';
   }
 
-  // 3. American Football / NFL
+  // 3. Rugby Union
+  if (
+    s === 'rugby' ||
+    c.includes('top 14') ||
+    c.includes('top14') ||
+    c.includes('rugby') ||
+    c.includes('six nations') ||
+    c.includes('super rugby') ||
+    c.includes('svns')
+  ) {
+    return 'rugby';
+  }
+
+  // 4. American Football / NFL
   if (
     s === 'american_football' || s === 'nfl' || s === 'football_usa' ||
     c.includes('nfl') || c.includes('american football') || c.includes('super bowl') ||
@@ -152,7 +188,7 @@ export function normalizeSportKey(
     return 'american_football';
   }
 
-  // 4. Explicit Soccer / Association Football Check
+  // 5. Explicit Soccer / Association Football Check
   const isExplicitSoccer =
     s === 'soccer' ||
     s === 'football' ||
@@ -171,9 +207,12 @@ export function normalizeSportKey(
     c.includes('eredivisie') ||
     c.includes('brasileir') ||
     c.includes('copa paraguay') ||
+    c.includes('indian super') ||
+    /\bisl\b/i.test(c) ||
     c.includes('uefa') ||
     c.includes('champions league') ||
     c.includes('afc champions') ||
+    c.includes('caf champions') ||
     c.includes('europa') ||
     c.includes('conference league') ||
     c.includes('liga mx') ||
@@ -184,7 +223,7 @@ export function normalizeSportKey(
     c.includes('saudi pro') ||
     c.includes('saudi first') ||
     c.includes('fifa') ||
-    (c.includes('world cup') && !c.includes('fiba') && !c.includes('basketball') && !c.includes('cricket')) ||
+    (c.includes('world cup') && !c.includes('fiba') && !c.includes('basketball') && !c.includes('cricket') && !c.includes('rugby')) ||
     c.includes('afcon') ||
     c.includes('conmebol') ||
     c.includes('concacaf') ||

@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { Pencil, CheckCircle2, Camera } from 'lucide-react-native';
 import Colors from '../../theme/colors';
-import { resolveProfileAvatar } from '../../constants/avatars';
+import { getAvatarImageStyle, resolveProfileAvatar } from '../../constants/avatars';
 
 interface ProfileIdentityCardProps {
   displayName: string;
@@ -32,6 +32,7 @@ export const ProfileIdentityCard: React.FC<ProfileIdentityCardProps> = ({
   const avatarOption = resolveProfileAvatar(avatarId);
   const AvatarIcon = avatarOption.icon;
   const circleBg = avatarBg || avatarOption.defaultBg;
+  const avatarImageStyle = getAvatarImageStyle(avatarOption);
 
   return (
     <View style={styles.container}>
@@ -53,8 +54,8 @@ export const ProfileIdentityCard: React.FC<ProfileIdentityCardProps> = ({
           {avatarOption.source ? (
             <Image
               source={avatarOption.source}
-              style={styles.avatarImage}
-              resizeMode="cover"
+              style={avatarImageStyle}
+              resizeMode="contain"
             />
           ) : (
             <AvatarIcon size={compact ? 28 : 32} color="#FFFFFF" strokeWidth={2.2} />

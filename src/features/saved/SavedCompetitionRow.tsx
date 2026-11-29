@@ -62,7 +62,10 @@ export const SavedCompetitionRow: React.FC<SavedCompetitionRowProps> = ({
       <TouchableOpacity
         style={styles.followingBtn}
         activeOpacity={0.75}
-        onPress={() => onUnfollowPress(league.id)}
+        onPress={e => {
+          (e as any)?.stopPropagation?.();
+          onUnfollowPress(league.id);
+        }}
         accessibilityRole="button"
         accessibilityLabel={`Unfollow ${league.name}`}
       >
