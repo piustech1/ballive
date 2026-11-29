@@ -17,6 +17,7 @@ import {
 } from 'lucide-react-native';
 import Colors from '../theme/colors';
 import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeader';
+import { AppEmptyState } from '../components/common/AppEmptyState';
 import { useProfile } from '../hooks/useProfile';
 import { UPCOMING_HIGHLIGHTS, DiscoverMatchup } from '../constants/discoverData';
 import { useAppNavigation } from '../navigation/NavigationContext';
@@ -107,27 +108,17 @@ export const NotificationsScreen: React.FC = () => {
             </TouchableOpacity>
           ))
         ) : (
-          <View style={styles.emptyStateContainer}>
-            <View style={styles.emptyIconCircle}>
-              <Bell size={36} color="#7952FC" strokeWidth={2} />
-            </View>
-            <Text style={styles.emptyTitle}>No Active Match Alerts</Text>
-            <Text style={styles.emptySubtitle}>
-              You haven't set kickoff reminders for any matches yet. Tap the bell on any upcoming match to get notified before kickoff!
-            </Text>
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.discoverBtn}
-              onPress={() => {
-                goBack();
-                switchTab('Discover');
-              }}
-            >
-              <Sparkles size={16} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.discoverBtnText}>Explore Upcoming Matches</Text>
-            </TouchableOpacity>
-          </View>
+          <AppEmptyState
+            variant="notifications"
+            title="No Active Match Alerts"
+            subtitle="You haven't set kickoff reminders for any matches yet. Tap the bell on any upcoming match to get notified before kickoff."
+            actionLabel="Explore Upcoming Matches"
+            ActionIcon={Sparkles}
+            onAction={() => {
+              goBack();
+              switchTab('Discover');
+            }}
+          />
         )}
       </ScrollView>
     </View>

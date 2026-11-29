@@ -8,10 +8,11 @@ import {
   TextInput,
   Image,
 } from 'react-native';
-import { Search, ChevronRight, Trophy } from 'lucide-react-native';
+import { Search, ChevronRight, RotateCcw } from 'lucide-react-native';
 import Colors from '../theme/colors';
 import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeader';
 import { CompetitionLogo } from '../components/common/CompetitionLogo';
+import { AppEmptyState } from '../components/common/AppEmptyState';
 import { EXPLORE_COMPETITIONS, DiscoverCompetition } from '../constants/discoverData';
 import { FEATURED_COMPETITIONS } from '../constants/mockData';
 import { useAppNavigation } from '../navigation/NavigationContext';
@@ -86,43 +87,58 @@ export const AllCompetitionsScreen: React.FC = () => {
           {filtered.length} {filtered.length === 1 ? 'Competition' : 'Competitions'} Available
         </Text>
 
-        {filtered.map(comp => (
-          <TouchableOpacity
-            key={comp.id}
-            activeOpacity={0.8}
-            style={styles.compCard}
-            onPress={() => {
-              navigate({
-                name: 'CompetitionDetails',
-                params: { competition: comp },
-              });
-            }}
-          >
-            <CompetitionLogo
-              uri={comp.logoUrl}
-              competitionId={comp.id}
-              sport={comp.sport}
-              size={46}
-              containerStyle={{ marginRight: 14 }}
-            />
+        {filtered.length === 0 ? (
+          <AppEmptyState
+            variant="search"
+            title="No competitions found"
+            subtitle={
+              searchQuery.trim()
+                ? `No competitions match "${searchQuery}". Try another league or region.`
+                : 'No competitions are currently available.'
+            }
+            actionLabel={searchQuery.trim() ? 'Clear search' : undefined}
+            ActionIcon={RotateCcw}
+            onAction={searchQuery.trim() ? () => setSearchQuery('') : undefined}
+          />
+        ) : (
+          filtered.map(comp => (
+            <TouchableOpacity
+              key={comp.id}
+              activeOpacity={0.8}
+              style={styles.compCard}
+              onPress={() => {
+                navigate({
+                  name: 'CompetitionDetails',
+                  params: { competition: comp },
+                });
+              }}
+            >
+              <CompetitionLogo
+                uri={comp.logoUrl}
+                competitionId={comp.id}
+                sport={comp.sport}
+                size={46}
+                containerStyle={{ marginRight: 14 }}
+              />
 
-            <View style={styles.infoWrapper}>
-              <Text style={styles.compName} numberOfLines={1}>
-                {comp.name}
-              </Text>
-              <Text style={styles.compSub} numberOfLines={1}>
-                {comp.country || comp.region} • {getSportTitle(comp.sport)}
-              </Text>
-              {comp.teamsCount ? (
-                <Text style={styles.compTeams}>{comp.teamsCount} Teams competing</Text>
-              ) : null}
-            </View>
+              <View style={styles.infoWrapper}>
+                <Text style={styles.compName} numberOfLines={1}>
+                  {comp.name}
+                </Text>
+                <Text style={styles.compSub} numberOfLines={1}>
+                  {comp.country || comp.region} • {getSportTitle(comp.sport)}
+                </Text>
+                {comp.teamsCount ? (
+                  <Text style={styles.compTeams}>{comp.teamsCount} Teams competing</Text>
+                ) : null}
+              </View>
 
-            <View style={styles.chevronBox}>
-              <ChevronRight size={18} color="#7952FC" strokeWidth={2.4} />
-            </View>
-          </TouchableOpacity>
-        ))}
+              <View style={styles.chevronBox}>
+                <ChevronRight size={18} color="#7952FC" strokeWidth={2.4} />
+              </View>
+            </TouchableOpacity>
+          ))
+        )}
       </ScrollView>
     </View>
   );

@@ -25,6 +25,7 @@ import { CircularCountryFlag } from '../components/common/CircularCountryFlag';
 import { InfoRowCard, InfoRowItem } from '../components/common/InfoRowCard';
 import { PopularTeam } from '../constants/discoverData';
 import { TeamCrest } from '../components/common/TeamCrest';
+import { AppEmptyState } from '../components/common/AppEmptyState';
 import { useProfile } from '../hooks/useProfile';
 import { useAppNavigation } from '../navigation/NavigationContext';
 import { findCompetitionById, navigateToMatch } from '../navigation/navHelpers';
@@ -448,12 +449,12 @@ export const TeamDetailsScreen: React.FC<TeamDetailsScreenProps> = ({ team }) =>
                 <Text style={styles.loadingText}>Fetching fixtures & results...</Text>
               </View>
             ) : totalFixtures === 0 ? (
-              <View style={styles.sectionCard}>
-                <Text style={styles.emptyStateTitle}>No fixtures available right now</Text>
-                <Text style={styles.emptyStateDesc}>
-                  Upcoming schedule entries and recent results for {resolvedTeam.name} will appear here once published.
-                </Text>
-              </View>
+              <AppEmptyState
+                variant="schedule"
+                compact
+                title="No fixtures available right now"
+                subtitle={`Upcoming schedule entries and recent results for ${resolvedTeam.name} will appear here once published.`}
+              />
             ) : (
               <>
                 {liveAndUpcoming.length > 0 && (
@@ -687,19 +688,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#A098B5',
     fontWeight: '600',
-  },
-  emptyStateTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  emptyStateDesc: {
-    fontSize: 12.5,
-    color: '#8E86A8',
-    textAlign: 'center',
-    lineHeight: 18,
   },
 });
 

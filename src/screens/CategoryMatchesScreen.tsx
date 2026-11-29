@@ -8,11 +8,12 @@ import {
   RefreshControl,
   Platform,
 } from 'react-native';
-import { Tv, Calendar, Radio } from 'lucide-react-native';
+import { Tv, Calendar, Radio, RotateCcw } from 'lucide-react-native';
 import Colors from '../theme/colors';
 import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeader';
 import { UniversalMatchCard } from '../components/common/UniversalMatchCard';
 import { MatchCardSkeleton } from '../components/common/SkeletonLoader';
+import { AppEmptyState } from '../components/common/AppEmptyState';
 import { DiscoverMatchup } from '../constants/discoverData';
 import { useAppNavigation } from '../navigation/NavigationContext';
 import { navigateToMatch } from '../navigation/navHelpers';
@@ -30,19 +31,6 @@ interface CategoryMatchesScreenProps {
   sport?: string;
 }
 
-const SCOREBOARD_CAPABLE_CATS = new Set([
-  'pl',
-  'ucl',
-  'nba',
-  'nhl',
-  'nfl',
-  'laliga',
-  'seriea',
-  'serie_a',
-  'bundesliga',
-  'ligue1',
-]);
-
 export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
   categoryId,
   title,
@@ -55,44 +43,58 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
   );
 
   const [catalogMatches, setCatalogMatches] = useState<DiscoverMatchup[]>(() => {
-    const cached = streamingApiService.getCachedLiveMatches();
-    if (Array.isArray(cached) && cached.length > 0) {
-      return cached
-        .filter(isValidFixture)
-        .map(m => streamingApiService.convertLiveMatchToMatchup(m));
+    const combined = [
+      ...streamingApiService.getCachedLiveMatches(),
+      ...streamingApiService.getCachedUpcomingMatches(),
+    ];
+    if (combined.length > 0) {
+      return deduplicateMatchups(
+        combined
+          .filter(isValidFixture)
+          .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+      );
     }
     return [];
   });
   const [leagueFixtures, setLeagueFixtures] = useState<DiscoverMatchup[]>([]);
-  const [isLoading, setIsLoading] = useState(() => catalogMatches.length === 0);
+  const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedTab, setSelectedTab] = useState<StatusTab>('all');
 
   const loadCategoryData = useCallback(
     async (force = false) => {
       try {
-        const lowerCat = (categoryId || '').toLowerCase();
-        const tasks: [Promise<any>, Promise<any>?] = [
+        const lowerCat = (categoryId || 'all').toLowerCase().trim();
+        const tasks: [Promise<any>, Promise<any>] = [
           streamingApiService.getLiveMatches(force),
+          lowerCat === 'all'
+            ? sportsApiService.getScoreboardMatches(undefined, false).then(items =>
+                (items || [])
+                  .filter(isValidFixture)
+                  .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+              )
+            : sportsApiService.getCompetitionFixtures(lowerCat, {
+                name: headerMeta.title,
+                sport: sport || headerMeta.sport,
+              }),
         ];
-        if (SCOREBOARD_CAPABLE_CATS.has(lowerCat)) {
-          tasks.push(sportsApiService.getScoreboardMatches(lowerCat, false));
-        }
 
         const [liveRes, leagueRes] = await Promise.allSettled(tasks);
-        if (liveRes.status === 'fulfilled' && Array.isArray(liveRes.value)) {
+        if (liveRes.status === 'fulfilled') {
+          const merged = [
+            ...(Array.isArray(liveRes.value) ? liveRes.value : []),
+            ...streamingApiService.getCachedUpcomingMatches(),
+          ];
           setCatalogMatches(
-            liveRes.value
-              .filter(isValidFixture)
-              .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+            deduplicateMatchups(
+              merged
+                .filter(isValidFixture)
+                .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+            )
           );
         }
-        if (leagueRes && leagueRes.status === 'fulfilled' && Array.isArray(leagueRes.value)) {
-          setLeagueFixtures(
-            leagueRes.value
-              .filter(isValidFixture)
-              .map(m => streamingApiService.convertLiveMatchToMatchup(m))
-          );
+        if (leagueRes.status === 'fulfilled' && Array.isArray(leagueRes.value)) {
+          setLeagueFixtures(leagueRes.value.filter(isValidFixture));
         }
       } catch {
         // Retain current fixtures on transient error
@@ -100,14 +102,17 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
         setIsLoading(false);
       }
     },
-    [categoryId]
+    [categoryId, headerMeta.title, headerMeta.sport, sport]
   );
 
   useEffect(() => {
-    const unsubscribe = streamingApiService.subscribe(live => {
-      if (Array.isArray(live)) {
+    const unsubscribe = streamingApiService.subscribe((live, upcoming) => {
+      const pool = [...(Array.isArray(live) ? live : []), ...(Array.isArray(upcoming) ? upcoming : [])];
+      if (pool.length > 0) {
         setCatalogMatches(
-          live.filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m))
+          deduplicateMatchups(
+            pool.filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m))
+          )
         );
       }
     });
@@ -126,7 +131,7 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
   };
 
   const categoryPool = useMemo(() => {
-    const merged = deduplicateMatchups([...catalogMatches, ...leagueFixtures]);
+    const merged = deduplicateMatchups([...leagueFixtures, ...catalogMatches]);
     return sortMatchesWithLiveFirst(
       merged.filter(
         m => isValidFixture(m) && matchesCategoryFilter(m, categoryId) && m.status !== 'FT'
@@ -255,15 +260,18 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
               </View>
             </View>
           ) : (
-            <View style={styles.emptyContainer}>
-              <Calendar size={36} color="#453866" strokeWidth={1.8} style={{ marginBottom: 12 }} />
-              <Text style={styles.emptyTitle}>No Matches Found</Text>
-              <Text style={styles.emptySubtitle}>
-                {selectedTab === 'live'
+            <AppEmptyState
+              variant="schedule"
+              title="No Matches Found"
+              subtitle={
+                selectedTab === 'live'
                   ? `No ${headerMeta.title} matches are currently in play. Switch to All to see upcoming kickoffs.`
-                  : `No upcoming or live ${headerMeta.title} fixtures scheduled right now. Pull down to refresh.`}
-              </Text>
-            </View>
+                  : `No upcoming or live ${headerMeta.title} fixtures scheduled right now. Pull down to refresh.`
+              }
+              actionLabel={selectedTab !== 'all' ? 'Show all fixtures' : undefined}
+              ActionIcon={RotateCcw}
+              onAction={selectedTab !== 'all' ? () => setSelectedTab('all') : undefined}
+            />
           )
         }
       />
@@ -314,7 +322,7 @@ const styles = StyleSheet.create({
   },
   flatListContent: {
     paddingTop: 10,
-    paddingBottom: 110,
+    paddingBottom: 24,
   },
   skeletonGrid: {
     flexDirection: 'row',

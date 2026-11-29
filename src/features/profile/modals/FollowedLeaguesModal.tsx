@@ -8,10 +8,12 @@ import {
   StyleSheet,
   Platform,
 } from 'react-native';
-import { Check, Plus, Trophy } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Check, Plus } from 'lucide-react-native';
 import Colors from '../../../theme/colors';
 import { SecondaryScreenHeader } from '../../../components/common/SecondaryScreenHeader';
 import { CompetitionLogo } from '../../../components/common/CompetitionLogo';
+import { AppEmptyState } from '../../../components/common/AppEmptyState';
 import { EXPLORE_COMPETITIONS, DiscoverCompetition } from '../../../constants/discoverData';
 import { normalizeLeagueId } from '../../../services/profileStorage';
 import { findCompetitionById } from '../../../navigation/navHelpers';
@@ -33,6 +35,7 @@ export const FollowedLeaguesModal: React.FC<FollowedLeaguesModalProps> = ({
   onSelectLeague,
   onClose,
 }) => {
+  const insets = useSafeAreaInsets();
   const { normalizedSet, compRows } = useMemo(() => {
     const normIds = followedLeagueIds.map(normalizeLeagueId).filter(Boolean);
     const set = new Set(normIds);
@@ -62,6 +65,7 @@ export const FollowedLeaguesModal: React.FC<FollowedLeaguesModalProps> = ({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      statusBarTranslucent
       onRequestClose={onClose}
     >
       <View style={styles.container}>
@@ -74,7 +78,10 @@ export const FollowedLeaguesModal: React.FC<FollowedLeaguesModalProps> = ({
         {/* Content List */}
         <ScrollView
           style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom + 18, 24) },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <Text style={styles.sectionHeading}>GLOBAL COMPETITIONS</Text>
@@ -141,13 +148,12 @@ export const FollowedLeaguesModal: React.FC<FollowedLeaguesModalProps> = ({
           })}
 
           {normalizedSet.size === 0 && (
-            <View style={styles.emptyBox}>
-              <Trophy size={36} color={Colors.textMuted} strokeWidth={1.8} />
-              <Text style={styles.emptyTitle}>No leagues followed yet</Text>
-              <Text style={styles.emptySubtitle}>
-                Follow competitions to keep them pinned in your Saved tab.
-              </Text>
-            </View>
+            <AppEmptyState
+              variant="competitions"
+              compact
+              title="No leagues followed yet"
+              subtitle="Follow competitions above to keep them pinned in your Saved tab."
+            />
           )}
         </ScrollView>
       </View>

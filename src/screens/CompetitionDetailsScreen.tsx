@@ -25,6 +25,7 @@ import { CircularCountryFlag } from '../components/common/CircularCountryFlag';
 import { InfoRowCard, InfoRowItem } from '../components/common/InfoRowCard';
 import { CompetitionLogo } from '../components/common/CompetitionLogo';
 import { TeamCrest } from '../components/common/TeamCrest';
+import { AppEmptyState } from '../components/common/AppEmptyState';
 import {
   DiscoverCompetition,
   PopularLeague,
@@ -645,12 +646,12 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
                 <Text style={styles.loadingText}>Fetching competition matches...</Text>
               </View>
             ) : fixtures.length === 0 ? (
-              <View style={styles.sectionCard}>
-                <Text style={styles.emptyStateTitle}>No scheduled matches right now</Text>
-                <Text style={styles.emptyStateDesc}>
-                  Live fixtures, upcoming rounds, and recent results for {competition.name} will appear here automatically.
-                </Text>
-              </View>
+              <AppEmptyState
+                variant="schedule"
+                compact
+                title="No scheduled matches right now"
+                subtitle={`Live fixtures, upcoming rounds, and recent results for ${competition.name} will appear here automatically.`}
+              />
             ) : (
               <>
                 {liveAndUpcoming.length > 0 && (
@@ -901,19 +902,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#A098B5',
     fontWeight: '600',
-  },
-  emptyStateTitle: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  emptyStateDesc: {
-    fontSize: 12.5,
-    color: '#8E86A8',
-    textAlign: 'center',
-    lineHeight: 18,
   },
 });
 

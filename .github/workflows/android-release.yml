@@ -11,7 +11,7 @@ on:
       release_tag:
         description: 'Release tag name (e.g. v2.8.11)'
         required: false
-        default: 'v2.8.11'
+        default: 'v2.8.12'
   release:
     types: [published]
 
@@ -78,15 +78,15 @@ jobs:
       - name: 🚀 Publish BALLIVE.apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.11') }}
-          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.11' }} — Live Match Details Frosted Header, Rounded Video Focus & Minimal Probability Bar"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.12') }}
+          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.12' }} — Categories Expansion, Edge-to-Edge Bottom Nav, Animated Splash & Bundled SVG Empty States"
           body: |
-            ## 🚀 BALLIVE v2.8.11 — Live Match Details Immersive Redesign
+            ## 🚀 BALLIVE v2.8.12 — Categories Expansion, Flush Bottom Nav & Animated Splash
 
-            - 🧊 **Frosted Match-Contextual Top Header**: Replaced the separate app bar with a blurred frosted-glass backdrop extending edge-to-edge behind the status bar and display cutout, fading smoothly into `#0E0D14` behind the video player shoulders, with translucent Back/Share controls and a single left-aligned normal-title-case fixture title.
-            - 📺 **Sharp Rounded Video Player Focus**: Framed [`LiveStreamPlayer`](src/components/player/LiveStreamPlayer.tsx) in crisp 16dp rounded corners directly beneath the title while preserving sharp unblurred playback, fullscreen landscape orientation switching, and mirror retry states.
-            - 🧹 **Removed Redundant Team-vs-Team Card**: Eliminated the duplicate team-versus-team identity box directly below the player so content flows straight into analytics and discovery.
-            - 📊 **Minimal Live Win Probability Bar**: Switched Live Win Probability to the compact unboxed style matching Upcoming Match Details—omitting outer card framing, explainer headers, and source attribution while keeping live probabilities, team crests, and honest fallback states intact.
+            - 🏆 **Expanded Home Categories**: Removed redundant generic Football shortcut, added 39 curated real competitions (Major Football, Regional & Tier-2 Football, Major Basketball: NBA, EuroLeague, FIBA, WNBA, NBL, and Other Sports: NHL, NFL, Top 14) with strict competition isolation.
+            - 📱 **Flush Edge-to-Edge Bottom Navigation**: Configured true Android edge-to-edge rendering in `MainActivity.kt` with transparent status & navigation bars, compacted the bottom navigation bar height, and eliminated the blank black strip beneath the nav bar across gesture and 3-button navigation.
+            - ⚽ **Branded Animated Splash Screen**: Updated native cold-launch splash assets with the `#7952FC` BALLIVE shield mark on `#0E0D14`, and built an animated football-to-goal startup progress bar tied to real startup hydration milestones (`ProfileStorage`, `savedMatchesService`, `imageCacheService`, `popularTeamsService`, `streamingApiService`).
+            - 🎨 **Locally Bundled Open-Source SVG Empty States**: Bundled 9 MIT-licensed Tabler SVG vector illustrations locally in `assets/illustrations/tabler/` with theme-matched colors (`#181426`, `#231B38`, `#7952FC`, `#ECE9FA`) across Discover search, live streams, saved items, schedules, notifications, and profile modals.
 
             ### 📱 Download & Install
             1. Download `BALLIVE.apk` below directly to your Android device.
@@ -95,8 +95,8 @@ jobs:
             ### 🔍 Build Information
             - **Application Name**: BALLIVE
             - **Application ID**: `com.piustech.ballive`
-            - **Version**: 2.8.11
-            - **Version Code**: 66
+            - **Version**: 2.8.12
+            - **Version Code**: 67
             - **Target Android Version**: Android 14 (API 34)
             - **Compile SDK**: Android 15 (API 35)
             - **Architecture**: Universal (arm64-v8a, armeabi-v7a, x86, x86_64)

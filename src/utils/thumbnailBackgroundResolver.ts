@@ -408,38 +408,65 @@ export function getLeagueThumbnailKey(
     return 'premier_league';
   }
 
-  // Serie A (Italy)
+  // Serie A (Italy — strictly exclude Serie B and Brasileirao)
   if (
     (comp === 'seriea' || comp === 'serie_a' || comp.includes('serie a') || comp.includes('ita.1')) &&
+    !comp.includes('serie b') &&
+    !comp.includes('ita.2') &&
     !comp.includes('brasileir')
   ) {
     return 'serie_a';
   }
 
-  // LaLiga
+  // LaLiga (Spain Tier 1 — strictly exclude LaLiga 2 / Hypermotion / Segunda)
   if (
     (comp.includes('laliga') ||
       comp.includes('la liga') ||
       comp.includes('esp.1') ||
       comp.includes('spain - la liga') ||
       (comp.includes('primera division') && !comp.includes('argentin') && !comp.includes('paraguay'))) &&
+    !comp.includes('laliga 2') &&
+    !comp.includes('la liga 2') &&
+    !comp.includes('laliga2') &&
+    !comp.includes('hypermotion') &&
+    !comp.includes('segunda') &&
+    !comp.includes('esp.2') &&
     !comp.includes('femenina')
   ) {
     return 'laliga';
   }
 
-  // Bundesliga
-  if (comp.includes('bundesliga') || comp.includes('ger.1') || comp.includes('german bundesliga')) {
+  // German Bundesliga (Tier 1 — strictly exclude 2. Bundesliga and Austrian Bundesliga)
+  if (
+    (comp.includes('bundesliga') || comp.includes('ger.1') || comp.includes('german bundesliga')) &&
+    !comp.includes('2. bundesliga') &&
+    !comp.includes('2 bundesliga') &&
+    !comp.includes('bundesliga 2') &&
+    !comp.includes('bundesliga2') &&
+    !comp.includes('zweite') &&
+    !comp.includes('ger.2') &&
+    !comp.includes('austri') &&
+    !comp.includes('aut.1')
+  ) {
     return 'bundesliga';
   }
 
-  // Ligue 1
-  if (comp.includes('ligue 1') || comp.includes('ligue1') || comp.includes('fra.1') || comp.includes('french ligue')) {
+  // Ligue 1 (France Tier 1 — strictly exclude Ligue 2)
+  if (
+    (comp.includes('ligue 1') || comp.includes('ligue1') || comp.includes('fra.1') || comp.includes('french ligue 1')) &&
+    !comp.includes('ligue 2') &&
+    !comp.includes('ligue2') &&
+    !comp.includes('fra.2')
+  ) {
     return 'ligue1';
   }
 
-  // EFL Championship
-  if (comp.includes('championship') || comp.includes('efl') || comp.includes('eng.2')) {
+  // EFL Championship (Tier 2 — strictly exclude League One/Two)
+  if (
+    (comp.includes('championship') || comp.includes('efl championship') || comp.includes('eng.2')) &&
+    !comp.includes('league one') &&
+    !comp.includes('league two')
+  ) {
     return 'efl';
   }
 

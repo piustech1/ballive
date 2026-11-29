@@ -8,6 +8,7 @@ import {
   TouchableWithoutFeedback,
   ScrollView,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Check } from 'lucide-react-native';
 import { CompetitionLogo } from '../../components/common/CompetitionLogo';
 
@@ -28,11 +29,15 @@ const STATUS_OPTIONS = [
 
 const COMPETITION_OPTIONS = [
   { id: 'all', label: 'All Competitions' },
-  { id: 'pl', label: 'Premier League', compId: 'pl' },
-  { id: 'ucl', label: 'Champions League', compId: 'ucl' },
-  { id: 'laliga', label: 'LaLiga', compId: 'laliga' },
-  { id: 'seriea', label: 'Serie A', compId: 'seriea' },
-  { id: 'bundesliga', label: 'Bundesliga', compId: 'bundesliga' },
+  { id: 'pl', label: 'Premier League', compId: 'pl', sport: 'soccer' },
+  { id: 'ucl', label: 'Champions League', compId: 'ucl', sport: 'soccer' },
+  { id: 'laliga', label: 'LaLiga', compId: 'laliga', sport: 'soccer' },
+  { id: 'seriea', label: 'Serie A', compId: 'seriea', sport: 'soccer' },
+  { id: 'bundesliga', label: 'Bundesliga', compId: 'bundesliga', sport: 'soccer' },
+  { id: 'ligue1', label: 'Ligue 1', compId: 'ligue1', sport: 'soccer' },
+  { id: 'nba', label: 'NBA', compId: 'nba', sport: 'basketball' },
+  { id: 'nhl', label: 'NHL', compId: 'nhl', sport: 'hockey' },
+  { id: 'nfl', label: 'NFL', compId: 'nfl', sport: 'american_football' },
 ];
 
 export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
@@ -42,6 +47,7 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
   selectedCompetition,
   onApply,
 }) => {
+  const insets = useSafeAreaInsets();
   const [localStatus, setLocalStatus] = useState(selectedStatus || 'all');
   const [localCompetition, setLocalCompetition] = useState(selectedCompetition || 'all');
 
@@ -75,7 +81,7 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
       <TouchableWithoutFeedback onPress={onClose}>
         <View style={styles.backdrop}>
           <TouchableWithoutFeedback onPress={e => e.stopPropagation()}>
-            <View style={styles.sheetContainer}>
+            <View style={[styles.sheetContainer, { paddingBottom: Math.max(insets.bottom + 14, 24) }]}>
               {/* Top Drag Indicator */}
               <View style={styles.indicatorContainer}>
                 <View style={styles.indicatorPill} />
@@ -132,7 +138,7 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
                         {opt.compId && (
                           <CompetitionLogo
                             competitionId={opt.compId}
-                            sport="soccer"
+                            sport={opt.sport || 'soccer'}
                             size={18}
                             containerStyle={{ marginRight: 6 }}
                           />
@@ -184,7 +190,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingHorizontal: 20,
-    paddingBottom: 28,
+    paddingBottom: 24,
     maxHeight: '80%',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },

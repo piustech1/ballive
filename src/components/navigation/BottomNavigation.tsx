@@ -40,7 +40,8 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   onTabChange,
 }) => {
   const insets = useSafeAreaInsets();
-  const bottomPadding = Math.max(insets.bottom, Platform.OS === 'android' ? 12 : 8);
+  const bottomPadding =
+    insets.bottom > 0 ? insets.bottom + 2 : Platform.OS === 'android' ? 6 : 8;
 
   return (
     <View style={[styles.navContainer, { paddingBottom: bottomPadding }]}>
@@ -60,13 +61,13 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
               accessibilityState={{ selected: isActive }}
               accessibilityLabel={item.label}
             >
-              {/* Active Pill Accent Indicator on Top (matching screenshot) */}
+              {/* Active Pill Accent Indicator on Top */}
               {isActive && <View style={styles.activePillIndicator} />}
 
               {/* Outline Icon */}
               <View style={styles.iconContainer}>
                 <IconComponent
-                  size={23}
+                  size={22}
                   color={iconColor}
                   strokeWidth={isActive ? 2.4 : 1.8}
                 />
@@ -104,27 +105,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
-    paddingTop: 10,
+    paddingTop: 6,
     paddingHorizontal: 8,
   },
   navItem: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
-    minHeight: 48,
+    paddingVertical: 3,
+    minHeight: 42,
     position: 'relative',
   },
   activePillIndicator: {
     position: 'absolute',
-    top: -10,
-    width: 28,
-    height: 3,
+    top: -6,
+    width: 26,
+    height: 2.5,
     borderRadius: 2,
     backgroundColor: '#FFFFFF',
   },
   iconContainer: {
-    marginBottom: 4,
+    marginBottom: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

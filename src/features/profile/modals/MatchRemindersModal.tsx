@@ -9,9 +9,11 @@ import {
   StyleSheet,
   Platform,
 } from 'react-native';
-import { ArrowLeft, Bell, BellRing, Calendar } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Bell, BellRing } from 'lucide-react-native';
 import Colors from '../../../theme/colors';
 import { SecondaryScreenHeader } from '../../../components/common/SecondaryScreenHeader';
+import { AppEmptyState } from '../../../components/common/AppEmptyState';
 import { TeamCrest } from '../../../components/common/TeamCrest';
 import { DiscoverMatchup, UPCOMING_HIGHLIGHTS } from '../../../constants/discoverData';
 import type { LiveMatch } from '../../../constants/mockData';
@@ -32,6 +34,7 @@ export const MatchRemindersModal: React.FC<MatchRemindersModalProps> = ({
   onToggleReminder,
   onClose,
 }) => {
+  const insets = useSafeAreaInsets();
   const fixtureList = React.useMemo(() => {
     const byId = new Map<string, DiscoverMatchup>();
     if (matchRemindersMeta) {
@@ -60,6 +63,7 @@ export const MatchRemindersModal: React.FC<MatchRemindersModalProps> = ({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      statusBarTranslucent
       onRequestClose={onClose}
     >
       <View style={styles.container}>
@@ -72,7 +76,10 @@ export const MatchRemindersModal: React.FC<MatchRemindersModalProps> = ({
         {/* Content List */}
         <ScrollView
           style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom + 18, 24) },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <Text style={styles.sectionHeading}>UPCOMING FIXTURES</Text>
@@ -159,13 +166,12 @@ export const MatchRemindersModal: React.FC<MatchRemindersModalProps> = ({
           })}
 
           {matchReminderIds.length === 0 && (
-            <View style={styles.emptyBox}>
-              <Calendar size={36} color={Colors.textMuted} strokeWidth={1.8} />
-              <Text style={styles.emptyTitle}>No match reminders set</Text>
-              <Text style={styles.emptySubtitle}>
-                Tap Remind Me on any fixture to get notified 15 minutes before kickoff.
-              </Text>
-            </View>
+            <AppEmptyState
+              variant="notifications"
+              compact
+              title="No match reminders set"
+              subtitle="Tap Remind Me on any fixture above to get notified 15 minutes before kickoff."
+            />
           )}
         </ScrollView>
       </View>

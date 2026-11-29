@@ -12,7 +12,6 @@ import {
   Platform,
 } from 'react-native';
 import {
-  Tv,
   ChevronDown,
   Check,
   Flame,
@@ -29,6 +28,7 @@ import { useAppNavigation } from '../navigation/NavigationContext';
 import { navigateToMatch } from '../navigation/navHelpers';
 import { streamingApiService } from '../services/streamingApiService';
 import { MatchCardSkeleton } from '../components/common/SkeletonLoader';
+import { AppEmptyState } from '../components/common/AppEmptyState';
 import { sortMatchesWithLiveFirst } from '../utils/matchStatus';
 import { getCanonicalSport } from '../utils/sportClassifier';
 import { isValidFixture } from '../utils/fixtureValidator';
@@ -338,13 +338,11 @@ export const AllLiveStreamsScreen: React.FC = () => {
               </View>
             </View>
           ) : (
-            <View style={styles.emptyContainer}>
-              <Tv size={36} color="#453866" strokeWidth={1.8} style={{ marginBottom: 12 }} />
-              <Text style={styles.emptyTitle}>No Streams Found</Text>
-              <Text style={styles.emptySubtitle}>
-                No matches currently match the selected sport and status filters. Pull down to refresh or try another category.
-              </Text>
-            </View>
+            <AppEmptyState
+              variant="streams"
+              title="No Streams Found"
+              subtitle="No matches currently match the selected sport and status filters. Pull down to refresh or try another category."
+            />
           )
         }
       />
@@ -480,7 +478,7 @@ const styles = StyleSheet.create({
   },
   flatListContent: {
     paddingTop: 10,
-    paddingBottom: 110,
+    paddingBottom: 24,
   },
   skeletonGrid: {
     flexDirection: 'row',
@@ -491,24 +489,6 @@ const styles = StyleSheet.create({
   skeletonCol: {
     flex: 1,
     gap: 10,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-    paddingHorizontal: 32,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#ECE9FA',
-    marginBottom: 6,
-  },
-  emptySubtitle: {
-    fontSize: 12.5,
-    color: '#8E82A8',
-    textAlign: 'center',
-    lineHeight: 18,
   },
 });
 

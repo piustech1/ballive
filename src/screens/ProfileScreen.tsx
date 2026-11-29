@@ -53,7 +53,7 @@ export const ProfileScreen: React.FC = () => {
 
   // Synchronously seed viewport height above BottomNavigation, then lock to measured layout
   const estimatedBottomNavHeight =
-    Math.max(insets.bottom, Platform.OS === 'android' ? 12 : 8) + 60;
+    (insets.bottom > 0 ? insets.bottom + 2 : Platform.OS === 'android' ? 6 : 8) + 48;
   const [measuredViewportHeight, setMeasuredViewportHeight] = useState<number>(0);
 
   const handleContainerLayout = useCallback((e: LayoutChangeEvent) => {

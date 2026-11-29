@@ -157,7 +157,7 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     shortName: 'CAF CL',
     country: 'Africa',
     region: 'Africa',
-    logoUrl: '',
+    logoUrl: LEAGUE_EMBLEMS['caf-champions-league'],
     accentColor: '#15803D',
     sport: 'soccer',
     providerAliases: [
@@ -940,6 +940,54 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     providerAliases: ['eng.1', 'premier league', 'english premier league', 'epl', 'premier-league'],
     clubSignatures: ['arsenal', 'chelsea', 'liverpool', 'manchester city', 'manchester united', 'tottenham hotspur', 'aston villa', 'newcastle united', 'nottingham forest', 'brighton'],
   },
+  efl_championship: {
+    id: 'efl_championship',
+    name: 'EFL Championship',
+    shortName: 'Championship',
+    country: 'England',
+    region: 'United Kingdom',
+    logoUrl: LEAGUE_EMBLEMS['efl-championship'],
+    accentColor: '#002B49',
+    sport: 'soccer',
+    providerAliases: ['eng.2', 'efl championship', 'sky bet championship', 'championship'],
+    clubSignatures: ['leeds united', 'sheffield united', 'sunderland', 'burnley', 'west brom', 'norwich city', 'middlesbrough'],
+  },
+  efl_league_one: {
+    id: 'efl_league_one',
+    name: 'English League One',
+    shortName: 'League One',
+    country: 'England',
+    region: 'United Kingdom',
+    logoUrl: LEAGUE_EMBLEMS['efl-league-one'],
+    accentColor: '#1E3A8A',
+    sport: 'soccer',
+    providerAliases: ['eng.3', 'efl league one', 'english league one', 'sky bet league one', 'league one'],
+    clubSignatures: [],
+  },
+  efl_league_two: {
+    id: 'efl_league_two',
+    name: 'English League Two',
+    shortName: 'League Two',
+    country: 'England',
+    region: 'United Kingdom',
+    logoUrl: LEAGUE_EMBLEMS['efl-league-two'],
+    accentColor: '#2563EB',
+    sport: 'soccer',
+    providerAliases: ['eng.4', 'efl league two', 'english league two', 'sky bet league two', 'league two'],
+    clubSignatures: [],
+  },
+  laliga2: {
+    id: 'laliga2',
+    name: 'LaLiga Hypermotion',
+    shortName: 'LaLiga 2',
+    country: 'Spain',
+    region: 'Europe',
+    logoUrl: LEAGUE_EMBLEMS['laliga2'],
+    accentColor: '#EF4444',
+    sport: 'soccer',
+    providerAliases: ['esp.2', 'spanish laliga 2', 'laliga 2', 'la liga 2', 'laliga2', 'laliga hypermotion', 'segunda division'],
+    clubSignatures: [],
+  },
   la_liga: {
     id: 'la_liga',
     name: 'LaLiga EA Sports',
@@ -951,6 +999,18 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     sport: 'soccer',
     providerAliases: ['esp.1', 'la liga', 'laliga', 'laliga ea sports', 'spain primera division'],
     clubSignatures: ['real madrid', 'fc barcelona', 'atletico madrid', 'athletic club', 'real sociedad', 'sevilla', 'villarreal', 'valencia'],
+  },
+  serie_b: {
+    id: 'serie_b',
+    name: 'Italian Serie B',
+    shortName: 'Serie B',
+    country: 'Italy',
+    region: 'Europe',
+    logoUrl: LEAGUE_EMBLEMS['serie-b'],
+    accentColor: '#16A34A',
+    sport: 'soccer',
+    providerAliases: ['ita.2', 'italian serie b', 'serie b', 'serie bkt'],
+    clubSignatures: [],
   },
   serie_a: {
     id: 'serie_a',
@@ -964,6 +1024,30 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     providerAliases: ['ita.1', 'serie a', 'italian serie a', 'serie a enilive'],
     clubSignatures: ['inter milan', 'ac milan', 'juventus', 'as roma', 'napoli', 'lazio', 'atalanta', 'fiorentina', 'bologna', 'como'],
   },
+  austrian_bundesliga: {
+    id: 'austrian_bundesliga',
+    name: 'Austrian Bundesliga',
+    shortName: 'Austrian Bundesliga',
+    country: 'Austria',
+    region: 'Europe',
+    logoUrl: LEAGUE_EMBLEMS['austrian-bundesliga'],
+    accentColor: '#DC2626',
+    sport: 'soccer',
+    providerAliases: ['aut.1', 'austrian bundesliga', 'austria bundesliga', 'admiral bundesliga'],
+    clubSignatures: [],
+  },
+  bundesliga2: {
+    id: 'bundesliga2',
+    name: '2. Bundesliga',
+    shortName: '2. Bundesliga',
+    country: 'Germany',
+    region: 'Europe',
+    logoUrl: LEAGUE_EMBLEMS['bundesliga2'],
+    accentColor: '#B91C1C',
+    sport: 'soccer',
+    providerAliases: ['ger.2', 'german 2. bundesliga', '2. bundesliga', '2 bundesliga', 'zweite bundesliga', 'bundesliga 2', 'bundesliga2'],
+    clubSignatures: [],
+  },
   bundesliga: {
     id: 'bundesliga',
     name: 'Bundesliga',
@@ -975,6 +1059,18 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     sport: 'soccer',
     providerAliases: ['ger.1', 'bundesliga', 'german bundesliga'],
     clubSignatures: ['bayern munich', 'bayern munchen', 'borussia dortmund', 'bayer leverkusen', 'rb leipzig', 'eintracht frankfurt', 'vfb stuttgart'],
+  },
+  ligue2: {
+    id: 'ligue2',
+    name: 'Ligue 2',
+    shortName: 'Ligue 2',
+    country: 'France',
+    region: 'Europe',
+    logoUrl: LEAGUE_EMBLEMS['ligue-2'],
+    accentColor: '#1E40AF',
+    sport: 'soccer',
+    providerAliases: ['fra.2', 'french ligue 2', 'ligue 2', 'ligue2', 'ligue 2 bkt'],
+    clubSignatures: [],
   },
   ligue_1: {
     id: 'ligue_1',
@@ -988,6 +1084,42 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     providerAliases: ['fra.1', 'ligue 1', 'french ligue 1', 'france ligue 1', 'ligue 1 mcdonalds', 'ligue 1 france'],
     clubSignatures: ['paris saint-germain', 'olympique marseille', 'as monaco', 'olympique lyonnais', 'lille osc', 'rc lens', 'ogc nice'],
   },
+  belgian_pro_league: {
+    id: 'belgian_pro_league',
+    name: 'Belgian Pro League',
+    shortName: 'Belgian Pro',
+    country: 'Belgium',
+    region: 'Europe',
+    logoUrl: LEAGUE_EMBLEMS['belgian-pro-league'],
+    accentColor: '#F59E0B',
+    sport: 'soccer',
+    providerAliases: ['bel.1', 'belgian pro league', 'jupiler pro league', 'belgium first division a'],
+    clubSignatures: ['club brugge', 'anderlecht', 'krc genk', 'royal antwerp', 'union saint-gilloise', 'standard liege'],
+  },
+  scottish_premiership: {
+    id: 'scottish_premiership',
+    name: 'Scottish Premiership',
+    shortName: 'Scottish PL',
+    country: 'Scotland',
+    region: 'United Kingdom',
+    logoUrl: LEAGUE_EMBLEMS['scottish-premiership'],
+    accentColor: '#1D4ED8',
+    sport: 'soccer',
+    providerAliases: ['sco.1', 'scottish premiership', 'scottish premier league', 'william hill premiership'],
+    clubSignatures: ['celtic', 'rangers', 'hearts', 'hibernian', 'aberdeen'],
+  },
+  a_league: {
+    id: 'a_league',
+    name: 'A-League Men',
+    shortName: 'A-League',
+    country: 'Australia',
+    region: 'Oceania',
+    logoUrl: LEAGUE_EMBLEMS['a-league'],
+    accentColor: '#F97316',
+    sport: 'soccer',
+    providerAliases: ['aus.1', 'australian a-league men', 'a-league men', 'a-league', 'isuzu ute a-league'],
+    clubSignatures: ['melbourne victory', 'melbourne city', 'sydney fc', 'adelaide united', 'auckland fc'],
+  },
   mls: {
     id: 'mls',
     name: 'Major League Soccer',
@@ -999,18 +1131,6 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     sport: 'soccer',
     providerAliases: ['usa.1', 'mls', 'major league soccer'],
     clubSignatures: ['inter miami', 'la galaxy', 'lafc', 'seattle sounders', 'columbus crew', 'sj earthquakes', 'houston dynamo'],
-  },
-  efl_championship: {
-    id: 'efl_championship',
-    name: 'EFL Championship',
-    shortName: 'Championship',
-    country: 'England',
-    region: 'United Kingdom',
-    logoUrl: LEAGUE_EMBLEMS['efl-championship'],
-    accentColor: '#002B49',
-    sport: 'soccer',
-    providerAliases: ['eng.2', 'efl championship', 'sky bet championship', 'championship'],
-    clubSignatures: ['leeds united', 'sheffield united', 'sunderland', 'burnley', 'west brom', 'norwich city', 'middlesbrough'],
   },
   brasileirao: {
     id: 'brasileirao',
@@ -1205,6 +1325,30 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
       'komarno',
       'nitra blue wings',
     ],
+  },
+  wnba: {
+    id: 'wnba',
+    name: 'WNBA Basketball',
+    shortName: 'WNBA',
+    country: 'USA',
+    region: 'North America',
+    logoUrl: LEAGUE_EMBLEMS['wnba'],
+    accentColor: '#EA580C',
+    sport: 'basketball',
+    providerAliases: ['wnba', 'wnba basketball', 'womens national basketball association'],
+    clubSignatures: ['las vegas aces', 'new york liberty', 'minnesota lynx', 'connecticut sun', 'seattle storm', 'indiana fever'],
+  },
+  nbl: {
+    id: 'nbl',
+    name: 'National Basketball League',
+    shortName: 'NBL',
+    country: 'Australia',
+    region: 'Oceania',
+    logoUrl: LEAGUE_EMBLEMS['nbl'],
+    accentColor: '#0284C7',
+    sport: 'basketball',
+    providerAliases: ['nbl', 'national basketball league', 'nbl australia', 'hungry jacks nbl'],
+    clubSignatures: ['melbourne united', 'perth wildcats', 'sydney kings', 'illawarra hawks', 'tasmania jackjumpers', 'adelaide 36ers'],
   },
   nba: {
     id: 'nba',
@@ -1646,11 +1790,39 @@ export class CompetitionResolverService {
           continue;
         }
 
-        // Strict separation: Argentina Primera & Spanish Women's Basketball LF Endesa vs LaLiga Football
+        // Strict separation: Argentina Primera, LaLiga 2 & LF Endesa must never resolve to LaLiga EA Sports
         if (
           comp.id === 'la_liga' &&
-          (normCand.includes('argentin') || normCand.includes('paraguay') || normCand.includes('femenina') || normCand.includes('lf endesa'))
+          (normCand.includes('argentin') ||
+            normCand.includes('paraguay') ||
+            normCand.includes('femenina') ||
+            normCand.includes('lf endesa') ||
+            normCand.includes('laliga 2') ||
+            normCand.includes('la liga 2') ||
+            normCand.includes('hypermotion') ||
+            normCand.includes('segunda') ||
+            normCand === 'esp 2')
         ) {
+          continue;
+        }
+        if (comp.id === 'serie_a' && (normCand.includes('serie b') || normCand === 'ita 2' || normCand.includes('brasileir'))) {
+          continue;
+        }
+        if (
+          comp.id === 'bundesliga' &&
+          (normCand.includes('2 bundesliga') ||
+            normCand.includes('bundesliga 2') ||
+            normCand.includes('zweite') ||
+            normCand.includes('austri') ||
+            normCand === 'ger 2' ||
+            normCand === 'aut 1')
+        ) {
+          continue;
+        }
+        if (comp.id === 'ligue_1' && (normCand.includes('ligue 2') || normCand === 'fra 2')) {
+          continue;
+        }
+        if (comp.id === 'efl_championship' && (normCand.includes('league one') || normCand.includes('league two'))) {
           continue;
         }
 
@@ -1686,6 +1858,7 @@ export class CompetitionResolverService {
             normCand.includes('euro cup') ||
             normCand.includes('eurocup') ||
             normCand.includes('wnba') ||
+            matchesAliasToken(normCand, 'nbl') ||
             normCand.includes('wnbl') ||
             normCand.includes('ncaaw') ||
             normCand.includes('femenina') ||
@@ -1842,6 +2015,17 @@ export class CompetitionResolverService {
       pl: 'premier_league',
       epl: 'premier_league',
       'premier-league': 'premier_league',
+      'eng.1': 'premier_league',
+      efl: 'efl_championship',
+      championship: 'efl_championship',
+      'efl-championship': 'efl_championship',
+      'eng.2': 'efl_championship',
+      'efl-league-one': 'efl_league_one',
+      'league-one': 'efl_league_one',
+      'eng.3': 'efl_league_one',
+      'efl-league-two': 'efl_league_two',
+      'league-two': 'efl_league_two',
+      'eng.4': 'efl_league_two',
       ucl: 'champions_league',
       'champions-league': 'champions_league',
       uel: 'europa_league',
@@ -1850,11 +2034,30 @@ export class CompetitionResolverService {
       'conference-league': 'conference_league',
       laliga: 'la_liga',
       'la-liga': 'la_liga',
+      'laliga-2': 'laliga2',
+      'esp.2': 'laliga2',
       seriea: 'serie_a',
       'serie-a': 'serie_a',
+      'serie-b': 'serie_b',
+      'ita.2': 'serie_b',
+      'ger.2': 'bundesliga2',
+      '2-bundesliga': 'bundesliga2',
+      'aut.1': 'austrian_bundesliga',
+      'austrian-bundesliga': 'austrian_bundesliga',
       ligue1: 'ligue_1',
       'ligue-1': 'ligue_1',
       'french-ligue-1': 'ligue_1',
+      'fra.2': 'ligue2',
+      'ligue-2': 'ligue2',
+      'primeira-liga': 'primeira_liga',
+      'por.1': 'primeira_liga',
+      'scottish-premiership': 'scottish_premiership',
+      'sco.1': 'scottish_premiership',
+      'belgian-pro-league': 'belgian_pro_league',
+      'bel.1': 'belgian_pro_league',
+      'a-league': 'a_league',
+      'aus.1': 'a_league',
+      'conmebol.libertadores': 'libertadores',
       saudi_first: 'saudi_first_division',
       'saudi-first': 'saudi_first_division',
       'saudi-pro-league': 'saudi_pro',

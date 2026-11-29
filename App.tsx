@@ -26,12 +26,70 @@ import {
   TabDestination,
 } from './src/components/navigation/BottomNavigation';
 import { startupPreloader } from './src/services/startupPreloader';
+import { ProfileStorage } from './src/services/profileStorage';
+import { savedMatchesService } from './src/services/savedMatchesService';
+import { imageCacheService } from './src/services/imageCacheService';
+import { streamingApiService } from './src/services/streamingApiService';
+import { popularTeamsService } from './src/services/popularTeamsService';
+import { BrandedSplashScreen } from './src/components/common/BrandedSplashScreen';
 
 const AppContent: React.FC = () => {
   const { currentRoute, activeTab, switchTab, isFullscreen, stack } = useAppNavigation();
 
+  const [startupProgress, setStartupProgress] = React.useState(0.12);
+  const [isStartupReady, setIsStartupReady] = React.useState(false);
+  const [showSplash, setShowSplash] = React.useState(true);
+
   React.useEffect(() => {
+    let isMounted = true;
+
     startupPreloader.warmCoreAssetsOnStartup();
+
+    const tasks: Array<Promise<unknown>> = [
+      ProfileStorage.init(),
+      savedMatchesService.init(),
+      imageCacheService.init(),
+      popularTeamsService.init(),
+      streamingApiService.initDiskCache(),
+    ];
+
+    let completedCount = 0;
+    const totalTasks = tasks.length;
+
+    const trackedTasks = tasks.map(task =>
+      Promise.resolve(task)
+        .catch(() => undefined)
+        .finally(() => {
+          if (!isMounted) return;
+          completedCount += 1;
+          setStartupProgress(0.12 + (completedCount / totalTasks) * 0.88);
+        })
+    );
+
+    Promise.allSettled(trackedTasks).then(() => {
+      if (!isMounted) return;
+      setStartupProgress(1);
+      setIsStartupReady(true);
+    });
+
+    // Guarantee launch never stalls past ~1.8s on sluggish local storage
+    const readyFailsafe = setTimeout(() => {
+      if (!isMounted) return;
+      setStartupProgress(1);
+      setIsStartupReady(true);
+    }, 1800);
+
+    // Ultimate safety guard so splash never stays mounted past 3.4s
+    const unmountFailsafe = setTimeout(() => {
+      if (!isMounted) return;
+      setShowSplash(false);
+    }, 3400);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(readyFailsafe);
+      clearTimeout(unmountFailsafe);
+    };
   }, []);
 
   // Lazy tab mounting: mount synchronously on first active frame, then retain in memory for 0ms switching
@@ -110,7 +168,8 @@ const AppContent: React.FC = () => {
       <StatusBar
         hidden={isFullscreen}
         style="light"
-        backgroundColor={isFullscreen ? '#000000' : Colors.headerPurple}
+        translucent
+        backgroundColor={isFullscreen ? '#000000' : showSplash ? '#0E0D14' : 'transparent'}
       />
 
       {/* Screen View */}
@@ -142,6 +201,15 @@ const AppContent: React.FC = () => {
         <BottomNavigation
           activeTab={activeTab}
           onTabChange={switchTab}
+        />
+      )}
+
+      {/* Animated BALLIVE Launch Splash driven by real startup milestones */}
+      {showSplash && (
+        <BrandedSplashScreen
+          progress={startupProgress}
+          isReady={isStartupReady}
+          onComplete={() => setShowSplash(false)}
         />
       )}
     </View>

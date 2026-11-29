@@ -1,12 +1,13 @@
 import React from 'react';
 import {
+  Modal,
   View,
   Text,
-  Modal,
   StyleSheet,
   TouchableOpacity,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   X,
   Tv,
@@ -30,6 +31,7 @@ export const QuickAccessLauncher: React.FC<QuickAccessLauncherProps> = ({
   onClose,
 }) => {
   const { navigate, switchTab } = useAppNavigation();
+  const insets = useSafeAreaInsets();
 
   const handleAction = (action: () => void) => {
     onClose();
@@ -109,7 +111,7 @@ export const QuickAccessLauncher: React.FC<QuickAccessLauncherProps> = ({
       <TouchableWithoutFeedback onPress={onClose}>
         <View style={styles.backdrop}>
           <TouchableWithoutFeedback onPress={e => e.stopPropagation()}>
-            <View style={styles.sheetContainer}>
+            <View style={[styles.sheetContainer, { paddingBottom: Math.max(insets.bottom + 18, 28) }]}>
               {/* Drag Handle */}
               <View style={styles.indicatorContainer}>
                 <View style={styles.indicatorPill} />

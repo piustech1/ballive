@@ -6,16 +6,20 @@ import {
   TouchableOpacity,
   StyleSheet,
 } from 'react-native';
+import { RotateCcw } from 'lucide-react-native';
 import Colors from '../../theme/colors';
 import { LiveMatch } from '../../constants/mockData';
 import { LiveMatchCard } from './LiveMatchCard';
 
 import { MatchCardSkeleton } from '../../components/common/SkeletonLoader';
+import { AppEmptyState } from '../../components/common/AppEmptyState';
 
 interface LiveStreamsSectionProps {
   matches: LiveMatch[];
   isLoading?: boolean;
   title?: string;
+  hasActiveFilter?: boolean;
+  onResetFilters?: () => void;
   onViewAllPress?: () => void;
   onMatchPress?: (match: LiveMatch) => void;
 }
@@ -24,6 +28,8 @@ export const LiveStreamsSection: React.FC<LiveStreamsSectionProps> = ({
   matches,
   isLoading = false,
   title = 'Live & Upcoming streams',
+  hasActiveFilter = false,
+  onResetFilters,
   onViewAllPress,
   onMatchPress,
 }) => {
@@ -45,31 +51,47 @@ export const LiveStreamsSection: React.FC<LiveStreamsSectionProps> = ({
         </TouchableOpacity>
       </View>
 
-      {/* ── HORIZONTAL SCROLLABLE LIVE CARDS ── */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {isLoading && carouselMatches.length === 0 ? (
-          <>
-            <View style={{ width: 280, marginRight: 12 }}>
-              <MatchCardSkeleton />
-            </View>
-            <View style={{ width: 280, marginRight: 12 }}>
-              <MatchCardSkeleton />
-            </View>
-          </>
-        ) : (
-          carouselMatches.map(match => (
-            <LiveMatchCard
-              key={match.id}
-              match={match}
-              onPress={() => onMatchPress?.(match)}
-            />
-          ))
-        )}
-      </ScrollView>
+      {/* ── HORIZONTAL SCROLLABLE LIVE CARDS OR EMPTY STATE ── */}
+      {!isLoading && carouselMatches.length === 0 ? (
+        <AppEmptyState
+          variant={hasActiveFilter ? 'search' : 'streams'}
+          compact
+          title={hasActiveFilter ? 'No matching fixtures' : 'No streams live right now'}
+          subtitle={
+            hasActiveFilter
+              ? 'No matches match your current search or filter settings.'
+              : 'Live broadcasts and upcoming kickoffs will appear here shortly.'
+          }
+          actionLabel={hasActiveFilter && onResetFilters ? 'Reset filters' : undefined}
+          ActionIcon={RotateCcw}
+          onAction={hasActiveFilter ? onResetFilters : undefined}
+        />
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          {isLoading && carouselMatches.length === 0 ? (
+            <>
+              <View style={{ width: 280, marginRight: 12 }}>
+                <MatchCardSkeleton />
+              </View>
+              <View style={{ width: 280, marginRight: 12 }}>
+                <MatchCardSkeleton />
+              </View>
+            </>
+          ) : (
+            carouselMatches.map(match => (
+              <LiveMatchCard
+                key={match.id}
+                match={match}
+                onPress={() => onMatchPress?.(match)}
+              />
+            ))
+          )}
+        </ScrollView>
+      )}
     </View>
   );
 };

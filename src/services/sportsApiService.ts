@@ -76,7 +76,40 @@ export function resolveLeagueKey(rawKey?: string | null): string {
   if (clean === 'mma' || clean === 'wwe' || clean === 'boxing' || clean === 'combat') return '';
   if (clean === 'american_football' || clean === 'american-football' || clean === 'gridiron') return 'nfl';
   if (clean === 'basketball') return 'nba';
+  if (clean === 'wnba' || clean.includes('women\'s national basketball') || clean.includes('womens national basketball')) return 'wnba';
+  if (clean === 'nbl' || clean === 'national-basketball-league' || clean === 'national basketball league') return 'nbl';
   if (clean === 'hockey') return 'nhl';
+  if (clean === 'top-14' || clean === 'top_14' || clean === 'top14' || clean === 'top 14') return 'top_14';
+  if (
+    clean === 'efl_league_two' ||
+    clean === 'efl-league-two' ||
+    clean === 'league-two' ||
+    clean === 'league two' ||
+    clean === 'english league two' ||
+    clean === 'eng.4'
+  ) {
+    return 'efl_league_two';
+  }
+  if (
+    clean === 'efl_league_one' ||
+    clean === 'efl-league-one' ||
+    clean === 'league-one' ||
+    clean === 'league one' ||
+    clean === 'english league one' ||
+    clean === 'eng.3'
+  ) {
+    return 'efl_league_one';
+  }
+  if (
+    clean === 'efl_championship' ||
+    clean === 'efl-championship' ||
+    clean === 'efl' ||
+    clean === 'championship' ||
+    clean === 'sky bet championship' ||
+    clean === 'eng.2'
+  ) {
+    return 'efl_championship';
+  }
   if (
     clean === 'premier-league' ||
     clean === 'premier_league' ||
@@ -89,25 +122,54 @@ export function resolveLeagueKey(rawKey?: string | null): string {
   ) {
     return 'pl';
   }
+  if (clean === 'caf-champions-league' || clean === 'caf_champions_league' || clean === 'caf champions league' || clean === 'caf.champions') return 'caf_champions_league';
+  if (clean === 'afc-champions-league' || clean === 'afc_champions_league' || clean === 'afc champions league elite' || clean === 'afc.champions') return 'afc_champions_league';
   if (clean === 'champions-league' || clean === 'champions_league' || clean === 'uefa champions league' || clean === 'champions' || clean === 'uefa.champions') return 'ucl';
   if (clean === 'europa-league' || clean === 'europa_league' || clean === 'uefa europa league' || clean === 'europa' || clean === 'uefa.europa') return 'uel';
   if (clean === 'uecl' || clean === 'conference-league' || clean === 'conference_league' || clean === 'uefa conference league' || clean === 'uefa.europa.conf') return 'uecl';
+  if (
+    clean === 'laliga2' ||
+    clean === 'laliga-2' ||
+    clean === 'laliga_2' ||
+    clean === 'la liga 2' ||
+    clean === 'spanish laliga 2' ||
+    clean === 'laliga hypermotion' ||
+    clean === 'esp.2'
+  ) {
+    return 'laliga2';
+  }
   if (clean === 'la-liga' || clean === 'la liga' || clean === 'laliga ea sports' || clean === 'esp.1') return 'laliga';
+  if (clean === 'serie-b' || clean === 'serie_b' || clean === 'serie b' || clean === 'italian serie b' || clean === 'ita.2') return 'serie_b';
   if (clean === 'serie-a' || clean === 'serie_a' || clean === 'serie a' || clean === 'serie a enilive' || clean === 'ita.1') return 'seriea';
+  if (clean === 'austrian-bundesliga' || clean === 'austrian_bundesliga' || clean === 'austrian bundesliga' || clean === 'aut.1') return 'austrian_bundesliga';
+  if (
+    clean === 'bundesliga2' ||
+    clean === 'bundesliga_2' ||
+    clean === '2-bundesliga' ||
+    clean === '2. bundesliga' ||
+    clean === 'german 2. bundesliga' ||
+    clean === 'ger.2'
+  ) {
+    return 'bundesliga2';
+  }
   if (clean === 'ger.1' || clean === 'german bundesliga') return 'bundesliga';
-  if (clean === 'ligue-1' || clean === 'ligue_1' || clean === 'ligue 1' || clean === 'french-ligue-1' || clean === 'french ligue 1' || clean === 'fra.1' || clean.includes('ligue 1')) return 'ligue1';
+  if (clean === 'ligue2' || clean === 'ligue-2' || clean === 'ligue_2' || clean === 'ligue 2' || clean === 'french ligue 2' || clean === 'fra.2') return 'ligue2';
+  if (clean === 'ligue-1' || clean === 'ligue_1' || clean === 'ligue 1' || clean === 'french-ligue-1' || clean === 'french ligue 1' || clean === 'fra.1' || (clean.includes('ligue 1') && !clean.includes('ligue 2'))) return 'ligue1';
+  if (clean === 'primeira-liga' || clean === 'primeira_liga' || clean === 'primeira liga' || clean === 'portuguese primeira liga' || clean === 'liga portugal' || clean === 'por.1') return 'primeira_liga';
+  if (clean === 'belgian-pro-league' || clean === 'belgian_pro_league' || clean === 'belgian pro league' || clean === 'bel.1') return 'belgian_pro_league';
+  if (clean === 'a-league' || clean === 'a_league' || clean === 'a-league men' || clean === 'australian a-league men' || clean === 'aus.1') return 'a_league';
+  if (clean === 'libertadores' || clean === 'copa-libertadores' || clean === 'conmebol-libertadores' || clean === 'conmebol libertadores' || clean === 'conmebol.libertadores') return 'libertadores';
   if (clean === 'eredivisie' || clean === 'netherlands-eredivisie' || clean === 'netherlands eredivisie' || clean === 'dutch-eredivisie' || clean === 'ned.1') return 'eredivisie';
   if (clean === 'super-lig' || clean === 'super_lig' || clean === 'turkish-super-lig' || clean === 'turkish-premier-league' || clean === 'turkish premier league' || clean === 'tur.1') return 'super_lig';
   if (clean === 'brasileirao' || clean === 'brasileirao-serie-a' || clean === 'bra.1') return 'brasileirao';
   if (clean === 'ugandan-premier' || clean === 'ugandan_premier' || clean === 'ugandan-premier-league' || clean === 'uganda-premier-league' || clean === 'uga.1') return 'ugandan_premier';
   if (clean === 'premier-liga' || clean === 'premier_liga' || clean === 'russian-premier-league' || clean === 'russian premier league' || clean === 'rus.1') return 'premier_liga';
   if (clean === 'copa-paraguay' || clean === 'copa_paraguay' || clean === 'par.1') return 'copa_paraguay';
-  if (clean === 'scottish-premiership' || clean === 'sco.1') return 'scottish_premiership';
+  if (clean === 'scottish-premiership' || clean === 'scottish_premiership' || clean === 'scottish premiership' || clean === 'sco.1') return 'scottish_premiership';
   if (clean === 'south-african-psl' || clean === 'rsa.1') return 'south_african_psl';
   if (clean === 'fiba' || clean === 'fiba-world-cup' || clean === 'fiba_world_cup' || clean === 'fiba-basketball-world-cup' || clean === 'fiba basketball world cup') return 'fiba_world_cup';
   if (clean === 'liga-mx' || clean === 'liga_mx' || clean === 'liga mx' || clean === 'mex.1') return 'liga_mx';
   if (clean === 'argentina-primera' || clean === 'argentina_primera' || clean === 'liga profesional argentina' || clean === 'argentina primera' || clean === 'arg.1') return 'argentina_primera';
-  if (clean === 'afc-champions-league' || clean === 'afc_champions_league' || clean === 'afc champions league elite' || clean === 'afc.champions') return 'afc_champions_league';
   if (clean === 'ukrainian-premier' || clean === 'ukrainian_premier' || clean === 'ukrainian premier league' || clean === 'ukr.1') return 'ukrainian_premier';
   if (clean === 'euroleague-basketball' || clean === 'euroleague basketball') return 'euroleague';
   if (clean === 'germany-del' || clean === 'germany del') return 'del';
@@ -137,6 +199,30 @@ export const SUPPORTED_LEAGUES: Record<string, SportLeagueConfig> = {
     shortName: 'EPL',
     logo: LEAGUE_EMBLEMS['premier-league'],
     fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.PL,
+  },
+  'efl_championship': {
+    sport: 'soccer',
+    league: 'eng.2',
+    name: 'EFL Championship',
+    shortName: 'Championship',
+    logo: LEAGUE_EMBLEMS['efl-championship'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.FOOTBALL,
+  },
+  'efl_league_one': {
+    sport: 'soccer',
+    league: 'eng.3',
+    name: 'English League One',
+    shortName: 'League One',
+    logo: LEAGUE_EMBLEMS['efl-league-one'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.FOOTBALL,
+  },
+  'efl_league_two': {
+    sport: 'soccer',
+    league: 'eng.4',
+    name: 'English League Two',
+    shortName: 'League Two',
+    logo: LEAGUE_EMBLEMS['efl-league-two'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.FOOTBALL,
   },
   'ucl': {
     sport: 'soccer',
@@ -170,12 +256,28 @@ export const SUPPORTED_LEAGUES: Record<string, SportLeagueConfig> = {
     logo: LEAGUE_EMBLEMS['laliga'],
     fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.LALIGA,
   },
+  'laliga2': {
+    sport: 'soccer',
+    league: 'esp.2',
+    name: 'LaLiga Hypermotion',
+    shortName: 'LaLiga 2',
+    logo: LEAGUE_EMBLEMS['laliga2'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.LALIGA,
+  },
   'seriea': {
     sport: 'soccer',
     league: 'ita.1',
     name: 'Serie A Enilive',
     shortName: 'Serie A',
     logo: LEAGUE_EMBLEMS['serie-a'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.DAZN,
+  },
+  'serie_b': {
+    sport: 'soccer',
+    league: 'ita.2',
+    name: 'Italian Serie B',
+    shortName: 'Serie B',
+    logo: LEAGUE_EMBLEMS['serie-b'],
     fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.DAZN,
   },
   'bundesliga': {
@@ -186,6 +288,22 @@ export const SUPPORTED_LEAGUES: Record<string, SportLeagueConfig> = {
     logo: LEAGUE_EMBLEMS['bundesliga'],
     fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.PL,
   },
+  'bundesliga2': {
+    sport: 'soccer',
+    league: 'ger.2',
+    name: '2. Bundesliga',
+    shortName: '2. Bundesliga',
+    logo: LEAGUE_EMBLEMS['bundesliga2'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.PL,
+  },
+  'austrian_bundesliga': {
+    sport: 'soccer',
+    league: 'aut.1',
+    name: 'Austrian Bundesliga',
+    shortName: 'Austrian BL',
+    logo: LEAGUE_EMBLEMS['austrian-bundesliga'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.PL,
+  },
   'ligue1': {
     sport: 'soccer',
     league: 'fra.1',
@@ -193,6 +311,54 @@ export const SUPPORTED_LEAGUES: Record<string, SportLeagueConfig> = {
     shortName: 'Ligue 1',
     logo: LEAGUE_EMBLEMS['ligue-1'],
     fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.PL,
+  },
+  'ligue2': {
+    sport: 'soccer',
+    league: 'fra.2',
+    name: 'French Ligue 2',
+    shortName: 'Ligue 2',
+    logo: LEAGUE_EMBLEMS['ligue-2'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.BEIN,
+  },
+  'primeira_liga': {
+    sport: 'soccer',
+    league: 'por.1',
+    name: 'Primeira Liga',
+    shortName: 'Primeira Liga',
+    logo: LEAGUE_EMBLEMS['primeira-liga'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.GOLAZO,
+  },
+  'belgian_pro_league': {
+    sport: 'soccer',
+    league: 'bel.1',
+    name: 'Belgian Pro League',
+    shortName: 'Belgian Pro',
+    logo: LEAGUE_EMBLEMS['belgian-pro-league'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.GOLAZO,
+  },
+  'a_league': {
+    sport: 'soccer',
+    league: 'aus.1',
+    name: 'Australian A-League Men',
+    shortName: 'A-League',
+    logo: LEAGUE_EMBLEMS['a-league'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.GOLAZO,
+  },
+  'caf_champions_league': {
+    sport: 'soccer',
+    league: 'caf.champions',
+    name: 'CAF Champions League',
+    shortName: 'CAF CL',
+    logo: LEAGUE_EMBLEMS['caf-champions-league'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.BEIN,
+  },
+  'libertadores': {
+    sport: 'soccer',
+    league: 'conmebol.libertadores',
+    name: 'CONMEBOL Libertadores',
+    shortName: 'Libertadores',
+    logo: LEAGUE_EMBLEMS['libertadores'],
+    fallbackChannel: API_CONFIG.PRIORITY_CHANNELS.GOLAZO,
   },
   'liga_mx': {
     sport: 'soccer',
@@ -1427,17 +1593,27 @@ class SportsApiService {
       });
     }
 
-    // 2. Football-Data.org (Scheduled + Recent Finished for top European football leagues)
+    // 2. Football-Data.org (Scheduled + Recent Finished for top European & South American football leagues)
     const codeMap: Record<string, string> = {
       pl: 'PL',
+      premier_league: 'PL',
+      efl_championship: 'ELC',
       ucl: 'CL',
       champions: 'CL',
+      champions_league: 'CL',
       laliga: 'PD',
+      la_liga: 'PD',
       seriea: 'SA',
+      serie_a: 'SA',
       bundesliga: 'BL1',
       ligue1: 'FL1',
+      ligue_1: 'FL1',
       eredivisie: 'DED',
+      primeira_liga: 'PPL',
       brasileirao: 'BSA',
+      libertadores: 'CLI',
+      wc: 'WC',
+      world_cup: 'WC',
     };
 
     const fdCode = codeMap[cleanId];

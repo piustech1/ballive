@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Check } from 'lucide-react-native';
 import Colors from '../../../theme/colors';
 import {
@@ -38,6 +39,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const insets = useSafeAreaInsets();
   const [name, setName] = useState(currentName);
   const [selectedAvatarId, setSelectedAvatarId] = useState(currentAvatarId);
   const [selectedBg, setSelectedBg] = useState(currentAvatarBg);
@@ -69,13 +71,14 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       visible={visible}
       animationType="slide"
       transparent
+      statusBarTranslucent
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.overlay}
       >
-        <View style={styles.sheetContainer}>
+        <View style={[styles.sheetContainer, { paddingBottom: Math.max(insets.bottom + 18, 24) }]}>
           {/* Header */}
           <View style={styles.header}>
             <Text style={styles.headerTitle}>Edit Profile & Avatar</Text>

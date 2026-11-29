@@ -7,8 +7,9 @@ import {
   TouchableOpacity,
   TextInput,
 } from 'react-native';
-import { Search, Plus, Check } from 'lucide-react-native';
+import { Search, Plus, Check, RotateCcw } from 'lucide-react-native';
 import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeader';
+import { AppEmptyState } from '../components/common/AppEmptyState';
 import { POPULAR_TEAMS, PopularTeam } from '../constants/discoverData';
 import { TeamCrest } from '../components/common/TeamCrest';
 import { useProfile } from '../hooks/useProfile';
@@ -80,70 +81,85 @@ export const AllTeamsScreen: React.FC = () => {
           {filtered.length} {filtered.length === 1 ? 'Team' : 'Teams'}
         </Text>
 
-        {filtered.map(team => {
-          const isFollowed = isTeamFollowed(team);
-          const primarySub = team.stadium
-            ? `${team.stadium} • ${team.country}`
-            : team.competitionName
-            ? `${team.competitionName} • ${team.country}`
-            : team.country;
-          const secondarySub = team.competitionName && team.stadium
-            ? team.competitionName
-            : team.domesticTitle;
+        {filtered.length === 0 ? (
+          <AppEmptyState
+            variant="search"
+            title="No teams found"
+            subtitle={
+              searchQuery.trim()
+                ? `No clubs or teams match "${searchQuery}". Try another team name.`
+                : 'No teams are currently available.'
+            }
+            actionLabel={searchQuery.trim() ? 'Clear search' : undefined}
+            ActionIcon={RotateCcw}
+            onAction={searchQuery.trim() ? () => setSearchQuery('') : undefined}
+          />
+        ) : (
+          filtered.map(team => {
+            const isFollowed = isTeamFollowed(team);
+            const primarySub = team.stadium
+              ? `${team.stadium} • ${team.country}`
+              : team.competitionName
+              ? `${team.competitionName} • ${team.country}`
+              : team.country;
+            const secondarySub = team.competitionName && team.stadium
+              ? team.competitionName
+              : team.domesticTitle;
 
-          return (
-            <TouchableOpacity
-              key={team.id}
-              activeOpacity={0.8}
-              style={styles.teamCard}
-              onPress={() => {
-                navigate({
-                  name: 'TeamDetails',
-                  params: { team },
-                });
-              }}
-            >
-              <TeamCrest
-                uri={team.crestUrl}
-                teamId={team.id}
-                teamName={team.name}
-                sport={team.sport}
-                size={42}
-                containerStyle={styles.crestFlatContainer}
-              />
-
-              <View style={styles.infoWrapper}>
-                <Text style={styles.teamName} numberOfLines={1}>
-                  {team.name}
-                </Text>
-                <Text style={styles.teamStadium} numberOfLines={1}>
-                  {primarySub}
-                </Text>
-                {secondarySub ? (
-                  <Text style={styles.teamTitle} numberOfLines={1}>
-                    {secondarySub}
-                  </Text>
-                ) : null}
-              </View>
-
+            return (
               <TouchableOpacity
-                activeOpacity={0.75}
-                style={[styles.followBtn, isFollowed && styles.followBtnActive]}
-                onPress={e => {
-                  e.stopPropagation();
-                  toggleFollowTeam(team);
+                key={team.id}
+                activeOpacity={0.8}
+                style={styles.teamCard}
+                onPress={() => {
+                  navigate({
+                    name: 'TeamDetails',
+                    params: { team },
+                  });
                 }}
               >
-                {isFollowed ? (
-                  <Check size={14} color="#FFFFFF" strokeWidth={2.5} />
-                ) : (
-                  <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
-                )}
-                <Text style={styles.followBtnText}>{isFollowed ? 'Following' : 'Follow'}</Text>
+                <TeamCrest
+                  uri={team.crestUrl}
+                  teamId={team.id}
+                  teamName={team.name}
+                  sport={team.sport}
+                  size={42}
+                  containerStyle={styles.crestFlatContainer}
+                />
+
+                <View style={styles.infoWrapper}>
+                  <Text style={styles.teamName} numberOfLines={1}>
+                    {team.name}
+                  </Text>
+                  <Text style={styles.teamStadium} numberOfLines={1}>
+                    {primarySub}
+                  </Text>
+                  {secondarySub ? (
+                    <Text style={styles.teamTitle} numberOfLines={1}>
+                      {secondarySub}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  style={[styles.followBtn, isFollowed && styles.followBtnActive]}
+                  onPress={e => {
+                    e.stopPropagation();
+                    toggleFollowTeam(team);
+                  }}
+                >
+                  {isFollowed ? (
+                    <Check size={14} color="#FFFFFF" strokeWidth={2.5} />
+                  ) : (
+                    <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
+                  )}
+                  <Text style={styles.followBtnText}>{isFollowed ? 'Following' : 'Follow'}</Text>
+                </TouchableOpacity>
               </TouchableOpacity>
-            </TouchableOpacity>
-          );
-        })}
+            );
+          })
+        )}
       </ScrollView>
     </View>
   );

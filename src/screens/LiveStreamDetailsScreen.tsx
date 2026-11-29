@@ -836,7 +836,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingTop: 2,
-    paddingBottom: 96,
+    paddingBottom: 24,
   },
   upcomingPlayerSurface: {
     width: '100%',

@@ -203,6 +203,13 @@ export const HomeScreen: React.FC = () => {
         <LiveStreamsSection
           matches={displayedMatches}
           isLoading={isLoading}
+          hasActiveFilter={isFilterApplied}
+          onResetFilters={() => {
+            setSearchQuery('');
+            setSelectedCategoryId(null);
+            setStatusFilter('all');
+            setCompetitionFilter('all');
+          }}
           onViewAllPress={handleViewAllLiveStreams}
           onMatchPress={handleMatchPress}
         />

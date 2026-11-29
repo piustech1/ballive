@@ -8,9 +8,11 @@ import {
   StyleSheet,
   Platform,
 } from 'react-native';
-import { Check, Plus, Shield } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Check, Plus } from 'lucide-react-native';
 import Colors from '../../../theme/colors';
 import { SecondaryScreenHeader } from '../../../components/common/SecondaryScreenHeader';
+import { AppEmptyState } from '../../../components/common/AppEmptyState';
 import { POPULAR_TEAMS, PopularTeam } from '../../../constants/discoverData';
 import { TeamCrest } from '../../../components/common/TeamCrest';
 import { popularTeamsService } from '../../../services/popularTeamsService';
@@ -34,6 +36,7 @@ export const FollowedTeamsModal: React.FC<FollowedTeamsModalProps> = ({
   onSelectTeam,
   onClose,
 }) => {
+  const insets = useSafeAreaInsets();
   const { normalizedSet, teamRows } = useMemo(() => {
     const normIds = followedTeamIds.map(normalizeTeamId).filter(Boolean);
     const set = new Set(normIds);
@@ -65,6 +68,7 @@ export const FollowedTeamsModal: React.FC<FollowedTeamsModalProps> = ({
       visible={visible}
       animationType="slide"
       presentationStyle="pageSheet"
+      statusBarTranslucent
       onRequestClose={onClose}
     >
       <View style={styles.container}>
@@ -77,7 +81,10 @@ export const FollowedTeamsModal: React.FC<FollowedTeamsModalProps> = ({
         {/* Content List */}
         <ScrollView
           style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: Math.max(insets.bottom + 18, 24) },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           <Text style={styles.sectionHeading}>TEAMS & CLUBS</Text>
@@ -141,13 +148,12 @@ export const FollowedTeamsModal: React.FC<FollowedTeamsModalProps> = ({
           })}
 
           {normalizedSet.size === 0 && (
-            <View style={styles.emptyBox}>
-              <Shield size={36} color={Colors.textMuted} strokeWidth={1.8} />
-              <Text style={styles.emptyTitle}>No teams followed yet</Text>
-              <Text style={styles.emptySubtitle}>
-                Tap Follow on any team above to keep quick access in your Saved tab.
-              </Text>
-            </View>
+            <AppEmptyState
+              variant="teams"
+              compact
+              title="No teams followed yet"
+              subtitle="Tap Follow on any team above to keep quick access in your Saved tab."
+            />
           )}
         </ScrollView>
       </View>

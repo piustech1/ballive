@@ -2,18 +2,17 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   ScrollView,
-  Text,
-  TouchableOpacity,
   StyleSheet,
   StatusBar,
 } from 'react-native';
-import { SearchX, RotateCcw } from 'lucide-react-native';
+import { RotateCcw } from 'lucide-react-native';
 import Colors from '../theme/colors';
 import { DiscoverHeader } from '../features/discover/DiscoverHeader';
 import { ExploreCompetitions } from '../features/discover/ExploreCompetitions';
 import { SportsScheduleTimeline } from '../features/discover/SportsScheduleTimeline';
 import { PopularTeams } from '../features/discover/PopularTeams';
 import { UpcomingHighlights } from '../features/discover/UpcomingHighlights';
+import { AppEmptyState } from '../components/common/AppEmptyState';
 import {
   EXPLORE_COMPETITIONS,
   POPULAR_TEAMS,
@@ -330,23 +329,14 @@ export const DiscoverScreen: React.FC = () => {
         keyboardShouldPersistTaps="handled"
       >
         {hasNoResults ? (
-          <View style={styles.emptyContainer}>
-            <View style={styles.emptyIconCircle}>
-              <SearchX size={38} color={Colors.textMuted} strokeWidth={1.8} />
-            </View>
-            <Text style={styles.emptyTitle}>No results found</Text>
-            <Text style={styles.emptySubtitle}>
-              We couldn't find any teams, competitions, or matches matching "{searchQuery}".
-            </Text>
-            <TouchableOpacity
-              style={styles.clearSearchButton}
-              onPress={() => setSearchQuery('')}
-              activeOpacity={0.8}
-            >
-              <RotateCcw size={16} color="#FFFFFF" strokeWidth={2.2} />
-              <Text style={styles.clearSearchButtonText}>Clear search</Text>
-            </TouchableOpacity>
-          </View>
+          <AppEmptyState
+            variant="search"
+            title="No results found"
+            subtitle={`We couldn't find any teams, competitions, or matches matching "${searchQuery}".`}
+            actionLabel="Clear search"
+            ActionIcon={RotateCcw}
+            onAction={() => setSearchQuery('')}
+          />
         ) : showInitialFullSkeleton ? (
           <DiscoverSkeleton />
         ) : (
@@ -404,49 +394,5 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 28,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 36,
-    paddingTop: 60,
-    paddingBottom: 40,
-  },
-  emptyIconCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.textPrimary,
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    fontSize: 14,
-    color: Colors.textSecondary,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 20,
-  },
-  clearSearchButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#7650F6',
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: 12,
-    gap: 8,
-  },
-  clearSearchButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
   },
 });
