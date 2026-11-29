@@ -5,55 +5,43 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
-  Dimensions,
   Share,
   StatusBar,
   BackHandler,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import {
-  Play,
-  Pause,
-  Maximize2,
-  Minimize2,
-  Volume2,
-  VolumeX,
-  Radio,
-  Tv,
   Bell,
   BellRing,
-  Bookmark,
-  BookmarkCheck,
-  ChevronRight,
-  Info,
   Share2,
   Clock,
-  Calendar,
-  Sparkles,
-  ShieldAlert,
   ArrowLeft,
-  Check,
   CheckCircle,
   RefreshCw,
   WifiOff,
 } from 'lucide-react-native';
 import Colors from '../theme/colors';
-import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeader';
-import { LiveBadge } from '../components/common/LiveBadge';
-import { TeamCrest } from '../components/common/TeamCrest';
+import { CurvedHeaderPlayerBackground } from '../components/common/CurvedHeaderPlayerBackground';
 import { getTeamCrest } from '../utils/teamCrestResolver';
+import {
+  isGenuineEventArtwork,
+  normalizeSportKey,
+  resolveSportBackground,
+} from '../utils/sportBackgroundResolver';
+import { resolveThumbnailBackground } from '../utils/thumbnailBackgroundResolver';
+import { playerAssetService } from '../services/playerAssetService';
+import { theSportsDbService } from '../services/theSportsDbService';
 import { DiscoverMatchup, UPCOMING_HIGHLIGHTS } from '../constants/discoverData';
 import { WinProbabilityBar } from '../components/match/WinProbabilityBar';
 import { winProbabilityService, WinProbabilityResult } from '../services/winProbabilityService';
 import { useProfile } from '../hooks/useProfile';
-import { useSavedMatches } from '../hooks/useSavedMatches';
 import {
   getAllLiveStreamMatches,
   resolveLiveMatchToMatchup,
   determineMatchRoute,
-  findCompetitionById,
   findTeamById,
 } from '../navigation/navHelpers';
 import { useAppNavigation } from '../navigation/NavigationContext';
@@ -65,26 +53,30 @@ import {
 } from '../utils/matchStatus';
 import { LiveStreamPlayer } from '../components/player/LiveStreamPlayer';
 import { streamingApiService } from '../services/streamingApiService';
-import { sportsApiService } from '../services/sportsApiService';
 import { UniversalMatchCard } from '../components/common/UniversalMatchCard';
-import { cleanEventTitle } from '../utils/sportClassifier';
 import { isValidFixture } from '../utils/fixtureValidator';
 
 interface LiveStreamDetailsScreenProps {
   match: DiscoverMatchup;
 }
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const PLAYER_HEIGHT = Math.round((SCREEN_WIDTH * 9) / 16);
+const PLAYER_HORIZONTAL_INSET = 10;
 
 export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = ({
   match,
 }) => {
+  const { width: windowWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const safeTop = Math.max(insets.top, 12);
+
+  const inlinePlayerWidth = Math.max(windowWidth - PLAYER_HORIZONTAL_INSET * 2, 280);
+  const inlinePlayerHeight = Math.round((inlinePlayerWidth * 9) / 16);
+
   const { navigate, goBack, isFullscreen, setIsFullscreen } = useAppNavigation();
   const { profile, toggleMatchReminder } = useProfile();
-  const { isSaved: checkIsSaved, toggleSave } = useSavedMatches();
 
   const [activeMatch, setActiveMatch] = useState<DiscoverMatchup>(match);
+  const [headerHeight, setHeaderHeight] = useState<number>(() => safeTop + 86);
 
   useEffect(() => {
     setActiveMatch(match);
@@ -117,26 +109,137 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
     (activeMatch.minute !== undefined && activeMatch.minute > 0 && activeMatch.minute <= 130) ||
     Boolean(activeMatch.playTime && activeMatch.playTime.toUpperCase().includes('LIVE'))
   );
-  const isUpcoming = !isLive && !isFinished;
   const isReminderSet = profile.matchReminderIds.includes(activeMatch.id);
-  const isSaved = checkIsSaved(activeMatch.id);
 
-  // Live real-time scores and clock
-  const [liveScore, setLiveScore] = useState<{
-    home: number;
-    away: number;
-    minute?: number;
-    statusText?: string;
-  }>({
-    home: activeMatch.homeTeam.score ?? 0,
-    away: activeMatch.awayTeam.score ?? 0,
-    minute: activeMatch.minute,
-    statusText: activeMatch.playTime
-      ? `${activeMatch.playTime} LIVE`
-      : activeMatch.minute && activeMatch.minute > 0
-      ? `${activeMatch.minute}' LIVE`
-      : undefined,
+  // Dynamic contextual header artwork (genuine event art -> matched football athlete -> sport/league thumbnail)
+  const [asyncArtwork, setAsyncArtwork] = useState<string | null>(() => {
+    return theSportsDbService.getCachedArtwork(
+      activeMatch.homeTeam.name,
+      activeMatch.awayTeam.name,
+      activeMatch.sport,
+      activeMatch.competition,
+      activeMatch.id
+    );
   });
+
+  useEffect(() => {
+    let isMounted = true;
+    const eventKeyMatch = theSportsDbService.buildCacheKey(
+      activeMatch.homeTeam.name,
+      activeMatch.awayTeam.name,
+      activeMatch.sport,
+      activeMatch.competition,
+      activeMatch.id
+    );
+    const sportKeyMatch = theSportsDbService.buildCacheKey(
+      activeMatch.homeTeam.name,
+      activeMatch.awayTeam.name,
+      activeMatch.sport,
+      activeMatch.competition
+    );
+    const baseKeyMatch = theSportsDbService.buildCacheKey(
+      activeMatch.homeTeam.name,
+      activeMatch.awayTeam.name
+    );
+
+    const cached = theSportsDbService.getCachedArtwork(
+      activeMatch.homeTeam.name,
+      activeMatch.awayTeam.name,
+      activeMatch.sport,
+      activeMatch.competition,
+      activeMatch.id
+    );
+    setAsyncArtwork(cached || null);
+
+    const unsubscribe = theSportsDbService.subscribe((eventKey, url) => {
+      if (
+        isMounted &&
+        url &&
+        (eventKey === eventKeyMatch || eventKey === sportKeyMatch || eventKey === baseKeyMatch)
+      ) {
+        setAsyncArtwork(url);
+      }
+    });
+
+    theSportsDbService
+      .fetchEventArtwork(
+        activeMatch.homeTeam.name,
+        activeMatch.awayTeam.name,
+        activeMatch.sport,
+        (activeMatch as any).rawDate || activeMatch.kickoffDate
+      )
+      .then(art => {
+        if (isMounted && art) {
+          setAsyncArtwork(art);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, [
+    activeMatch.id,
+    activeMatch.homeTeam.name,
+    activeMatch.awayTeam.name,
+    activeMatch.sport,
+    activeMatch.competition,
+    activeMatch.kickoffDate,
+  ]);
+
+  const rawArtworkImage =
+    activeMatch.poster ||
+    (activeMatch as any).imageUrl ||
+    activeMatch.matchBannerUrl ||
+    null;
+
+  const heroArtworkUrl = useMemo(() => {
+    if (asyncArtwork && isGenuineEventArtwork(asyncArtwork)) return asyncArtwork;
+    const resolved = resolveSportBackground(
+      activeMatch.sport,
+      activeMatch.competition,
+      rawArtworkImage,
+      activeMatch.homeTeam.name,
+      activeMatch.awayTeam.name,
+      activeMatch.id
+    );
+    if (resolved && isGenuineEventArtwork(resolved)) return resolved;
+    return null;
+  }, [
+    asyncArtwork,
+    activeMatch.sport,
+    activeMatch.competition,
+    rawArtworkImage,
+    activeMatch.homeTeam.name,
+    activeMatch.awayTeam.name,
+    activeMatch.id,
+  ]);
+
+  const localFrostedSource = useMemo(() => {
+    const canonicalSport = normalizeSportKey(
+      activeMatch.sport,
+      activeMatch.competition,
+      activeMatch.homeTeam.name,
+      activeMatch.awayTeam.name
+    );
+    if (canonicalSport === 'soccer') {
+      const matchedAthlete = playerAssetService.findTeamMatchedAthlete({
+        homeTeam: activeMatch.homeTeam.name,
+        awayTeam: activeMatch.awayTeam.name,
+        sport: activeMatch.sport,
+      });
+      if (matchedAthlete) {
+        return matchedAthlete.source;
+      }
+    }
+    return resolveThumbnailBackground(activeMatch.competition, activeMatch.sport);
+  }, [
+    activeMatch.sport,
+    activeMatch.competition,
+    activeMatch.homeTeam.name,
+    activeMatch.awayTeam.name,
+  ]);
 
   // Dynamic real other live matches and upcoming fixtures from catalog (synchronously pre-filled from cache)
   const [liveRelatedStreams, setLiveRelatedStreams] = useState<DiscoverMatchup[]>(() => {
@@ -163,6 +266,7 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
   // Fetch authentic win probability directly from provider
   useEffect(() => {
     let isCancelled = false;
+    setWinProb(null);
     setIsLoadingProb(true);
     winProbabilityService
       .getWinProbability({
@@ -199,29 +303,23 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
     let isMounted = true;
     const abortController = new AbortController();
 
-    const isDirectMediaUrl = activeMatch.streamUrl && !activeMatch.streamUrl.endsWith('.json') && !activeMatch.streamUrl.includes('/stream/tv/');
+    const isDirectMediaUrl =
+      activeMatch.streamUrl &&
+      !activeMatch.streamUrl.endsWith('.json') &&
+      !activeMatch.streamUrl.includes('/stream/tv/');
     const fallbackStream = isLive && isDirectMediaUrl ? activeMatch.streamUrl : undefined;
 
     setActiveStreamUrl(fallbackStream);
     setActiveStreams(
-      activeMatch.streams && activeMatch.streams.length > 0 && !activeMatch.streams[0].url.endsWith('.json')
+      activeMatch.streams &&
+      activeMatch.streams.length > 0 &&
+      !activeMatch.streams[0].url.endsWith('.json')
         ? activeMatch.streams
         : fallbackStream
         ? [{ id: 'srv-primary', name: 'Server 1 (Live HD Broadcast)', url: fallbackStream }]
         : undefined
     );
     setStreamUnavailable(false);
-
-    setLiveScore({
-      home: activeMatch.homeTeam.score ?? 0,
-      away: activeMatch.awayTeam.score ?? 0,
-      minute: activeMatch.minute,
-      statusText: activeMatch.playTime
-        ? `${activeMatch.playTime} LIVE`
-        : activeMatch.minute && activeMatch.minute > 0
-        ? `${activeMatch.minute}' LIVE`
-        : undefined,
-    });
 
     // Only resolve live streams if fixture is actively live and not concluded
     if (activeMatch.id && isLive && !isFinished) {
@@ -302,36 +400,20 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
       })
       .catch(() => {});
 
-    // Real-time score and play-time sync from ESPN Scoreboard via findEspnEvent
-    const syncLiveScore = () => {
-      sportsApiService
-        .findEspnEvent(activeMatch.homeTeam.name, activeMatch.awayTeam.name, activeMatch.sport)
-        .then(found => {
-          if (!isMounted || !found) return;
-          setLiveScore({
-            home: found.scoreHome,
-            away: found.scoreAway,
-            minute: found.minute,
-            statusText:
-              found.isLive
-                ? found.playTime
-                  ? `${found.playTime} LIVE`
-                  : `${found.minute}' LIVE`
-                : found.statusText || 'FULL TIME',
-          });
-        })
-        .catch(() => {});
-    };
-
-    syncLiveScore();
-    const pollInterval = setInterval(syncLiveScore, 30000);
-
     return () => {
       isMounted = false;
       abortController.abort();
-      clearInterval(pollInterval);
     };
-  }, [activeMatch.id, activeMatch.streamUrl, activeMatch.homeTeam.name, activeMatch.awayTeam.name, activeMatch.sport, streamRetryCount]);
+  }, [
+    activeMatch.id,
+    activeMatch.streamUrl,
+    activeMatch.homeTeam.name,
+    activeMatch.awayTeam.name,
+    activeMatch.sport,
+    isLive,
+    isFinished,
+    streamRetryCount,
+  ]);
 
   const handleEnterFullscreen = useCallback(async () => {
     try {
@@ -392,27 +474,47 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
     return sortMatchesWithLiveFirst(deduplicated).slice(0, 4);
   }, [liveRelatedStreams, upcomingRelatedMatches, activeMatch]);
 
+  const resolvedHomeCrest = useMemo(() => {
+    return (
+      activeMatch.homeTeam.crestUrl ||
+      (activeMatch as any).homeBadge ||
+      getTeamCrest(activeMatch.homeTeam.name || activeMatch.homeTeam.id, activeMatch.sport)
+    );
+  }, [activeMatch]);
+
+  const resolvedAwayCrest = useMemo(() => {
+    return (
+      activeMatch.awayTeam.crestUrl ||
+      (activeMatch as any).awayBadge ||
+      getTeamCrest(activeMatch.awayTeam.name || activeMatch.awayTeam.id, activeMatch.sport)
+    );
+  }, [activeMatch]);
+
+  const matchTitle = useMemo(() => {
+    const homeName = (activeMatch.homeTeam?.name || '').trim();
+    const awayName = (activeMatch.awayTeam?.name || '').trim();
+    const cleanAwayLower = awayName.toLowerCase();
+    const isPlaceholderAway =
+      !awayName ||
+      ['opponent', 'tbd', 'tba', 'unknown', 'none', 'red corner', 'blue corner'].includes(cleanAwayLower);
+    return isPlaceholderAway ? homeName : `${homeName} vs ${awayName}`;
+  }, [activeMatch.homeTeam?.name, activeMatch.awayTeam?.name]);
+
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `Watch ${activeMatch.homeTeam.name} vs ${activeMatch.awayTeam.name} live in Full HD on BALLIVE!`,
-        title: `${activeMatch.homeTeam.name} vs ${activeMatch.awayTeam.name}`,
+        message: `Watch ${matchTitle} live in Full HD on BALLIVE!`,
+        title: matchTitle,
       });
     } catch {
       // User cancelled
     }
   };
 
-  const handleOpenCompetition = () => {
-    if (!activeMatch.competition) return;
-    const compObj = findCompetitionById(activeMatch.competition, {
-      sport: activeMatch.sport,
-      logoUrl: activeMatch.competitionLogo,
-    });
-    navigate({ name: 'CompetitionDetails', params: { competition: compObj } });
-  };
-
-  const handleOpenTeam = (teamSide: { id?: string; name: string; crestUrl?: string }, fallbackCrest?: string) => {
+  const handleOpenTeam = (
+    teamSide: { id?: string; name: string; crestUrl?: string },
+    fallbackCrest?: string
+  ) => {
     if (!teamSide?.name) return;
     const teamObj = findTeamById(teamSide.id || teamSide.name, {
       name: teamSide.name,
@@ -423,26 +525,94 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
     navigate({ name: 'TeamDetails', params: { team: teamObj } });
   };
 
+  // Frosted atmospheric backdrop reaches past top nav + title down around the top rounded corners of the player
+  const frostedBackdropHeight = headerHeight + Math.round(inlinePlayerHeight * 0.72);
+
   return (
     <View style={isFullscreen ? styles.fullscreenRoot : styles.root}>
-      <StatusBar hidden={isFullscreen} barStyle="light-content" />
+      <StatusBar
+        hidden={isFullscreen}
+        barStyle="light-content"
+        backgroundColor={isFullscreen ? '#000000' : 'transparent'}
+        translucent={!isFullscreen}
+      />
 
+      {/* ── 1. FROSTED CONTEXTUAL HEADER BACKDROP (Fades smoothly down into #0E0D14 behind player shoulders) ── */}
       {!isFullscreen && (
-        <SecondaryScreenHeader
-          title={activeMatch.competition}
-          subtitle={`${activeMatch.homeTeam.name} vs ${activeMatch.awayTeam.name}`}
-          sport={activeMatch.sport}
-          onTitlePress={handleOpenCompetition}
-          rightAction={{
-            icon: Share2,
-            onPress: handleShare,
-            accessibilityLabel: 'Share stream',
-          }}
-        />
+        <View
+          style={[styles.frostedBackdropWrapper, { height: frostedBackdropHeight }]}
+          pointerEvents="none"
+        >
+          <CurvedHeaderPlayerBackground
+            sport={activeMatch.sport}
+            screen="details"
+            homeTeam={activeMatch.homeTeam.name}
+            awayTeam={activeMatch.awayTeam.name}
+            playerImageUrl={heroArtworkUrl}
+            customSource={heroArtworkUrl ? null : localFrostedSource}
+            fallbackSource={localFrostedSource}
+            blurRadius={20}
+            disableRotation={true}
+            opacity={0.78}
+            scrimVariant="frostedLive"
+          />
+        </View>
       )}
 
-      {/* ── 1. WIDESCREEN / FULLSCREEN STREAM PLAYER CONTAINER ── */}
-      <View style={isFullscreen ? styles.fullscreenPlayerWrapper : styles.playerContainer}>
+      {/* ── 2. TOP NAVIGATION CONTROLS & LEFT-ALIGNED MATCH TITLE OVER FROSTED BACKDROP ── */}
+      {!isFullscreen && (
+        <View
+          style={[styles.heroHeaderChrome, { paddingTop: safeTop + 6 }]}
+          onLayout={e => {
+            const measured = Math.round(e.nativeEvent.layout.height);
+            if (measured > 0 && Math.abs(measured - headerHeight) > 1) {
+              setHeaderHeight(measured);
+            }
+          }}
+        >
+          <View style={styles.topNavRow}>
+            <TouchableOpacity
+              activeOpacity={0.78}
+              style={styles.headerNavBtn}
+              onPress={() => goBack()}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+            >
+              <ArrowLeft size={19} color="#FFFFFF" strokeWidth={2.4} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.78}
+              style={styles.headerNavBtn}
+              onPress={handleShare}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel="Share stream"
+            >
+              <Share2 size={18} color="#FFFFFF" strokeWidth={2.2} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.heroTitleWrapper}>
+            <Text style={styles.heroMatchTitle} numberOfLines={2} ellipsizeMode="tail">
+              {matchTitle}
+            </Text>
+          </View>
+        </View>
+      )}
+
+      {/* ── 3. SHARP WIDESCREEN / FULLSCREEN STREAM PLAYER CONTAINER (Never blurred) ── */}
+      <View
+        style={
+          isFullscreen
+            ? styles.fullscreenPlayerWrapper
+            : [
+                styles.playerContainer,
+                { width: inlinePlayerWidth, minHeight: inlinePlayerHeight },
+              ]
+        }
+      >
         {isLive && hasPlayableStream && !streamUnavailable ? (
           <LiveStreamPlayer
             key={`player-${activeMatch.id}-${activeStreamUrl || 'default'}-${streamRetryCount}`}
@@ -450,10 +620,11 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
             streams={activeStreams || activeMatch.streams}
             isLive={isLive}
             isFullscreen={isFullscreen}
-            poster={activeMatch.homeTeam.crestUrl || (activeMatch as any).homeBadge || getTeamCrest(activeMatch.homeTeam.name || activeMatch.homeTeam.id)}
+            borderRadius={isFullscreen ? 0 : 16}
+            poster={resolvedHomeCrest}
             homeTeamName={activeMatch.homeTeam.name}
             awayTeamName={activeMatch.awayTeam.name}
-            title={`${activeMatch.homeTeam.name} vs ${activeMatch.awayTeam.name}`}
+            title={matchTitle}
             onToggleFullscreen={isFullscreen ? handleExitFullscreen : handleEnterFullscreen}
             onStreamEnded={() => {
               streamingApiService.verifyOrEvictLiveMatch(activeMatch).catch(() => {});
@@ -462,12 +633,12 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
           />
         ) : isLive && isResolvingStream ? (
           /* Short Stream Resolution Surface (Ends after ~3s if no mirrors available) */
-          <View style={styles.upcomingPlayerSurface}>
+          <View style={[styles.upcomingPlayerSurface, { minHeight: inlinePlayerHeight }]}>
             <ActivityIndicator size="small" color="#7952FC" />
           </View>
         ) : isLive ? (
           /* Explicit Offline / Ended Fallback (Zero infinite spinner) */
-          <View style={styles.upcomingPlayerSurface}>
+          <View style={[styles.upcomingPlayerSurface, { minHeight: inlinePlayerHeight }]}>
             <View style={[styles.upcomingCountdownIcon, { backgroundColor: 'rgba(239, 68, 68, 0.14)' }]}>
               <WifiOff size={28} color="#EF4444" strokeWidth={2.2} />
             </View>
@@ -475,7 +646,7 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
             <Text style={styles.upcomingPlayerSubtitle}>
               This fixture stream is unavailable or the match has concluded.
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={styles.offlineBtnRow}>
               <TouchableOpacity
                 activeOpacity={0.85}
                 style={styles.remindMePill}
@@ -500,7 +671,7 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
           </View>
         ) : isFinished ? (
           /* Completed / Concluded Match Experience */
-          <View style={styles.upcomingPlayerSurface}>
+          <View style={[styles.upcomingPlayerSurface, { minHeight: inlinePlayerHeight }]}>
             <View style={[styles.upcomingCountdownIcon, { backgroundColor: 'rgba(16, 185, 129, 0.15)' }]}>
               <CheckCircle size={32} color="#10B981" strokeWidth={2.2} />
             </View>
@@ -511,7 +682,7 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
           </View>
         ) : (
           /* Upcoming Scheduled Kickoff Experience */
-          <View style={styles.upcomingPlayerSurface}>
+          <View style={[styles.upcomingPlayerSurface, { minHeight: inlinePlayerHeight }]}>
             <View style={styles.upcomingCountdownIcon}>
               <Clock size={32} color="#7952FC" strokeWidth={2.2} />
             </View>
@@ -543,108 +714,23 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* ── 2. MATCH SCORE CENTRE / EVENT IDENTITY BANNER ── */}
-          <View style={styles.matchIdentityCard}>
-            <View style={styles.teamsRow}>
-              {/* Home Team */}
-              <TouchableOpacity
-                activeOpacity={0.75}
-                style={styles.matchTeamSide}
-                onPress={() =>
-                  handleOpenTeam(
-                    activeMatch.homeTeam,
-                    activeMatch.homeTeam.crestUrl || (activeMatch as any).homeBadge || getTeamCrest(activeMatch.homeTeam.name || activeMatch.homeTeam.id, activeMatch.sport)
-                  )
-                }
-              >
-                <TeamCrest
-                  uri={activeMatch.homeTeam.crestUrl || (activeMatch as any).homeBadge || getTeamCrest(activeMatch.homeTeam.name || activeMatch.homeTeam.id, activeMatch.sport)}
-                  teamId={activeMatch.homeTeam.id}
-                  teamName={activeMatch.homeTeam.name}
-                  sport={activeMatch.sport}
-                  size={48}
-                  containerStyle={styles.crestFlatContainer}
-                />
-                <Text style={styles.teamNameText} numberOfLines={1} ellipsizeMode="tail">
-                  {activeMatch.homeTeam.name}
-                </Text>
-              </TouchableOpacity>
-
-              {/* Score / Match State Center */}
-              <View style={styles.matchScoreCenter}>
-                {isLive ? (
-                  <View style={[styles.statusBadgePill, styles.statusBadgeLive]}>
-                    <View style={styles.liveClockDot} />
-                    <Text style={styles.statusBadgeText}>LIVE</Text>
-                  </View>
-                ) : activeMatch.status === 'FT' ? (
-                  <View style={[styles.statusBadgePill, styles.statusBadgeFT]}>
-                    <Text style={styles.statusBadgeText}>FULL TIME</Text>
-                  </View>
-                ) : (
-                  <>
-                    <View style={styles.vsBadge}>
-                      <Text style={styles.vsText}>VS</Text>
-                    </View>
-                    <Text style={styles.matchStatusSub}>
-                      {activeMatch.kickoffTime || 'Today'}
-                    </Text>
-                  </>
-                )}
-              </View>
-
-              {/* Away Team */}
-              <TouchableOpacity
-                activeOpacity={0.75}
-                style={styles.matchTeamSide}
-                onPress={() =>
-                  handleOpenTeam(
-                    activeMatch.awayTeam,
-                    activeMatch.awayTeam.crestUrl || (activeMatch as any).awayBadge || getTeamCrest(activeMatch.awayTeam.name || activeMatch.awayTeam.id, activeMatch.sport)
-                  )
-                }
-              >
-                <TeamCrest
-                  uri={activeMatch.awayTeam.crestUrl || (activeMatch as any).awayBadge || getTeamCrest(activeMatch.awayTeam.name || activeMatch.awayTeam.id, activeMatch.sport)}
-                  teamId={activeMatch.awayTeam.id}
-                  teamName={activeMatch.awayTeam.name}
-                  sport={activeMatch.sport}
-                  size={48}
-                  containerStyle={styles.crestFlatContainer}
-                />
-                <Text style={styles.teamNameText} numberOfLines={1} ellipsizeMode="tail">
-                  {activeMatch.awayTeam.name}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* ── 3. LIVE WIN PROBABILITY EXPLAINER ── */}
+          {/* ── 4. MINIMAL WIN PROBABILITY BAR (Unboxed directly on page background) ── */}
           <WinProbabilityBar
             homeTeamId={activeMatch.homeTeam.id}
             awayTeamId={activeMatch.awayTeam.id}
             homeTeamName={activeMatch.homeTeam.name}
             awayTeamName={activeMatch.awayTeam.name}
-            homeCrest={activeMatch.homeTeam.crestUrl || (activeMatch as any).homeBadge || getTeamCrest(activeMatch.homeTeam.name || activeMatch.homeTeam.id, activeMatch.sport)}
-            awayCrest={activeMatch.awayTeam.crestUrl || (activeMatch as any).awayBadge || getTeamCrest(activeMatch.awayTeam.name || activeMatch.awayTeam.id, activeMatch.sport)}
+            homeCrest={resolvedHomeCrest}
+            awayCrest={resolvedAwayCrest}
             sport={activeMatch.sport}
             probabilityData={winProb}
             isLoading={isLoadingProb}
-            onHomePress={() =>
-              handleOpenTeam(
-                activeMatch.homeTeam,
-                activeMatch.homeTeam.crestUrl || (activeMatch as any).homeBadge || getTeamCrest(activeMatch.homeTeam.name || activeMatch.homeTeam.id, activeMatch.sport)
-              )
-            }
-            onAwayPress={() =>
-              handleOpenTeam(
-                activeMatch.awayTeam,
-                activeMatch.awayTeam.crestUrl || (activeMatch as any).awayBadge || getTeamCrest(activeMatch.awayTeam.name || activeMatch.awayTeam.id, activeMatch.sport)
-              )
-            }
+            minimal={true}
+            onHomePress={() => handleOpenTeam(activeMatch.homeTeam, resolvedHomeCrest)}
+            onAwayPress={() => handleOpenTeam(activeMatch.awayTeam, resolvedAwayCrest)}
           />
 
-          {/* ── 4. MORE LIVE & UPCOMING FIXTURES (VERTICAL FULL-WIDTH LIST) ── */}
+          {/* ── 5. MORE LIVE & UPCOMING FIXTURES (VERTICAL FULL-WIDTH LIST) ── */}
           {otherMatches.length > 0 && (
             <View style={styles.relatedSection}>
               <View style={styles.relatedSectionHeader}>
@@ -662,6 +748,8 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
                       if (target.name === 'MatchDetails') {
                         navigate(target);
                       } else {
+                        setWinProb(null);
+                        setStreamRetryCount(0);
                         setActiveMatch(rel);
                       }
                     }}
@@ -679,11 +767,63 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#0E0D14',
+    backgroundColor: Colors.background || '#0E0D14',
   },
   fullscreenRoot: {
     flex: 1,
     backgroundColor: '#000000',
+  },
+  frostedBackdropWrapper: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 0,
+    overflow: 'hidden',
+  },
+  heroHeaderChrome: {
+    paddingHorizontal: 16,
+    paddingBottom: 10,
+    zIndex: 2,
+  },
+  topNavRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerNavBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(18, 14, 32, 0.56)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroTitleWrapper: {
+    marginTop: 10,
+  },
+  heroMatchTitle: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
+    lineHeight: 24,
+    textShadowColor: 'rgba(0, 0, 0, 0.45)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
+  playerContainer: {
+    alignSelf: 'center',
+    marginTop: 2,
+    marginBottom: 12,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#000000',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    zIndex: 2,
   },
   fullscreenPlayerWrapper: {
     ...StyleSheet.absoluteFillObject,
@@ -692,136 +832,14 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
+    zIndex: 2,
   },
   scrollContent: {
+    paddingTop: 2,
     paddingBottom: 96,
   },
-  playerContainer: {
-    width: SCREEN_WIDTH,
-    minHeight: PLAYER_HEIGHT,
-    backgroundColor: '#000000',
-  },
-  livePlayerSurface: {
-    flex: 1,
-    backgroundColor: '#08070D',
-    justifyContent: 'space-between',
-  },
-  fieldBackdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#0F1218',
-    opacity: 0.8,
-  },
-  playerTopOverlay: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingTop: 12,
-  },
-  liveBadgeCluster: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(239, 68, 68, 0.9)',
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 6,
-  },
-  pulsingRedDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#FFFFFF',
-    marginRight: 5,
-  },
-  liveStreamBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.4,
-  },
-  qualityPill: {
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 6,
-  },
-  qualityPillText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  streamScoreBug: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    backgroundColor: 'rgba(24, 21, 36, 0.85)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-    gap: 6,
-  },
-  bugCrest: {
-    width: 18,
-    height: 18,
-    resizeMode: 'contain',
-  },
-  bugTeamName: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  bugScore: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  bugDivider: {
-    fontSize: 12,
-    color: '#7952FC',
-    fontWeight: '700',
-  },
-  playerBottomControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingBottom: 10,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    gap: 8,
-  },
-  playerCtrlBtn: {
-    padding: 6,
-  },
-  scrubberBar: {
-    flex: 1,
-    height: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-    borderRadius: 2,
-    position: 'relative',
-    justifyContent: 'center',
-  },
-  scrubberFill: {
-    width: '70%',
-    height: '100%',
-    backgroundColor: '#7952FC',
-    borderRadius: 2,
-  },
-  scrubberThumb: {
-    position: 'absolute',
-    left: '70%',
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#FFFFFF',
-    marginLeft: -4,
-  },
-  qualityToggleText: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
   upcomingPlayerSurface: {
-    minHeight: PLAYER_HEIGHT,
+    width: '100%',
     backgroundColor: '#181524',
     alignItems: 'center',
     justifyContent: 'center',
@@ -842,6 +860,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
     marginBottom: 4,
+    textAlign: 'center',
   },
   upcomingPlayerSubtitle: {
     fontSize: 12,
@@ -849,6 +868,11 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 17,
     marginBottom: 12,
+  },
+  offlineBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   remindMePill: {
     flexDirection: 'row',
@@ -867,325 +891,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
-  racingIdentityCard: {
-    margin: 16,
-    marginBottom: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    backgroundColor: '#1E1730',
-  },
-  racingIdentityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  racingIdentityCol: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  racingCategoryPill: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(121, 82, 252, 0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(121, 82, 252, 0.4)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    marginBottom: 6,
-  },
-  racingCategoryText: {
-    color: '#A58BFC',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  racingEventTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
-    marginBottom: 4,
-  },
-  racingVenueSubtitle: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#9E94B8',
-  },
-  racingStatusCol: {
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  racingLiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#FF2E56',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  racingLiveBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  racingUpcomingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#2A2045',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  racingUpcomingBadgeText: {
-    color: '#ECE9FA',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  combatIdentityCard: {
-    margin: 16,
-    marginBottom: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    backgroundColor: '#1E1730',
-  },
-  combatTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
-  },
-  combatCompTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#9E94B8',
-    flex: 1,
-  },
-  combatFightersRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  combatFighterSide: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  combatFighterName: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    textAlign: 'center',
-    marginBottom: 4,
-  },
-  cornerSubLabelRed: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#FF4D6D',
-    letterSpacing: 0.8,
-  },
-  cornerSubLabelBlue: {
-    fontSize: 9.5,
-    fontWeight: '800',
-    color: '#38BDF8',
-    letterSpacing: 0.8,
-  },
-  combatCenterBadge: {
-    width: 80,
-    alignItems: 'center',
-  },
-  matchIdentityCard: {
-    margin: 16,
-    marginBottom: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    backgroundColor: '#1E1730',
-  },
-  teamsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  matchTeamSide: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  crestFlatContainer: {
-    marginBottom: 6,
-    backgroundColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  teamNameText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-    textAlign: 'center',
-  },
-  matchScoreCenter: {
-    width: 104,
-    alignItems: 'center',
-  },
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  scoreNumber: {
-    fontSize: 32,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  scoreColon: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#7952FC',
-    marginHorizontal: 3,
-  },
-  statusBadgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  statusBadgeLive: {
-    backgroundColor: '#FF2E56',
-  },
-  statusBadgeFT: {
-    backgroundColor: '#2A2045',
-  },
-  liveClockDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#FFFFFF',
-  },
-  statusBadgeText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.4,
-  },
-  vsBadge: {
-    backgroundColor: '#2A2045',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    marginBottom: 4,
-  },
-  vsText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#7952FC',
-  },
-  matchStatusSub: {
-    fontSize: 11,
-    color: '#A098B5',
-    fontWeight: '600',
-  },
-  serverSection: {
-    marginHorizontal: 16,
-    marginBottom: 12,
-    backgroundColor: '#151322',
-    borderRadius: 14,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#241E38',
-  },
-  serverSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 8,
-  },
-  serverSectionTitle: {
-    color: '#ECE6F0',
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
-  serverSectionHint: {
-    color: '#7E7694',
-    fontSize: 10.5,
-    marginLeft: 'auto',
-  },
-  serverPillList: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  serverPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#1E1A30',
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#2D264A',
-  },
-  serverPillActive: {
-    backgroundColor: '#7952FC',
-    borderColor: '#906BFF',
-  },
-  serverPillText: {
-    color: '#A098B5',
-    fontSize: 11.5,
-    fontWeight: '600',
-  },
-  serverPillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  actionsBar: {
-    flexDirection: 'row',
-    marginHorizontal: 16,
-    marginBottom: 16,
-    gap: 10,
-  },
-  actionPrimaryBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: '#7952FC',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  actionPrimaryBtnActive: {
-    backgroundColor: '#2A2045',
-  },
-  actionPrimaryBtnLive: {
-    backgroundColor: '#7952FC',
-  },
-  actionPrimaryBtnFinished: {
-    backgroundColor: '#1E1730',
-  },
-  actionPrimaryBtnText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  inlineDetailsWrapper: {
-    marginHorizontal: 16,
-    marginBottom: 20,
-  },
-  iconActionBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    backgroundColor: '#1E1730',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconActionBtnActive: {
-    backgroundColor: '#352558',
-  },
   relatedSection: {
-    marginTop: 10,
+    marginTop: 6,
     marginBottom: 24,
   },
   relatedSectionHeader: {
@@ -1203,162 +910,5 @@ const styles = StyleSheet.create({
   },
   relatedList: {
     paddingHorizontal: 16,
-  },
-  // Fullscreen Landscape Video Player
-  fullscreenContainer: {
-    flex: 1,
-    backgroundColor: '#050409',
-    justifyContent: 'space-between',
-    paddingVertical: 20,
-    paddingHorizontal: 20,
-  },
-  fullscreenTopBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    zIndex: 10,
-  },
-  fullscreenBackBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(30, 23, 48, 0.85)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fullscreenTitleCluster: {
-    flex: 1,
-    marginHorizontal: 14,
-  },
-  fullscreenCompTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#7952FC',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  fullscreenMatchTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.2,
-  },
-  fullscreenTopRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  fullscreenLiveBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#EF4444',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  fullscreenLiveText: {
-    color: '#FFFFFF',
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  fullscreenQualityPill: {
-    backgroundColor: 'rgba(30, 23, 48, 0.85)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  fullscreenQualityText: {
-    color: '#ECE9FA',
-    fontSize: 10.5,
-    fontWeight: '700',
-  },
-  fullscreenCenterBug: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fullscreenScoreBugContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(18, 14, 28, 0.85)',
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-    borderRadius: 16,
-    gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  fullscreenBugCrest: {
-    width: 32,
-    height: 32,
-    resizeMode: 'contain',
-  },
-  fullscreenBugTeamName: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.8,
-  },
-  fullscreenBugScore: {
-    fontSize: 24,
-    fontWeight: '900',
-    color: '#FFFFFF',
-  },
-  fullscreenBugDivider: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#7952FC',
-  },
-  fullscreenBottomBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(18, 14, 28, 0.85)',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 14,
-    gap: 12,
-  },
-  fullscreenCtrlBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#2A2045',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fullscreenScrubberContainer: {
-    flex: 1,
-    height: 16,
-    justifyContent: 'center',
-  },
-  fullscreenScrubberTrack: {
-    height: 4,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    borderRadius: 2,
-    position: 'relative',
-  },
-  fullscreenScrubberFill: {
-    width: '68%',
-    height: '100%',
-    backgroundColor: '#7952FC',
-    borderRadius: 2,
-  },
-  fullscreenScrubberThumb: {
-    position: 'absolute',
-    left: '68%',
-    top: -4,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: '#FFFFFF',
-  },
-  fullscreenQualityBtn: {
-    backgroundColor: '#2A2045',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
   },
 });

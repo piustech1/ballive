@@ -135,42 +135,56 @@ export class PlayerAssetService {
   }
 
   /**
-   * Resolves the most appropriate athlete based on verified context,
-   * avoiding accidental misidentification while ensuring variety across screens.
+   * Returns a specific football athlete portrait ONLY when one of the teams
+   * matches our curated athlete roster (returns null otherwise so other leagues/sports
+   * can resolve sport-appropriate competition artwork cleanly).
    */
-  public selectAthlete(context: PlayerSelectionContext = {}): AthleteInfo {
-    // 1. Explicit athlete key provided
+  public findTeamMatchedAthlete(context: PlayerSelectionContext = {}): AthleteInfo | null {
     if (context.athleteKey && LOCAL_ATHLETE_ASSETS[context.athleteKey]) {
       return LOCAL_ATHLETE_ASSETS[context.athleteKey];
     }
 
-    // 2. Match team context (Liverpool, Man City, Barca, Bayern, Como, Al Nassr)
     const combinedTeams = `${context.teamName || ''} ${context.homeTeam || ''} ${context.awayTeam || ''}`.toLowerCase();
-    if (combinedTeams.length > 2) {
-      if (combinedTeams.includes('liverpool')) {
-        return LOCAL_ATHLETE_ASSETS.mohamed_salah;
-      }
-      if (combinedTeams.includes('manchester city') || combinedTeams.includes('man city')) {
-        return LOCAL_ATHLETE_ASSETS.erling_haaland;
-      }
-      if (combinedTeams.includes('barcelona') || combinedTeams.includes('barca')) {
-        return LOCAL_ATHLETE_ASSETS.raphinha;
-      }
-      if (combinedTeams.includes('bayern')) {
-        const day = new Date().getDate();
-        return day % 2 === 0
-          ? LOCAL_ATHLETE_ASSETS.michael_olise
-          : LOCAL_ATHLETE_ASSETS.leon_goretzka;
-      }
-      if (combinedTeams.includes('como')) {
-        return LOCAL_ATHLETE_ASSETS.nico_paz;
-      }
-      if (combinedTeams.includes('al nassr') || combinedTeams.includes('al-nassr')) {
-        return LOCAL_ATHLETE_ASSETS.cristiano_ronaldo;
-      }
+    if (combinedTeams.trim().length <= 2) {
+      return null;
     }
 
-    // 4. Screen-specific deduplicated pools
+    if (combinedTeams.includes('liverpool')) {
+      return LOCAL_ATHLETE_ASSETS.mohamed_salah;
+    }
+    if (combinedTeams.includes('manchester city') || combinedTeams.includes('man city')) {
+      return LOCAL_ATHLETE_ASSETS.erling_haaland;
+    }
+    if (combinedTeams.includes('barcelona') || combinedTeams.includes('barca')) {
+      return LOCAL_ATHLETE_ASSETS.raphinha;
+    }
+    if (combinedTeams.includes('bayern')) {
+      const day = new Date().getDate();
+      return day % 2 === 0
+        ? LOCAL_ATHLETE_ASSETS.michael_olise
+        : LOCAL_ATHLETE_ASSETS.leon_goretzka;
+    }
+    if (combinedTeams.includes('como')) {
+      return LOCAL_ATHLETE_ASSETS.nico_paz;
+    }
+    if (combinedTeams.includes('al nassr') || combinedTeams.includes('al-nassr')) {
+      return LOCAL_ATHLETE_ASSETS.cristiano_ronaldo;
+    }
+
+    return null;
+  }
+
+  /**
+   * Resolves the most appropriate athlete based on verified context,
+   * avoiding accidental misidentification while ensuring variety across screens.
+   */
+  public selectAthlete(context: PlayerSelectionContext = {}): AthleteInfo {
+    const teamMatched = this.findTeamMatchedAthlete(context);
+    if (teamMatched) {
+      return teamMatched;
+    }
+
+    // Screen-specific deduplicated pools
     const dayOfMonth = new Date().getDate();
     const offset = (context.sectionId ? context.sectionId.charCodeAt(0) : 0);
 

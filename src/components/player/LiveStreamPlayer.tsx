@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
-  Dimensions,
   Platform,
   TouchableWithoutFeedback,
 } from 'react-native';
@@ -40,13 +39,11 @@ export interface LiveStreamPlayerProps {
   homeTeamName?: string;
   awayTeamName?: string;
   isFullscreen?: boolean;
+  borderRadius?: number;
   onToggleFullscreen?: () => void;
   onStreamEnded?: () => void;
   style?: any;
 }
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const DEFAULT_HEIGHT = Math.round((SCREEN_WIDTH * 9) / 16);
 
 export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   streamUrl,
@@ -57,6 +54,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   homeTeamName,
   awayTeamName,
   isFullscreen = false,
+  borderRadius = 0,
   onToggleFullscreen,
   onStreamEnded,
   style,
@@ -464,11 +462,25 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
 
   // If no stream source is available or stream is flagged offline
   const isOffline = !activeStream || !activeStream.url || hasError;
+  const effectiveRadius = !isFullscreen && borderRadius > 0 ? borderRadius : 0;
 
   return (
-    <View style={[styles.container, isFullscreen && styles.fullscreenContainer, style]}>
+    <View
+      style={[
+        styles.container,
+        effectiveRadius > 0 && { borderRadius: effectiveRadius, overflow: 'hidden' },
+        isFullscreen && styles.fullscreenContainer,
+        style,
+      ]}
+    >
       {/* ── 1. WIDESCREEN 16:9 VIDEO VIEWPORT ── */}
-      <View style={[styles.videoViewport, isFullscreen && styles.fullscreenViewport]}>
+      <View
+        style={[
+          styles.videoViewport,
+          effectiveRadius > 0 && { borderRadius: effectiveRadius },
+          isFullscreen && styles.fullscreenViewport,
+        ]}
+      >
         {!isOffline ? (
           <View style={StyleSheet.absoluteFill}>
             <WebView
@@ -477,7 +489,10 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
               originWhitelist={['*']}
               source={{ html: playerHtml, baseUrl: 'https://s-u.in/' }}
               userAgent="Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"
-              style={styles.webView}
+              style={[
+                styles.webView,
+                effectiveRadius > 0 && { borderRadius: effectiveRadius },
+              ]}
               javaScriptEnabled={true}
               domStorageEnabled={true}
               allowsInlineMediaPlayback={true}
@@ -605,10 +620,11 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
     height: '100%',
+    borderRadius: 0,
   },
   videoViewport: {
-    width: SCREEN_WIDTH,
-    height: DEFAULT_HEIGHT,
+    width: '100%',
+    aspectRatio: 16 / 9,
     backgroundColor: '#000000',
     position: 'relative',
     overflow: 'hidden',
@@ -616,6 +632,8 @@ const styles = StyleSheet.create({
   fullscreenViewport: {
     width: '100%',
     height: '100%',
+    aspectRatio: undefined,
+    borderRadius: 0,
   },
   webView: {
     flex: 1,
