@@ -145,6 +145,69 @@ export const PROFILE_AVATARS: ProfileAvatarOption[] = [
     source: require('../../assets/images/avatars/van_dijk.png'),
     isPortraitBust: true,
   },
+  {
+    id: 'gyokeres',
+    label: 'V. Gyökeres',
+    defaultBg: '#EF4444',
+    icon: Flame,
+    source: require('../../assets/images/avatars/gyokeres.png'),
+  },
+  {
+    id: 'amad_diallo',
+    label: 'Amad Diallo',
+    defaultBg: '#DC2626',
+    icon: Zap,
+    source: require('../../assets/images/avatars/amad_diallo.png'),
+  },
+  {
+    id: 'onana',
+    label: 'A. Onana',
+    defaultBg: '#F59E0B',
+    icon: Shield,
+    source: require('../../assets/images/avatars/onana.png'),
+  },
+  {
+    id: 'joao_pedro',
+    label: 'João Pedro',
+    defaultBg: '#0EA5E9',
+    icon: Sparkles,
+    source: require('../../assets/images/avatars/joao_pedro.png'),
+  },
+  {
+    id: 'gibbs_white',
+    label: 'Gibbs-White',
+    defaultBg: '#E11D48',
+    icon: Star,
+    source: require('../../assets/images/avatars/gibbs_white.png'),
+  },
+  {
+    id: 'nico_paz',
+    label: 'Nico Paz',
+    defaultBg: '#2563EB',
+    icon: Sparkles,
+    source: require('../../assets/images/avatars/nico_paz.png'),
+  },
+  {
+    id: 'cubarsi',
+    label: 'Pau Cubarsí',
+    defaultBg: '#7650F6',
+    icon: Shield,
+    source: require('../../assets/images/avatars/cubarsi.png'),
+  },
+  {
+    id: 'bruno_fernandes',
+    label: 'B. Fernandes',
+    defaultBg: '#B91C1C',
+    icon: Crown,
+    source: require('../../assets/images/avatars/bruno_fernandes.png'),
+  },
+  {
+    id: 'alisson',
+    label: 'Alisson B.',
+    defaultBg: '#10B981',
+    icon: Shield,
+    source: require('../../assets/images/avatars/alisson.png'),
+  },
 ];
 
 const LEGACY_AVATAR_MAP: Record<string, string> = {
@@ -171,6 +234,15 @@ const LEGACY_AVATAR_MAP: Record<string, string> = {
   saka: 'saka',
   palmer: 'palmer',
   van_dijk: 'van_dijk',
+  gyokeres: 'gyokeres',
+  amad_diallo: 'amad_diallo',
+  onana: 'onana',
+  joao_pedro: 'joao_pedro',
+  gibbs_white: 'gibbs_white',
+  nico_paz: 'nico_paz',
+  cubarsi: 'cubarsi',
+  bruno_fernandes: 'bruno_fernandes',
+  alisson: 'alisson',
 };
 
 export function resolveProfileAvatar(avatarId?: string | null): ProfileAvatarOption {

@@ -185,7 +185,7 @@ export const InlineMatchDetailsModule: React.FC<InlineMatchDetailsModuleProps> =
               </View>
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>Kickoff Time</Text>
-                <Text style={styles.infoValue}>{matchup.kickoffTime || 'Today'}</Text>
+                <Text style={styles.infoValue}>{matchup.kickoffTime || matchup.kickoffDate || 'Scheduled'}</Text>
               </View>
               <View style={styles.infoRow}>
                 <Text style={styles.infoLabel}>Broadcast Status</Text>

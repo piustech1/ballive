@@ -42,6 +42,7 @@ import { competitionResolverService } from '../services/competitionResolverServi
 import { teamEmblemService } from '../services/teamEmblemService';
 import { getLocalCompetitionHero, resolveCompetitionHeroSource } from '../utils/teamHeroResolver';
 import { isValidFixture } from '../utils/fixtureValidator';
+import { formatMatchSchedule } from '../utils/matchStatus';
 
 interface CompetitionDetailsScreenProps {
   competition: DiscoverCompetition | PopularLeague;
@@ -275,7 +276,20 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
   const renderFeaturedMatchCard = (m: DiscoverMatchup) => {
     const isLive = m.status === 'LIVE' || Boolean(m.isLive);
     const isFinished = m.status === 'FT';
-    const timeText = (m.kickoffTime || 'Today').replace(/\s*\(EAT\)/i, '').replace(/\s*Live/i, '').trim();
+    const sched = m.rawDate || m.kickoffTimestamp ? formatMatchSchedule(m.rawDate || m.kickoffTimestamp) : null;
+    const dateText =
+      sched && sched.dateLabel !== 'Upcoming'
+        ? sched.dateLabel
+        : m.kickoffDate && m.kickoffDate !== 'Upcoming'
+        ? m.kickoffDate
+        : '';
+    const timeText = (
+      (sched && sched.timeEAT !== 'Upcoming' ? sched.timeEAT : m.kickoffTime) ||
+      'Upcoming'
+    )
+      .replace(/\s*\(EAT\)/i, '')
+      .replace(/\s*Live/i, '')
+      .trim();
     const bookmarked = isSaved(m.id);
 
     return (
@@ -341,7 +355,7 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
                     LIVE{m.playTime ? ` ${m.playTime.replace(/live/i, '').trim()}` : ''}
                   </Text>
                 </View>
-                <Text style={styles.featuredDateText}>{m.kickoffDate || 'Today'}</Text>
+                <Text style={styles.featuredDateText}>{dateText || 'Today'}</Text>
               </>
             ) : isFinished ? (
               <>
@@ -351,14 +365,14 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
                 <View style={styles.ftPill}>
                   <Text style={styles.ftPillText}>FT</Text>
                 </View>
-                <Text style={styles.featuredDateText}>{m.kickoffDate || 'Recent'}</Text>
+                <Text style={styles.featuredDateText}>{dateText || 'Final'}</Text>
               </>
             ) : (
               <>
                 <View style={styles.upcomingTimePill}>
                   <Text style={styles.upcomingTimeText}>{timeText}</Text>
                 </View>
-                <Text style={styles.featuredDateText}>{m.kickoffDate || 'Today'}</Text>
+                {dateText ? <Text style={styles.featuredDateText}>{dateText}</Text> : null}
               </>
             )}
           </View>
@@ -392,7 +406,20 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
   const renderMatchRow = (m: DiscoverMatchup) => {
     const isLive = m.status === 'LIVE' || Boolean(m.isLive);
     const isFinished = m.status === 'FT';
-    const timeText = (m.kickoffTime || 'TBD').replace(/\s*\(EAT\)/i, '').replace(/\s*Live/i, '').trim();
+    const sched = m.rawDate || m.kickoffTimestamp ? formatMatchSchedule(m.rawDate || m.kickoffTimestamp) : null;
+    const dateText =
+      sched && sched.dateLabel !== 'Upcoming'
+        ? sched.dateLabel
+        : m.kickoffDate && m.kickoffDate !== 'Upcoming'
+        ? m.kickoffDate
+        : '';
+    const timeText = (
+      (sched && sched.timeEAT !== 'Upcoming' ? sched.timeEAT : m.kickoffTime) ||
+      'Upcoming'
+    )
+      .replace(/\s*\(EAT\)/i, '')
+      .replace(/\s*Live/i, '')
+      .trim();
 
     return (
       <TouchableOpacity
@@ -437,7 +464,7 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
                     LIVE {m.playTime ? m.playTime.replace(/live/i, '').trim() : ''}
                   </Text>
                 </View>
-                <Text style={styles.matchRowDateText}>{m.kickoffDate || 'Today'}</Text>
+                <Text style={styles.matchRowDateText}>{dateText || 'Today'}</Text>
               </>
             ) : isFinished ? (
               <>
@@ -447,7 +474,7 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
                 <View style={styles.ftPill}>
                   <Text style={styles.ftPillText}>Full Time</Text>
                 </View>
-                <Text style={styles.matchRowDateText}>{m.kickoffDate || 'Final'}</Text>
+                <Text style={styles.matchRowDateText}>{dateText || 'Final'}</Text>
               </>
             ) : (
               <>
@@ -455,7 +482,7 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
                 <View style={styles.rowTimePill}>
                   <Text style={styles.rowTimeText} numberOfLines={1}>{timeText}</Text>
                 </View>
-                <Text style={styles.matchRowDateText}>{m.kickoffDate || 'Upcoming'}</Text>
+                {dateText ? <Text style={styles.matchRowDateText}>{dateText}</Text> : null}
               </>
             )}
           </View>
@@ -488,7 +515,7 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
+      <StatusBar barStyle="light-content" />
 
       {/* Pinned Transparent-to-Solid Navigation Row over Hero */}
       <HeroStickyTopBar

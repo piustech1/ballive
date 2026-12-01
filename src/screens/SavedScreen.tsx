@@ -119,7 +119,7 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({ onNavigateToDiscover }
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
+      <StatusBar barStyle="light-content" />
 
       <SavedHeader
         activeTab={activeTab}

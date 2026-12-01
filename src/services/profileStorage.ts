@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system';
 import type { DiscoverCompetition, DiscoverMatchup, PopularLeague, PopularTeam } from '../constants/discoverData';
 import type { LiveMatch, SportType } from '../constants/mockData';
+import { formatMatchSchedule } from '../utils/matchStatus';
 
 export interface UserProfileData {
   displayName: string;
@@ -406,6 +407,12 @@ function toMatchReminderSnapshot(match: DiscoverMatchup | LiveMatch): DiscoverMa
   const lm = match as LiveMatch;
   const homeName = typeof lm.homeTeam === 'string' ? lm.homeTeam : 'Home Team';
   const awayName = typeof lm.awayTeam === 'string' ? lm.awayTeam : 'Away Team';
+  const sched = formatMatchSchedule(lm.rawDate || lm.kickoffTimestamp || lm.kickoffTime || lm.time);
+  const derivedDate = (lm as any).kickoffDate || (sched.dateLabel !== 'Upcoming' ? sched.dateLabel : '');
+  const derivedTime =
+    lm.kickoffTime ||
+    lm.time ||
+    (sched.fullKickoff !== 'Upcoming' ? sched.fullKickoff : 'Upcoming');
   return {
     id: lm.id,
     competition: lm.competition || 'Sports Match',
@@ -424,8 +431,9 @@ function toMatchReminderSnapshot(match: DiscoverMatchup | LiveMatch): DiscoverMa
       score: lm.score?.away,
     },
     status: lm.status || 'UPCOMING',
-    kickoffDate: (lm as any).kickoffDate || 'Today',
-    kickoffTime: lm.kickoffTime || lm.time || 'Upcoming',
+    kickoffDate: derivedDate,
+    kickoffTime: derivedTime,
+    kickoffTimestamp: lm.kickoffTimestamp,
     rawDate: lm.rawDate,
     venue: lm.venue || '',
     hasLiveBroadcast: Boolean(lm.hasLiveStream),

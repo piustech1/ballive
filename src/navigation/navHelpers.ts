@@ -15,7 +15,7 @@ import { getTeamCrest } from '../utils/teamCrestResolver';
 import { isValidFixture } from '../utils/fixtureValidator';
 import { API_CONFIG, getBroadcastChannelId, isUnsupportedStreamingCompetition } from '../config/api';
 import { resolveSportBackground } from '../utils/sportBackgroundResolver';
-import { normalizeMatchStatus, formatKickoffEAT } from '../utils/matchStatus';
+import { normalizeMatchStatus, formatKickoffEAT, formatMatchSchedule } from '../utils/matchStatus';
 import { calculateMatchAnticipationScore } from '../services/matchOfTheDayService';
 import { competitionResolverService } from '../services/competitionResolverService';
 import { popularTeamsService } from '../services/popularTeamsService';
@@ -100,11 +100,20 @@ export function resolveLiveMatchToMatchup(live: LiveMatch): DiscoverMatchup {
   const homeScore = isUpcoming ? 0 : (live.score?.home ?? 0);
   const awayScore = isUpcoming ? 0 : (live.score?.away ?? 0);
 
-  const rawKickoff = live.kickoffTime || live.time || 'Today';
+  const scheduleInfo =
+    live.rawDate || live.kickoffTimestamp || live.kickoffTime || live.time
+      ? formatMatchSchedule(live.rawDate || live.kickoffTimestamp || live.kickoffTime || live.time)
+      : null;
+
+  const rawKickoff = live.kickoffTime || live.time || 'Upcoming';
+  const kickoffDate =
+    scheduleInfo && scheduleInfo.dateLabel !== 'Upcoming' ? scheduleInfo.dateLabel : '';
   const kickoffTime = isLive
     ? (live.playTime ? `${live.playTime} Live` : (live.minute ? `${live.minute}' Live` : 'Live In-Play'))
     : isFinished
     ? 'Full Time'
+    : scheduleInfo && scheduleInfo.fullKickoff !== 'Upcoming'
+    ? scheduleInfo.timeEAT
     : (rawKickoff.includes('EAT') ? rawKickoff : formatKickoffEAT(rawKickoff));
 
   const validFixture = isValidFixture(live);
@@ -136,8 +145,10 @@ export function resolveLiveMatchToMatchup(live: LiveMatch): DiscoverMatchup {
     competitionLogo: compLogo,
     status,
     isLive,
-    kickoffDate: 'Today',
+    kickoffDate,
     kickoffTime,
+    kickoffTimestamp: live.kickoffTimestamp,
+    rawDate: live.rawDate,
     playTime: isLive ? live.playTime : undefined,
     minute: isLive ? live.minute : 0,
     sport,

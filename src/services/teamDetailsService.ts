@@ -492,7 +492,12 @@ class TeamDetailsService {
           opponentName,
           opponentCrest,
           competition: matchup.competition,
-          dateLabel: matchup.kickoffDate || 'Today',
+          dateLabel:
+            matchup.kickoffDate ||
+            (() => {
+              const dl = formatMatchSchedule(matchup.rawDate || matchup.kickoffTimestamp).dateLabel;
+              return dl !== 'Upcoming' ? dl : '';
+            })(),
           timeLabel:
             status === 'LIVE'
               ? matchup.playTime || (matchup.minute ? `${matchup.minute}'` : 'LIVE')

@@ -29,12 +29,19 @@ import { navigateToMatch } from '../navigation/navHelpers';
 import { streamingApiService } from '../services/streamingApiService';
 import { MatchCardSkeleton } from '../components/common/SkeletonLoader';
 import { AppEmptyState } from '../components/common/AppEmptyState';
-import { sortMatchesWithLiveFirst } from '../utils/matchStatus';
+import {
+  sortMatchesWithLiveFirst,
+  hasMatchEnded,
+  isMatchOnEATDayOffset,
+  formatDayPillLabel,
+} from '../utils/matchStatus';
 import { getCanonicalSport } from '../utils/sportClassifier';
 import { isValidFixture } from '../utils/fixtureValidator';
 
 type StreamFilter = 'all' | 'live' | 'upcoming' | 'available';
 type SportFilter = 'all' | 'football' | 'american_football' | 'basketball' | 'hockey';
+
+const DAY_OFFSETS = [0, 1, 2];
 
 interface FilterOption {
   id: StreamFilter;
@@ -84,16 +91,24 @@ export const AllLiveStreamsScreen: React.FC = () => {
   const routeParams = currentRoute.name === 'AllLiveStreams' ? currentRoute.params : undefined;
   const initialSport = useMemo(() => parseInitialSport(routeParams?.initialSport), [routeParams?.initialSport]);
 
+  const [selectedDayOffset, setSelectedDayOffset] = useState<number>(0);
+  const [isManualDaySelection, setIsManualDaySelection] = useState<boolean>(false);
   const [allStreamMatches, setAllStreamMatches] = useState<DiscoverMatchup[]>(() => {
     const cached = streamingApiService.getCachedLiveMatches();
     if (cached && cached.length > 0) {
-      return cached.filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m));
+      return cached
+        .filter(m => isValidFixture(m) && !hasMatchEnded(m) && isMatchOnEATDayOffset(m, 0))
+        .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+        .filter(m => m.status !== 'FT');
     }
     return [];
   });
   const [isLoading, setIsLoading] = useState(() => allStreamMatches.length === 0);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState<StreamFilter>('live');
+  const [hasUserPickedFilter, setHasUserPickedFilter] = useState(false);
+  const [selectedFilter, setSelectedFilter] = useState<StreamFilter>(() =>
+    allStreamMatches.some(m => m.status === 'LIVE') ? 'live' : 'all'
+  );
   const [selectedSport, setSelectedSport] = useState<SportFilter>(initialSport);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
@@ -103,44 +118,114 @@ export const AllLiveStreamsScreen: React.FC = () => {
     }
   }, [routeParams?.initialSport]);
 
-  const loadMatches = useCallback(async () => {
-    try {
-      const live = await streamingApiService.getLiveMatches();
-      if (Array.isArray(live)) {
-        const converted = live.filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m));
+  const loadMatches = useCallback(
+    async (dayOffset = selectedDayOffset, manual = isManualDaySelection, forceRefresh = false) => {
+      try {
+        const res = await streamingApiService.getMatchesForDay(manual ? dayOffset : 0, {
+          autoAdvance: !manual,
+          forceRefresh,
+        });
+        const converted = res.matches
+          .filter(m => isValidFixture(m) && !hasMatchEnded(m))
+          .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+          .filter(m => m.status !== 'FT');
+
         setAllStreamMatches(converted);
+        if (!manual && res.resolvedDayOffset !== selectedDayOffset) {
+          setSelectedDayOffset(res.resolvedDayOffset);
+        }
+        if (!hasUserPickedFilter) {
+          const hasLive = converted.some(m => m.status === 'LIVE');
+          if (res.resolvedDayOffset > 0 || !hasLive) {
+            setSelectedFilter('all');
+          }
+        }
+      } catch {
+        // Keep existing matches on error
+      } finally {
+        setIsLoading(false);
       }
-    } catch {
-      // Keep existing matches on error
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+    },
+    [selectedDayOffset, isManualDaySelection, hasUserPickedFilter]
+  );
 
   useEffect(() => {
     const unsubscribe = streamingApiService.subscribe(live => {
-      if (Array.isArray(live)) {
-        const converted = live.filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m));
+      if (!Array.isArray(live)) return;
+      const converted = live
+        .filter(
+          m =>
+            isValidFixture(m) &&
+            streamingApiService.isActiveNonEndedMatch(m) &&
+            isMatchOnEATDayOffset(m, selectedDayOffset)
+        )
+        .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+        .filter(m => m.status !== 'FT');
+
+      if (converted.length > 0) {
         setAllStreamMatches(converted);
+      } else if (!isManualDaySelection && selectedDayOffset === 0) {
+        streamingApiService
+          .getMatchesForDay(0, { autoAdvance: true, forceRefresh: false })
+          .then(res => {
+            const nextConverted = res.matches
+              .filter(m => isValidFixture(m) && !hasMatchEnded(m))
+              .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+              .filter(m => m.status !== 'FT');
+            setAllStreamMatches(nextConverted);
+            if (res.resolvedDayOffset !== 0) {
+              setSelectedDayOffset(res.resolvedDayOffset);
+              if (!hasUserPickedFilter) setSelectedFilter('all');
+            }
+          })
+          .catch(() => {});
+      } else {
+        setAllStreamMatches([]);
       }
     });
-    loadMatches();
-    const interval = setInterval(loadMatches, 35000);
+    loadMatches(selectedDayOffset, isManualDaySelection, false);
+    const interval = setInterval(() => loadMatches(selectedDayOffset, isManualDaySelection, false), 25000);
     return () => {
       unsubscribe();
       clearInterval(interval);
     };
-  }, [loadMatches]);
+  }, [loadMatches, selectedDayOffset, isManualDaySelection, hasUserPickedFilter]);
+
+  const handleSelectDayOffset = useCallback(
+    (dayOffset: number) => {
+      setIsManualDaySelection(true);
+      setSelectedDayOffset(dayOffset);
+      if (dayOffset > 0 && selectedFilter === 'live') {
+        setSelectedFilter('all');
+      }
+      const cached = streamingApiService
+        .getCachedLiveMatches()
+        .filter(
+          m =>
+            isValidFixture(m) &&
+            streamingApiService.isActiveNonEndedMatch(m) &&
+            isMatchOnEATDayOffset(m, dayOffset)
+        )
+        .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+        .filter(m => m.status !== 'FT');
+      setAllStreamMatches(sortMatchesWithLiveFirst(cached));
+      if (cached.length === 0) {
+        setIsLoading(true);
+      }
+      loadMatches(dayOffset, true, false);
+    },
+    [loadMatches, selectedFilter]
+  );
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await loadMatches();
+    await loadMatches(selectedDayOffset, isManualDaySelection, true);
     setIsRefreshing(false);
   };
 
   const filteredMatches = useMemo(() => {
     const filtered = allStreamMatches.filter(m => {
-      if (!isValidFixture(m)) return false;
+      if (!isValidFixture(m) || m.status === 'FT' || hasMatchEnded(m)) return false;
 
       // Sport filter
       if (selectedSport !== 'all') {
@@ -167,6 +252,7 @@ export const AllLiveStreamsScreen: React.FC = () => {
   }, [allStreamMatches, selectedFilter, selectedSport]);
 
   const liveCount = allStreamMatches.filter(m => m.status === 'LIVE').length;
+  const activeDayLabel = formatDayPillLabel(selectedDayOffset);
 
   const renderMatchItem = useCallback(
     ({ item }: { item: DiscoverMatchup }) => (
@@ -190,10 +276,10 @@ export const AllLiveStreamsScreen: React.FC = () => {
           selectedFilter === 'live'
             ? liveCount > 0
               ? `${liveCount} Live Matches`
-              : 'No Live Matches Right Now'
+              : `No Live Matches · ${activeDayLabel}`
             : selectedFilter === 'upcoming'
-            ? `${filteredMatches.length} Upcoming Matches`
-            : `${filteredMatches.length} Matches`
+            ? `${filteredMatches.length} Upcoming · ${activeDayLabel}`
+            : `${filteredMatches.length} Matches · ${activeDayLabel}`
         }
         rightCustomComponent={
           <TouchableOpacity
@@ -245,6 +331,7 @@ export const AllLiveStreamsScreen: React.FC = () => {
                         isSelected && styles.dropdownCardItemActive,
                       ]}
                       onPress={() => {
+                        setHasUserPickedFilter(true);
                         setSelectedFilter(opt.id);
                         setIsDropdownOpen(false);
                       }}
@@ -272,8 +359,30 @@ export const AllLiveStreamsScreen: React.FC = () => {
         </TouchableWithoutFeedback>
       </Modal>
 
-      {/* ── SPORT CATEGORY FILTER STRIP (LUCIDE ICONS, COMPACT CHIPS) ── */}
+      {/* ── CLICKABLE DAY PILLS + SPORT CATEGORY FILTER STRIP ── */}
       <View style={styles.sportTabsContainer}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.dayTabsScroll}
+        >
+          {DAY_OFFSETS.map(offset => {
+            const active = selectedDayOffset === offset;
+            return (
+              <TouchableOpacity
+                key={`day-${offset}`}
+                activeOpacity={0.78}
+                style={[styles.dayChip, active && styles.dayChipActive]}
+                onPress={() => handleSelectDayOffset(offset)}
+              >
+                <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>
+                  {formatDayPillLabel(offset)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -340,8 +449,8 @@ export const AllLiveStreamsScreen: React.FC = () => {
           ) : (
             <AppEmptyState
               variant="streams"
-              title="No Streams Found"
-              subtitle="No matches currently match the selected sport and status filters. Pull down to refresh or try another category."
+              title={`No Fixtures for ${activeDayLabel}`}
+              subtitle={`No ${selectedSport === 'all' ? '' : `${selectedSport.replace('_', ' ')} `}matches match the active filters for ${activeDayLabel}.`}
             />
           )
         }
@@ -443,8 +552,36 @@ const styles = StyleSheet.create({
   sportTabsContainer: {
     backgroundColor: '#161224',
     paddingVertical: 8,
+    gap: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#241C38',
+  },
+  dayTabsScroll: {
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  dayChip: {
+    height: 28,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: '#1E1730',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayChipActive: {
+    backgroundColor: '#7952FC',
+    borderColor: '#9171FF',
+  },
+  dayChipText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#A098B5',
+  },
+  dayChipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
   sportTabsScroll: {
     paddingHorizontal: 16,

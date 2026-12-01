@@ -121,7 +121,7 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
           },
         ]}
       >
-        <StatusBar barStyle="light-content" backgroundColor="#0E0D14" translucent />
+        <StatusBar barStyle="light-content" />
 
         {/* ── TOP HEADER: < Back + Centered Profile Title ── */}
         <View style={styles.header}>

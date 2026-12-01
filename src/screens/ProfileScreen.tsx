@@ -149,7 +149,7 @@ export const ProfileScreen: React.FC = () => {
 
   return (
     <View style={styles.container} onLayout={handleContainerLayout}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
+      <StatusBar barStyle="light-content" />
 
       <ScrollView
         style={styles.scrollView}

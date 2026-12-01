@@ -130,7 +130,7 @@ function getStandardFormatterEAT(): Intl.DateTimeFormat | null {
   return cachedStandardFormatterEAT;
 }
 
-function getEATDayDiff(d: Date, now: Date): number {
+export function getEATDayDiff(d: Date, now: Date = new Date()): number {
   const dateFormatter = getDateFormatterEAT();
   if (dateFormatter && typeof dateFormatter.formatToParts === 'function') {
     const matchParts = dateFormatter.formatToParts(d);
@@ -158,6 +158,138 @@ function getEATDayDiff(d: Date, now: Date): number {
   const matchMidnight = Date.UTC(dEat.getUTCFullYear(), dEat.getUTCMonth(), dEat.getUTCDate());
   const nowMidnight = Date.UTC(nowEat.getUTCFullYear(), nowEat.getUTCMonth(), nowEat.getUTCDate());
   return Math.round((matchMidnight - nowMidnight) / (24 * 60 * 60 * 1000));
+}
+
+const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * Returns YYYYMMDD calendar string in Africa/Nairobi (EAT, UTC+3) for `dayOffset` (0 = Today, 1 = Tomorrow, ...).
+ */
+export function getEATYYYYMMDD(dayOffset = 0, baseDate: Date = new Date()): string {
+  const eat = new Date(baseDate.getTime() + EAT_OFFSET_MS + dayOffset * 86400 * 1000);
+  const y = eat.getUTCFullYear();
+  const m = String(eat.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(eat.getUTCDate()).padStart(2, '0');
+  return `${y}${m}${d}`;
+}
+
+/**
+ * Returns crisp label for day selector pills ('Today', 'Tomorrow', 'Wed, 2 Dec').
+ */
+export function formatDayPillLabel(dayOffset: number, baseDate: Date = new Date()): string {
+  if (dayOffset === 0) return 'Today';
+  if (dayOffset === 1) return 'Tomorrow';
+  const targetUtc = new Date(baseDate.getTime() + dayOffset * 86400 * 1000);
+  const weekdayFmt = getWeekdayFormatterEAT();
+  if (weekdayFmt) {
+    return weekdayFmt.format(targetUtc);
+  }
+  const eat = new Date(targetUtc.getTime() + EAT_OFFSET_MS);
+  return `${SHORT_DAYS[eat.getUTCDay()]}, ${eat.getUTCDate()} ${SHORT_MONTHS[eat.getUTCMonth()]}`;
+}
+
+/**
+ * Determines if a fixture belongs to a specific EAT calendar day offset (0 = Today, 1 = Tomorrow, ...).
+ * Active LIVE fixtures always belong to Day 0 (Today) even if they kicked off shortly before midnight EAT.
+ */
+export function isMatchOnEATDayOffset(
+  match: {
+    status?: string;
+    isLive?: boolean;
+    kickoffTimestamp?: number;
+    rawDate?: string;
+    kickoffDate?: string;
+    kickoffTime?: string;
+    time?: string;
+  },
+  dayOffset: number,
+  now: Date = new Date()
+): boolean {
+  const isLive = match.status === 'LIVE' || Boolean(match.isLive);
+  if (isLive) {
+    return dayOffset === 0;
+  }
+
+  const ts =
+    match.kickoffTimestamp && match.kickoffTimestamp < Number.MAX_SAFE_INTEGER
+      ? match.kickoffTimestamp
+      : parseKickoffTimestamp(match.rawDate || match.kickoffTime || match.time);
+
+  if (ts !== Number.MAX_SAFE_INTEGER) {
+    const diff = getEATDayDiff(new Date(ts), now);
+    if (dayOffset === 0) {
+      // Allow late-night fixtures from just before midnight that are in-window, exclude past finished or tomorrow+
+      return diff === 0;
+    }
+    return diff === dayOffset;
+  }
+
+  const kDate = (match.kickoffDate || '').toLowerCase();
+  if (dayOffset === 0 && kDate === 'today') return true;
+  if (dayOffset === 1 && kDate === 'tomorrow') return true;
+  // Without any verifiable timestamp, assign only to Day 0 when explicitly undated
+  return dayOffset === 0;
+}
+
+/**
+ * Deterministically checks whether a match has finished (FT/post/cancelled) or is far past regulation.
+ */
+export function hasMatchEnded(
+  match: {
+    status?: string;
+    state?: string;
+    completed?: boolean;
+    isLive?: boolean;
+    minute?: number;
+    playTime?: string;
+    kickoffTimestamp?: number;
+    rawDate?: string;
+    kickoffTime?: string;
+    time?: string;
+    sport?: string;
+  },
+  nowMs: number = Date.now()
+): boolean {
+  const statusUpper = (match.status || '').toUpperCase().trim();
+  if (statusUpper === 'FT' || match.state === 'post' || match.completed === true) {
+    return true;
+  }
+
+  const detailStr = `${match.playTime || ''} ${match.kickoffTime || ''}`.toUpperCase().trim();
+  if (
+    /^(FT|FINAL|FULL\s*TIME|AET|ENDED|FINISHED|POSTPONED|CANCELLED|CANCELED|SUSPENDED|ABANDONED)\b/.test(
+      detailStr
+    )
+  ) {
+    return true;
+  }
+
+  const ts =
+    match.kickoffTimestamp && match.kickoffTimestamp < Number.MAX_SAFE_INTEGER
+      ? match.kickoffTimestamp
+      : parseKickoffTimestamp(match.rawDate || match.kickoffTime || match.time);
+
+  if (ts !== Number.MAX_SAFE_INTEGER) {
+    const elapsed = nowMs - ts;
+    const sp = (match.sport || '').toLowerCase();
+    const maxRegMs =
+      sp.includes('basket') || sp.includes('hockey')
+        ? 190 * 60 * 1000
+        : sp.includes('american') || sp.includes('nfl')
+        ? 245 * 60 * 1000
+        : 150 * 60 * 1000;
+
+    if (!match.isLive && statusUpper === 'UPCOMING' && elapsed > maxRegMs) {
+      return true;
+    }
+    if (elapsed > maxRegMs + 75 * 60 * 1000) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 /**
@@ -508,8 +640,12 @@ export function sortMatchesWithLiveFirst<T extends {
   const finishedMatches: T[] = [];
 
   matches.forEach(m => {
-    const isLive = m.status === 'LIVE' || Boolean(m.isLive) || (m.minute !== undefined && m.minute > 0 && m.minute < 90);
-    const isFinished = m.status === 'FT' || (m.minute !== undefined && m.minute >= 90);
+    const isFinished =
+      m.status === 'FT' ||
+      (m.status !== 'LIVE' && !m.isLive && m.minute !== undefined && m.minute >= 90);
+    const isLive =
+      !isFinished &&
+      (m.status === 'LIVE' || Boolean(m.isLive) || (m.minute !== undefined && m.minute > 0 && m.minute < 90));
 
     if (isLive) {
       liveMatches.push(m);
@@ -704,4 +840,9 @@ export default {
   isSameFixture,
   deduplicateMatchups,
   isWithinTodayOrTomorrow,
+  getEATDayDiff,
+  getEATYYYYMMDD,
+  formatDayPillLabel,
+  isMatchOnEATDayOffset,
+  hasMatchEnded,
 };

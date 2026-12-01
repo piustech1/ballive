@@ -31,12 +31,16 @@ import { startupPreloader } from '../services/startupPreloader';
 import { sportsApiService, GlobalSearchResult } from '../services/sportsApiService';
 import { popularTeamsService } from '../services/popularTeamsService';
 import { normalizeLeagueId, normalizeTeamId } from '../services/profileStorage';
-import { sortMatchesWithLiveFirst, sortUpcomingChronologically } from '../utils/matchStatus';
+import {
+  sortMatchesWithLiveFirst,
+  sortUpcomingChronologically,
+  hasMatchEnded,
+} from '../utils/matchStatus';
 import { isValidFixture } from '../utils/fixtureValidator';
 import { DiscoverSkeleton, ScheduleSectionSkeleton } from '../components/common/SkeletonLoader';
 
 function toLiveAndUpcomingMatchups(matches: LiveMatch[]) {
-  const validMatches = matches.filter(isValidFixture);
+  const validMatches = matches.filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT');
   const all = validMatches.map(m => streamingApiService.convertLiveMatchToMatchup(m));
   const upcomingOnly = validMatches
     .filter(m => m.status === 'UPCOMING')
@@ -58,7 +62,11 @@ export const DiscoverScreen: React.FC = () => {
   const [liveHighlights, setLiveHighlights] = useState<DiscoverMatchup[]>(() => {
     const cached = streamingApiService.getCachedLiveMatches();
     return cached && cached.length > 0
-      ? sortMatchesWithLiveFirst(cached.filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m)))
+      ? sortMatchesWithLiveFirst(
+          cached
+            .filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT')
+            .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+        )
       : [];
   });
   const [upcomingScheduleMatches, setUpcomingScheduleMatches] = useState<DiscoverMatchup[]>(() => {
@@ -66,7 +74,7 @@ export const DiscoverScreen: React.FC = () => {
     return cached && cached.length > 0
       ? sortUpcomingChronologically(
           cached
-            .filter(m => m.status === 'UPCOMING' && isValidFixture(m))
+            .filter(m => m.status === 'UPCOMING' && !hasMatchEnded(m) && isValidFixture(m))
             .map(m => streamingApiService.convertLiveMatchToMatchup(m))
         )
       : [];
@@ -89,7 +97,7 @@ export const DiscoverScreen: React.FC = () => {
 
     const unsubStreams = streamingApiService.subscribe((live, upcoming) => {
       if (!isMounted) return;
-      if (live && live.length > 0) {
+      if (Array.isArray(live)) {
         const { allSorted, upcomingSorted } = toLiveAndUpcomingMatchups(live);
         setLiveHighlights(allSorted);
         if (upcomingSorted.length > 0) {
@@ -99,7 +107,7 @@ export const DiscoverScreen: React.FC = () => {
       } else if (upcoming && upcoming.length > 0) {
         const upSorted = sortUpcomingChronologically(
           upcoming
-            .filter(m => m.status === 'UPCOMING' && isValidFixture(m))
+            .filter(m => m.status === 'UPCOMING' && !hasMatchEnded(m) && isValidFixture(m))
             .map(m => streamingApiService.convertLiveMatchToMatchup(m))
         );
         if (upSorted.length > 0) {
@@ -314,7 +322,7 @@ export const DiscoverScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
+      <StatusBar barStyle="light-content" />
 
       <DiscoverHeader
         searchQuery={searchQuery}

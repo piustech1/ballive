@@ -533,8 +533,6 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
       <StatusBar
         hidden={isFullscreen}
         barStyle="light-content"
-        backgroundColor={isFullscreen ? '#000000' : 'transparent'}
-        translucent={!isFullscreen}
       />
 
       {/* ── 1. FROSTED CONTEXTUAL HEADER BACKDROP (Fades smoothly down into #0E0D14 behind player shoulders) ── */}

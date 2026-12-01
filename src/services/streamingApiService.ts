@@ -15,6 +15,8 @@ import {
   sortUpcomingChronologically,
   sortMatchesWithLiveFirst,
   isWithinTodayOrTomorrow,
+  hasMatchEnded,
+  isMatchOnEATDayOffset,
 } from '../utils/matchStatus';
 import { isValidFixture, isExcludedMotorsport } from '../utils/fixtureValidator';
 import { theSportsDbService } from './theSportsDbService';
@@ -136,17 +138,14 @@ class StreamingApiService {
   private cachedUpcomingMatches: LiveMatch[] = [];
   private cachedDagMetas: any[] = [];
   private lastFetchTime = 0;
-  private readonly CACHE_TTL = 30000; // 30 seconds
+  private readonly CACHE_TTL = 15000; // 15 seconds for responsive status transitions
   private inFlightLivePromise: Promise<LiveMatch[]> | null = null;
   private inFlightUpcomingPromise: Promise<LiveMatch[]> | null = null;
   private inFlightResolutions = new Map<string, Promise<RawStreamSource[]>>();
   private resolvedMirrorsCache = new Map<string, { data: RawStreamSource[]; timestamp: number }>();
   private readonly MIRRORS_CACHE_TTL = 25000; // 25 seconds
-  private deadMatchFirstSeen = new Map<string, number>();
   private evictedMatchIds = new Map<string, number>();
   private liveStreamConfirmedAt = new Map<string, number>();
-  private scheduledEvictionSweep: any = null;
-  private readonly EVICTION_GRACE_MS = 45000; // <= 1 minute max lifetime for finished matches
   private readonly EVICTION_COOLDOWN_MS = 3 * 60 * 60 * 1000;
   private listeners = new Set<LiveMatchesListener>();
   private diskInitPromise: Promise<void> | null = null;
@@ -163,10 +162,18 @@ class StreamingApiService {
     return true;
   }
 
+  public isActiveNonEndedMatch(m?: LiveMatch | null): boolean {
+    if (!m || !m.homeTeam || !m.awayTeam) return false;
+    if (this.isMatchEvicted(m.id)) return false;
+    if (m.status === 'FT' || (m as any).state === 'post') return false;
+    if (hasMatchEnded(m)) return false;
+    if (sportsApiService.isFixtureFinished(m.homeTeam, m.awayTeam, m.id)) return false;
+    return true;
+  }
+
   private evictLiveMatchFromCaches(matchId: string): void {
     if (!matchId) return;
     this.evictedMatchIds.set(matchId, Date.now());
-    this.deadMatchFirstSeen.delete(matchId);
 
     Array.from(this.resolvedMirrorsCache.keys()).forEach(k => {
       if (k.startsWith(`${matchId}_`)) {
@@ -175,43 +182,23 @@ class StreamingApiService {
     });
 
     const nextLive = this.cachedLiveMatches.filter(m => m.id !== matchId);
-    if (nextLive.length !== this.cachedLiveMatches.length) {
+    const nextUpcoming = this.cachedUpcomingMatches.filter(m => m.id !== matchId);
+    const changed =
+      nextLive.length !== this.cachedLiveMatches.length ||
+      nextUpcoming.length !== this.cachedUpcomingMatches.length;
+
+    if (changed) {
       this.cachedLiveMatches = nextLive;
+      this.cachedUpcomingMatches = nextUpcoming;
       savedMatchesService.removeSavedMatch(matchId).catch(() => {});
       this.notifyListeners();
     }
   }
 
-  private scheduleEvictionRecheck(): void {
-    if (this.scheduledEvictionSweep || this.deadMatchFirstSeen.size === 0) return;
-    this.scheduledEvictionSweep = setTimeout(async () => {
-      this.scheduledEvictionSweep = null;
-      const now = Date.now();
-      const dueIds = Array.from(this.deadMatchFirstSeen.entries())
-        .filter(([, ts]) => now - ts >= this.EVICTION_GRACE_MS - 2000)
-        .map(([id]) => id);
-
-      if (dueIds.length > 0) {
-        await Promise.allSettled(dueIds.map(id => this.verifyOrEvictLiveMatch(id)));
-      }
-      if (this.deadMatchFirstSeen.size > 0) {
-        this.scheduleEvictionRecheck();
-      }
-    }, 46000);
-  }
-
   private flagLiveMatchUnhealthy(matchId: string): void {
     if (!matchId || this.isMatchEvicted(matchId)) return;
-    const now = Date.now();
-    const firstSeen = this.deadMatchFirstSeen.get(matchId);
-    if (!firstSeen) {
-      this.deadMatchFirstSeen.set(matchId, now);
-      this.scheduleEvictionRecheck();
-      return;
-    }
-    if (now - firstSeen >= this.EVICTION_GRACE_MS) {
-      this.evictLiveMatchFromCaches(matchId);
-    }
+    // Evict immediately when dead stream / FT is confirmed (no grace linger)
+    this.evictLiveMatchFromCaches(matchId);
   }
 
   private async isPlayableDirectStreamAlive(url: string): Promise<boolean> {
@@ -304,7 +291,6 @@ class StreamingApiService {
         return !this.isMatchEvicted(match.id);
       }
 
-      this.deadMatchFirstSeen.delete(match.id);
       this.liveStreamConfirmedAt.set(match.id, Date.now());
       return true;
     } catch {
@@ -315,7 +301,7 @@ class StreamingApiService {
   }
 
   /**
-   * Probes direct DAG stream metadata/manifests for a match and evicts finished streams within <= 1 minute.
+   * Probes direct DAG stream metadata/manifests for a match and evicts finished streams immediately.
    */
   public async verifyOrEvictLiveMatch(
     matchOrId: string | { id: string; competition?: string; sport?: string; homeTeam?: any; awayTeam?: any }
@@ -357,9 +343,11 @@ class StreamingApiService {
 
   public subscribe(listener: LiveMatchesListener): () => void {
     this.listeners.add(listener);
-    if (this.cachedLiveMatches.length > 0 || this.cachedUpcomingMatches.length > 0) {
+    const liveClean = this.getCachedLiveMatches();
+    const upcomingClean = this.getCachedUpcomingMatches();
+    if (liveClean.length > 0 || upcomingClean.length > 0) {
       try {
-        listener(this.cachedLiveMatches, this.cachedUpcomingMatches);
+        listener(liveClean, upcomingClean);
       } catch {}
     }
     return () => {
@@ -368,9 +356,11 @@ class StreamingApiService {
   }
 
   private notifyListeners(): void {
+    const liveClean = this.getCachedLiveMatches();
+    const upcomingClean = this.getCachedUpcomingMatches();
     this.listeners.forEach(fn => {
       try {
-        fn(this.cachedLiveMatches, this.cachedUpcomingMatches);
+        fn(liveClean, upcomingClean);
       } catch {}
     });
   }
@@ -396,7 +386,6 @@ class StreamingApiService {
           typeof parsed.timestamp === 'number' &&
           Date.now() - parsed.timestamp < UPCOMING_DISK_TTL_MS
         ) {
-          const now = Date.now();
           const freshUpcoming: LiveMatch[] = parsed.upcoming.filter(
             (m: LiveMatch) =>
               m &&
@@ -404,7 +393,7 @@ class StreamingApiService {
               !m.isLive &&
               isValidFixture(m) &&
               !isBannedSport(m.sport, m.competition, m.title) &&
-              (!m.kickoffTimestamp || m.kickoffTimestamp === Number.MAX_SAFE_INTEGER || m.kickoffTimestamp > now - 5 * 60 * 1000)
+              this.isActiveNonEndedMatch(m)
           );
           if (freshUpcoming.length > 0 && this.cachedUpcomingMatches.length === 0) {
             this.cachedUpcomingMatches = freshUpcoming;
@@ -425,11 +414,11 @@ class StreamingApiService {
   }
 
   getCachedLiveMatches(): LiveMatch[] {
-    return this.cachedLiveMatches;
+    return this.cachedLiveMatches.filter(m => this.isActiveNonEndedMatch(m));
   }
 
   getCachedUpcomingMatches(): LiveMatch[] {
-    return this.cachedUpcomingMatches;
+    return this.cachedUpcomingMatches.filter(m => this.isActiveNonEndedMatch(m));
   }
 
   /**
@@ -1005,6 +994,9 @@ class StreamingApiService {
         if (!isWithinTodayOrTomorrow(u.kickoffTimestamp || u.rawDate || u.kickoffTime)) {
           return;
         }
+        if (!this.isActiveNonEndedMatch(u)) {
+          return;
+        }
         const uKey = `${cleanName(u.homeTeam)}-${cleanName(u.awayTeam)}`;
         if (!seenUpcomingKeys.has(uKey) && !seenUpcomingKeys.has(u.id)) {
           seenUpcomingKeys.add(uKey);
@@ -1017,7 +1009,7 @@ class StreamingApiService {
       const sortedUpcoming = sortUpcomingChronologically(uniqueUpcoming);
 
       // Concurrently probe unconfirmed DAG LIVE fixtures (concurrency 6) so finished streams (streams: [])
-      // vanish cleanly within <= 1 minute even when upstream still flags them as LIVE.
+      // vanish immediately even when upstream still flags them as LIVE.
       const espnLiveIds = new Set(espnLiveList.filter(e => e.isLive).map(e => e.id));
       const directLiveToCheck = fetchedMatches.filter(
         m => !espnLiveIds.has(m.id) && (m.id.startsWith('nuvio_') || m.id.startsWith('moviebay_') || m.id.includes('_sport_'))
@@ -1031,7 +1023,7 @@ class StreamingApiService {
         }
       }
 
-      const verifiedLiveMatches = fetchedMatches.filter(m => !this.isMatchEvicted(m.id));
+      const verifiedLiveMatches = fetchedMatches.filter(m => this.isActiveNonEndedMatch(m));
 
       // Combine: Verified Live matches first, then scheduled upcoming fixtures sorted chronologically
       const combined = [...verifiedLiveMatches, ...sortedUpcoming];
@@ -1048,6 +1040,8 @@ class StreamingApiService {
             })
           ).catch(() => {});
         }
+      } else {
+        this.cachedUpcomingMatches = [];
       }
       if (combined.length > 0 || espnMatchesRes.status === 'fulfilled') {
         // Eagerly enrich matches at data level with verified artwork & persistent caching
@@ -1066,7 +1060,7 @@ class StreamingApiService {
       clearTimeout(timer);
     }
 
-    return this.cachedLiveMatches;
+    return this.getCachedLiveMatches();
   })().finally(() => {
     this.inFlightLivePromise = null;
   });
@@ -1079,7 +1073,7 @@ class StreamingApiService {
    */
   async getUpcomingMatches(forceRefresh = false): Promise<LiveMatch[]> {
     if (!forceRefresh && this.cachedUpcomingMatches.length > 0) {
-      return this.cachedUpcomingMatches;
+      return this.getCachedUpcomingMatches();
     }
 
     if (this.inFlightUpcomingPromise) {
@@ -1089,13 +1083,84 @@ class StreamingApiService {
     this.inFlightUpcomingPromise = (async () => {
       try {
         await this.getLiveMatches(forceRefresh);
-        return this.cachedUpcomingMatches;
+        return this.getCachedUpcomingMatches();
       } finally {
         this.inFlightUpcomingPromise = null;
       }
     })();
 
     return this.inFlightUpcomingPromise;
+  }
+
+  /**
+   * Returns active (non-FT) fixtures strictly scoped to an EAT calendar day offset (0 = Today, 1 = Tomorrow, ...).
+   * When `autoAdvance` is true and dayOffset === 0 has 0 remaining matches, automatically advances through
+   * upcoming days until active fixtures are found.
+   */
+  async getMatchesForDay(
+    dayOffset = 0,
+    options: { autoAdvance?: boolean; forceRefresh?: boolean; maxAdvanceDays?: number; leagueKey?: string } = {}
+  ): Promise<{ matches: LiveMatch[]; resolvedDayOffset: number }> {
+    const {
+      autoAdvance = true,
+      forceRefresh = false,
+      maxAdvanceDays = 3,
+      leagueKey,
+    } = options;
+
+    // Warm main live/DAG pool once so Day 0/1 retain direct DAG stream mirrors & non-ESPN matches
+    const pool = await this.getLiveMatches(forceRefresh).catch(() => this.getCachedLiveMatches());
+
+    const buildDayPool = async (targetDay: number): Promise<LiveMatch[]> => {
+      const scoreboardDay = await sportsApiService
+        .getScoreboardMatchesForDate(targetDay, leagueKey, false, forceRefresh)
+        .catch(() => [] as LiveMatch[]);
+
+      const out: LiveMatch[] = [];
+      const seenIds = new Set<string>();
+      const seenPairs = new Set<string>();
+      const pairKey = (m: LiveMatch) =>
+        `${(m.homeTeam || '').toLowerCase().trim()}_${(m.awayTeam || '').toLowerCase().trim()}`;
+
+      // Keep active DAG / Football-Data / Today-or-Tomorrow matches belonging strictly to targetDay
+      pool.forEach(m => {
+        if (!this.isActiveNonEndedMatch(m)) return;
+        if (!isMatchOnEATDayOffset(m, targetDay)) return;
+        if (!seenIds.has(m.id)) {
+          seenIds.add(m.id);
+          seenPairs.add(pairKey(m));
+          out.push(m);
+        }
+      });
+
+      scoreboardDay.forEach(m => {
+        if (!this.isActiveNonEndedMatch(m)) return;
+        if (!isMatchOnEATDayOffset(m, targetDay)) return;
+        const pk = pairKey(m);
+        if (!seenIds.has(m.id) && !seenPairs.has(pk)) {
+          seenIds.add(m.id);
+          seenPairs.add(pk);
+          out.push(m);
+        }
+      });
+
+      return sortMatchesWithLiveFirst(out);
+    };
+
+    const initialMatches = await buildDayPool(dayOffset);
+    if (initialMatches.length > 0 || !autoAdvance || dayOffset !== 0) {
+      return { matches: initialMatches, resolvedDayOffset: dayOffset };
+    }
+
+    // Automatic next-day advance when Today collapses (0 active matches left)
+    for (let nextDay = 1; nextDay <= maxAdvanceDays; nextDay++) {
+      const candidateMatches = await buildDayPool(nextDay);
+      if (candidateMatches.length > 0) {
+        return { matches: candidateMatches, resolvedDayOffset: nextDay };
+      }
+    }
+
+    return { matches: initialMatches, resolvedDayOffset: dayOffset };
   }
 
   /**
@@ -1174,7 +1239,6 @@ class StreamingApiService {
       // If direct stream succeeded, filter dead 404 manifests cleanly and return
       if (mirrors.length > 0) {
         this.liveStreamConfirmedAt.set(itemId, Date.now());
-        this.deadMatchFirstSeen.delete(itemId);
         return mirrors;
       }
 
@@ -1228,7 +1292,6 @@ class StreamingApiService {
 
       if (mirrors.length > 0) {
         this.liveStreamConfirmedAt.set(itemId, Date.now());
-        this.deadMatchFirstSeen.delete(itemId);
         return mirrors;
       }
 
@@ -1447,7 +1510,7 @@ class StreamingApiService {
       ? formatMatchSchedule(live.rawDate || live.kickoffTimestamp || live.kickoffTime || live.time)
       : null;
 
-    const kickoffDate = scheduleInfo && scheduleInfo.dateLabel !== 'Upcoming' ? scheduleInfo.dateLabel : 'Today';
+    const kickoffDate = scheduleInfo && scheduleInfo.dateLabel !== 'Upcoming' ? scheduleInfo.dateLabel : '';
     const kickoffTime = isLive
       ? (live.playTime ? (live.playTime.toUpperCase().includes('LIVE') ? live.playTime : `${live.playTime} Live`) : (live.minute > 0 ? `${live.minute}' Live` : 'Live In-Play'))
       : isFinished

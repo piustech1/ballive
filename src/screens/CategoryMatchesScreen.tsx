@@ -3,6 +3,7 @@ import {
   View,
   Text,
   StyleSheet,
+  ScrollView,
   FlatList,
   TouchableOpacity,
   RefreshControl,
@@ -19,11 +20,19 @@ import { useAppNavigation } from '../navigation/NavigationContext';
 import { navigateToMatch } from '../navigation/navHelpers';
 import { streamingApiService } from '../services/streamingApiService';
 import { sportsApiService } from '../services/sportsApiService';
-import { deduplicateMatchups, sortMatchesWithLiveFirst } from '../utils/matchStatus';
+import {
+  deduplicateMatchups,
+  sortMatchesWithLiveFirst,
+  hasMatchEnded,
+  isMatchOnEATDayOffset,
+  formatDayPillLabel,
+} from '../utils/matchStatus';
 import { isValidFixture } from '../utils/fixtureValidator';
 import { getCategoryHeaderMeta, matchesCategoryFilter } from '../utils/categoryFilter';
 
 type StatusTab = 'all' | 'live' | 'upcoming';
+type DaySelection = 'all' | 0 | 1 | 2;
+const DAY_OPTIONS: DaySelection[] = [0, 1, 2, 'all'];
 
 interface CategoryMatchesScreenProps {
   categoryId: string;
@@ -42,6 +51,8 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
     [categoryId, title]
   );
 
+  const [selectedDay, setSelectedDay] = useState<DaySelection>(0);
+  const [isManualDay, setIsManualDay] = useState<boolean>(false);
   const [catalogMatches, setCatalogMatches] = useState<DiscoverMatchup[]>(() => {
     const combined = [
       ...streamingApiService.getCachedLiveMatches(),
@@ -50,8 +61,9 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
     if (combined.length > 0) {
       return deduplicateMatchups(
         combined
-          .filter(isValidFixture)
+          .filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT')
           .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+          .filter(m => m.status !== 'FT')
       );
     }
     return [];
@@ -62,39 +74,85 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
   const [selectedTab, setSelectedTab] = useState<StatusTab>('all');
 
   const loadCategoryData = useCallback(
-    async (force = false) => {
+    async (force = false, targetDay: DaySelection = selectedDay, manual = isManualDay) => {
       try {
         const lowerCat = (categoryId || 'all').toLowerCase().trim();
-        const tasks: [Promise<any>, Promise<any>] = [
-          streamingApiService.getLiveMatches(force),
+        const dayOffsetForScoreboard = typeof targetDay === 'number' ? targetDay : 0;
+
+        const [dayRes, scoreboardDayRes, leagueRes] = await Promise.allSettled([
+          streamingApiService.getMatchesForDay(manual ? dayOffsetForScoreboard : 0, {
+            autoAdvance: !manual && lowerCat === 'all',
+            forceRefresh: force,
+            leagueKey: lowerCat === 'all' ? undefined : lowerCat,
+          }),
+          sportsApiService
+            .getScoreboardMatchesForDate(
+              dayOffsetForScoreboard,
+              lowerCat === 'all' ? undefined : lowerCat,
+              false,
+              force
+            )
+            .then(items =>
+              (items || [])
+                .filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT')
+                .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+                .filter(m => m.status !== 'FT')
+            ),
           lowerCat === 'all'
-            ? sportsApiService.getScoreboardMatches(undefined, false).then(items =>
-                (items || [])
-                  .filter(isValidFixture)
-                  .map(m => streamingApiService.convertLiveMatchToMatchup(m))
-              )
+            ? Promise.resolve([] as DiscoverMatchup[])
             : sportsApiService.getCompetitionFixtures(lowerCat, {
                 name: headerMeta.title,
                 sport: sport || headerMeta.sport,
               }),
-        ];
+        ]);
 
-        const [liveRes, leagueRes] = await Promise.allSettled(tasks);
-        if (liveRes.status === 'fulfilled') {
-          const merged = [
-            ...(Array.isArray(liveRes.value) ? liveRes.value : []),
-            ...streamingApiService.getCachedUpcomingMatches(),
-          ];
-          setCatalogMatches(
-            deduplicateMatchups(
-              merged
-                .filter(isValidFixture)
-                .map(m => streamingApiService.convertLiveMatchToMatchup(m))
-            )
-          );
-        }
+        const mergedPool = [
+          ...(dayRes.status === 'fulfilled' ? dayRes.value.matches : []),
+          ...streamingApiService.getCachedLiveMatches(),
+          ...streamingApiService.getCachedUpcomingMatches(),
+        ]
+          .filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT')
+          .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+          .filter(m => m.status !== 'FT');
+
+        const sbDayList = scoreboardDayRes.status === 'fulfilled' ? scoreboardDayRes.value : [];
+        const fullCatalog = deduplicateMatchups([...sbDayList, ...mergedPool]);
+        setCatalogMatches(fullCatalog);
+
+        const nextLeagueFixtures =
+          leagueRes.status === 'fulfilled' && Array.isArray(leagueRes.value)
+            ? leagueRes.value.filter(
+                m => isValidFixture(m) && m.status !== 'FT' && !hasMatchEnded(m)
+              )
+            : leagueFixtures;
         if (leagueRes.status === 'fulfilled' && Array.isArray(leagueRes.value)) {
-          setLeagueFixtures(leagueRes.value.filter(isValidFixture));
+          setLeagueFixtures(nextLeagueFixtures);
+        }
+
+        // Auto-advance from Today (0) when this category has 0 active matches on Day 0
+        if (!manual && targetDay === 0) {
+          const allCatMatches = deduplicateMatchups([...nextLeagueFixtures, ...fullCatalog]).filter(
+            m =>
+              isValidFixture(m) &&
+              matchesCategoryFilter(m, categoryId) &&
+              m.status !== 'FT' &&
+              !hasMatchEnded(m)
+          );
+          const day0Count = allCatMatches.filter(m => isMatchOnEATDayOffset(m, 0)).length;
+          if (day0Count === 0) {
+            if (lowerCat === 'all' && dayRes.status === 'fulfilled' && dayRes.value.resolvedDayOffset > 0) {
+              setSelectedDay(dayRes.value.resolvedDayOffset as DaySelection);
+            } else {
+              const nextMatchDay = ([1, 2] as const).find(
+                d => allCatMatches.some(m => isMatchOnEATDayOffset(m, d))
+              );
+              if (nextMatchDay) {
+                setSelectedDay(nextMatchDay);
+              } else if (allCatMatches.length > 0) {
+                setSelectedDay('all');
+              }
+            }
+          }
         }
       } catch {
         // Retain current fixtures on transient error
@@ -102,7 +160,7 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
         setIsLoading(false);
       }
     },
-    [categoryId, headerMeta.title, headerMeta.sport, sport]
+    [categoryId, headerMeta.title, headerMeta.sport, sport, selectedDay, isManualDay, leagueFixtures]
   );
 
   useEffect(() => {
@@ -111,33 +169,56 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
       if (pool.length > 0) {
         setCatalogMatches(
           deduplicateMatchups(
-            pool.filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m))
+            pool
+              .filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT')
+              .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+              .filter(m => m.status !== 'FT')
           )
         );
       }
     });
     loadCategoryData(false);
-    const interval = setInterval(() => loadCategoryData(false), 35000);
+    const interval = setInterval(() => loadCategoryData(false), 25000);
     return () => {
       unsubscribe();
       clearInterval(interval);
     };
-  }, [loadCategoryData]);
+  }, [categoryId]); // initial load & poll scoped per category without re-triggering on day auto-advance
+
+  const handleSelectDay = useCallback(
+    (day: DaySelection) => {
+      setIsManualDay(true);
+      setSelectedDay(day);
+      if (typeof day === 'number') {
+        loadCategoryData(false, day, true);
+      }
+    },
+    [loadCategoryData]
+  );
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await loadCategoryData(true);
+    await loadCategoryData(true, selectedDay, isManualDay);
     setIsRefreshing(false);
   };
 
-  const categoryPool = useMemo(() => {
+  const categoryAllActive = useMemo(() => {
     const merged = deduplicateMatchups([...leagueFixtures, ...catalogMatches]);
     return sortMatchesWithLiveFirst(
       merged.filter(
-        m => isValidFixture(m) && matchesCategoryFilter(m, categoryId) && m.status !== 'FT'
+        m =>
+          isValidFixture(m) &&
+          matchesCategoryFilter(m, categoryId) &&
+          m.status !== 'FT' &&
+          !hasMatchEnded(m)
       )
     );
   }, [catalogMatches, leagueFixtures, categoryId]);
+
+  const categoryPool = useMemo(() => {
+    if (selectedDay === 'all') return categoryAllActive;
+    return categoryAllActive.filter(m => isMatchOnEATDayOffset(m, selectedDay));
+  }, [categoryAllActive, selectedDay]);
 
   const liveCount = useMemo(
     () => categoryPool.filter(m => m.status === 'LIVE' || Boolean(m.isLive)).length,
@@ -158,6 +239,8 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
     return categoryPool;
   }, [categoryPool, selectedTab]);
 
+  const activeDayText = selectedDay === 'all' ? 'All Upcoming' : formatDayPillLabel(selectedDay);
+
   const renderMatchItem = useCallback(
     ({ item }: { item: DiscoverMatchup }) => (
       <UniversalMatchCard
@@ -175,56 +258,81 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
     <View style={styles.root}>
       <SecondaryScreenHeader
         title={headerMeta.title}
-        subtitle={`${liveCount} Live · ${upcomingCount} Upcoming`}
+        subtitle={`${liveCount} Live · ${upcomingCount} Upcoming · ${activeDayText}`}
         sport={sport || headerMeta.sport}
       />
 
-      {/* ── STATUS FILTER CHIPS (All / Live / Upcoming) ── */}
-      <View style={styles.filterBar}>
-        <TouchableOpacity
-          activeOpacity={0.78}
-          style={[styles.filterChip, selectedTab === 'all' && styles.filterChipActive]}
-          onPress={() => setSelectedTab('all')}
+      {/* ── DAY + STATUS FILTER BARS ── */}
+      <View style={styles.filterHeaderGroup}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.dayStrip}
         >
-          <Tv
-            size={13}
-            color={selectedTab === 'all' ? '#FFFFFF' : '#A098B5'}
-            strokeWidth={2.2}
-          />
-          <Text style={[styles.filterText, selectedTab === 'all' && styles.filterTextActive]}>
-            All ({categoryPool.length})
-          </Text>
-        </TouchableOpacity>
+          {DAY_OPTIONS.map(opt => {
+            const active = selectedDay === opt;
+            const label = opt === 'all' ? 'All Days' : formatDayPillLabel(opt);
+            return (
+              <TouchableOpacity
+                key={`cat-day-${opt}`}
+                activeOpacity={0.78}
+                style={[styles.dayChip, active && styles.dayChipActive]}
+                onPress={() => handleSelectDay(opt)}
+              >
+                <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>
+                  {label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
-        <TouchableOpacity
-          activeOpacity={0.78}
-          style={[styles.filterChip, selectedTab === 'live' && styles.filterChipActive]}
-          onPress={() => setSelectedTab('live')}
-        >
-          <Radio
-            size={13}
-            color={selectedTab === 'live' ? '#FFFFFF' : '#EF4444'}
-            strokeWidth={2.2}
-          />
-          <Text style={[styles.filterText, selectedTab === 'live' && styles.filterTextActive]}>
-            Live ({liveCount})
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.filterBar}>
+          <TouchableOpacity
+            activeOpacity={0.78}
+            style={[styles.filterChip, selectedTab === 'all' && styles.filterChipActive]}
+            onPress={() => setSelectedTab('all')}
+          >
+            <Tv
+              size={13}
+              color={selectedTab === 'all' ? '#FFFFFF' : '#A098B5'}
+              strokeWidth={2.2}
+            />
+            <Text style={[styles.filterText, selectedTab === 'all' && styles.filterTextActive]}>
+              All ({categoryPool.length})
+            </Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          activeOpacity={0.78}
-          style={[styles.filterChip, selectedTab === 'upcoming' && styles.filterChipActive]}
-          onPress={() => setSelectedTab('upcoming')}
-        >
-          <Calendar
-            size={13}
-            color={selectedTab === 'upcoming' ? '#FFFFFF' : '#A098B5'}
-            strokeWidth={2.2}
-          />
-          <Text style={[styles.filterText, selectedTab === 'upcoming' && styles.filterTextActive]}>
-            Upcoming ({upcomingCount})
-          </Text>
-        </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.78}
+            style={[styles.filterChip, selectedTab === 'live' && styles.filterChipActive]}
+            onPress={() => setSelectedTab('live')}
+          >
+            <Radio
+              size={13}
+              color={selectedTab === 'live' ? '#FFFFFF' : '#EF4444'}
+              strokeWidth={2.2}
+            />
+            <Text style={[styles.filterText, selectedTab === 'live' && styles.filterTextActive]}>
+              Live ({liveCount})
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.78}
+            style={[styles.filterChip, selectedTab === 'upcoming' && styles.filterChipActive]}
+            onPress={() => setSelectedTab('upcoming')}
+          >
+            <Calendar
+              size={13}
+              color={selectedTab === 'upcoming' ? '#FFFFFF' : '#A098B5'}
+              strokeWidth={2.2}
+            />
+            <Text style={[styles.filterText, selectedTab === 'upcoming' && styles.filterTextActive]}>
+              Upcoming ({upcomingCount})
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <FlatList
@@ -248,7 +356,7 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
         }
         renderItem={renderMatchItem}
         ListEmptyComponent={
-          isLoading && categoryPool.length === 0 ? (
+          isLoading && categoryAllActive.length === 0 ? (
             <View style={styles.skeletonGrid}>
               <View style={styles.skeletonCol}>
                 <MatchCardSkeleton />
@@ -266,11 +374,25 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
               subtitle={
                 selectedTab === 'live'
                   ? `No ${headerMeta.title} matches are currently in play. Switch to All to see upcoming kickoffs.`
-                  : `No upcoming or live ${headerMeta.title} fixtures scheduled right now. Pull down to refresh.`
+                  : selectedDay !== 'all'
+                  ? `No ${headerMeta.title} fixtures scheduled for ${activeDayText}.`
+                  : `No upcoming or live ${headerMeta.title} fixtures scheduled right now.`
               }
-              actionLabel={selectedTab !== 'all' ? 'Show all fixtures' : undefined}
+              actionLabel={
+                selectedTab !== 'all'
+                  ? 'Show all fixtures'
+                  : selectedDay !== 'all'
+                  ? 'Show All Days'
+                  : undefined
+              }
               ActionIcon={RotateCcw}
-              onAction={selectedTab !== 'all' ? () => setSelectedTab('all') : undefined}
+              onAction={
+                selectedTab !== 'all'
+                  ? () => setSelectedTab('all')
+                  : selectedDay !== 'all'
+                  ? () => handleSelectDay('all')
+                  : undefined
+              }
             />
           )
         }
@@ -284,15 +406,46 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  filterBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  filterHeaderGroup: {
     backgroundColor: '#161224',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingTop: 8,
+    paddingBottom: 10,
     gap: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#241C38',
+  },
+  dayStrip: {
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  dayChip: {
+    height: 28,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: '#1E1730',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayChipActive: {
+    backgroundColor: '#7952FC',
+    borderColor: '#9171FF',
+  },
+  dayChipText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#A098B5',
+  },
+  dayChipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  filterBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    gap: 8,
   },
   filterChip: {
     flexDirection: 'row',

@@ -20,7 +20,7 @@ import {
   resolveSportBackground,
   isVerifiedEventImage,
 } from '../../utils/sportBackgroundResolver';
-import { normalizeMatchStatus, formatKickoffEAT } from '../../utils/matchStatus';
+import { normalizeMatchStatus, formatKickoffEAT, formatMatchSchedule } from '../../utils/matchStatus';
 import { theSportsDbService } from '../../services/theSportsDbService';
 import { savedMatchesService } from '../../services/savedMatchesService';
 import {
@@ -82,10 +82,13 @@ function normalizeMatchItem(item: UniversalMatchItem) {
   // Authoritative Match Status Normalization
   const statusInfo = normalizeMatchStatus({
     rawStatus: item.status,
+    state: (item as any).state,
     minute: item.minute,
     playTime: item.playTime,
     shortDetail: (item as any).kickoffTime || (item as any).time,
-    completed: item.status === 'FT' || item.minute === 90,
+    kickoffDate: (item as any).rawDate,
+    sport: item.sport,
+    completed: item.status === 'FT' || (item as any).state === 'post',
   });
 
   const { status, isLive, isUpcoming, isFinished, minute, playTime, displayStatus } = statusInfo;
@@ -115,15 +118,33 @@ function normalizeMatchItem(item: UniversalMatchItem) {
     item.id
   );
 
+  const rawScheduleRef = (item as any).rawDate || (item as any).kickoffTimestamp;
+  const schedInfo = rawScheduleRef ? formatMatchSchedule(rawScheduleRef) : null;
   const rawKickoff =
     item.kickoffTime ||
     (item as any).time ||
     (item as any).kickoffDate ||
     'Upcoming';
+  const itemDate = ((item as any).kickoffDate || '').trim();
 
-  const kickoffTime = isUpcoming
-    ? (rawKickoff.includes('EAT') ? rawKickoff : formatKickoffEAT(rawKickoff))
-    : rawKickoff;
+  let kickoffTime = rawKickoff;
+  if (isUpcoming) {
+    if (schedInfo && schedInfo.fullKickoff !== 'Upcoming') {
+      kickoffTime = schedInfo.dateLabel === 'Today' ? schedInfo.timeEAT : schedInfo.fullKickoff;
+    } else {
+      const formattedTime = rawKickoff.includes('EAT') ? rawKickoff : formatKickoffEAT(rawKickoff);
+      if (
+        itemDate &&
+        itemDate.toLowerCase() !== 'today' &&
+        itemDate.toLowerCase() !== 'upcoming' &&
+        !formattedTime.toLowerCase().includes(itemDate.toLowerCase())
+      ) {
+        kickoffTime = `${itemDate} · ${formattedTime}`;
+      } else {
+        kickoffTime = formattedTime;
+      }
+    }
+  }
 
   const isCombat = isCombatSport(sport, competition);
   const cleanAway = awayTeamName.trim().toLowerCase();
@@ -237,7 +258,7 @@ const UniversalMatchCardComponent: React.FC<UniversalMatchCardProps> = ({
 
   const cardInnerContent = (
     <View style={styles.topRow}>
-      <View style={styles.compBadge}>
+      <View style={[styles.compBadge, layout === 'grid' && styles.compBadgeGrid]}>
         <CompetitionLogo
           competitionId={m.competition}
           uri={m.competitionLogo}
@@ -267,8 +288,13 @@ const UniversalMatchCardComponent: React.FC<UniversalMatchCardProps> = ({
             <Text style={styles.ftBadgeText}>FT</Text>
           </View>
         ) : (
-          <View style={styles.upcomingBadge}>
-            <Text style={styles.upcomingBadgeText} numberOfLines={1}>
+          <View style={[styles.upcomingBadge, layout === 'grid' && styles.upcomingBadgeGrid]}>
+            <Text
+              style={[styles.upcomingBadgeText, layout === 'grid' && styles.upcomingBadgeTextGrid]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.78}
+            >
               {m.kickoffTime || 'UPCOMING'}
             </Text>
           </View>
@@ -387,9 +413,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7.5,
     paddingVertical: 3.5,
     borderRadius: 11,
-    maxWidth: 135,
+    maxWidth: 130,
     flexShrink: 1,
+    minWidth: 0,
     marginRight: 6,
+  },
+  compBadgeGrid: {
+    maxWidth: 82,
+    paddingHorizontal: 6,
   },
   competitionText: {
     fontSize: 10.5,
@@ -401,6 +432,7 @@ const styles = StyleSheet.create({
   topRightGroup: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
   },
   liveBadge: {
     flexDirection: 'row',
@@ -428,12 +460,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7.5,
     paddingVertical: 3.5,
     borderRadius: 7,
+    maxWidth: 150,
+  },
+  upcomingBadgeGrid: {
+    paddingHorizontal: 6,
+    maxWidth: 114,
   },
   upcomingBadgeText: {
     fontSize: 9.5,
     fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: 0.4,
+    letterSpacing: 0.3,
+  },
+  upcomingBadgeTextGrid: {
+    fontSize: 8.5,
+    letterSpacing: 0.1,
   },
   ftBadge: {
     backgroundColor: 'rgba(75, 85, 99, 0.9)',

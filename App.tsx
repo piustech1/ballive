@@ -168,8 +168,6 @@ const AppContent: React.FC = () => {
       <StatusBar
         hidden={isFullscreen}
         style="light"
-        translucent
-        backgroundColor={isFullscreen ? '#000000' : showSplash ? '#0E0D14' : 'transparent'}
       />
 
       {/* Screen View */}

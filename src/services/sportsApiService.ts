@@ -12,6 +12,9 @@ import {
   parseKickoffTimestamp,
   formatMatchSchedule,
   sortMatchesWithLiveFirst,
+  getEATYYYYMMDD,
+  hasMatchEnded,
+  isMatchOnEATDayOffset,
 } from '../utils/matchStatus';
 import { StandingsRow } from '../constants/standingsData';
 import {
@@ -843,7 +846,7 @@ class SportsApiService {
   private scoreboardCache = new Map<string, { data: LiveMatch[]; timestamp: number }>();
   private inFlightScoreboardPromises = new Map<string, Promise<LiveMatch[]>>();
   private finishedEventsMap = new Map<string, FinishedEventRecord>();
-  private readonly SCOREBOARD_CACHE_TTL = 30000; // 30 seconds
+  private readonly SCOREBOARD_CACHE_TTL = 15000; // 15 seconds for rapid FT eviction
   private readonly CACHE_TTL = 60000; // 60 seconds
 
   /**
@@ -1069,7 +1072,11 @@ class SportsApiService {
       return this.globalEventsCache.events;
     }
 
+    const todayYmd = getEATYYYYMMDD(0);
+    const yesterdayYmd = getEATYYYYMMDD(-1);
     const endpoints = [
+      { url: `${API_CONFIG.ESPN_BASE}/soccer/all/scoreboard?dates=${todayYmd}`, sport: 'soccer', league: 'all' },
+      { url: `${API_CONFIG.ESPN_BASE}/soccer/all/scoreboard?dates=${yesterdayYmd}`, sport: 'soccer', league: 'all' },
       { url: `${API_CONFIG.ESPN_BASE}/soccer/eng.1/scoreboard`, sport: 'soccer', league: 'eng.1' },
       { url: `${API_CONFIG.ESPN_BASE}/soccer/esp.1/scoreboard`, sport: 'soccer', league: 'esp.1' },
       { url: `${API_CONFIG.ESPN_BASE}/soccer/ita.1/scoreboard`, sport: 'soccer', league: 'ita.1' },
@@ -1091,9 +1098,9 @@ class SportsApiService {
       { url: `${API_CONFIG.ESPN_BASE}/soccer/mex.1/scoreboard`, sport: 'soccer', league: 'mex.1' },
       { url: `${API_CONFIG.ESPN_BASE}/soccer/ned.1/scoreboard`, sport: 'soccer', league: 'ned.1' },
       { url: `${API_CONFIG.ESPN_BASE}/soccer/por.1/scoreboard`, sport: 'soccer', league: 'por.1' },
-      { url: `${API_CONFIG.ESPN_BASE}/basketball/nba/scoreboard`, sport: 'basketball', league: 'nba' },
+      { url: `${API_CONFIG.ESPN_BASE}/basketball/nba/scoreboard?dates=${todayYmd}`, sport: 'basketball', league: 'nba' },
       { url: `${API_CONFIG.ESPN_BASE}/basketball/nbl/scoreboard`, sport: 'basketball', league: 'nbl' },
-      { url: `${API_CONFIG.ESPN_BASE}/hockey/nhl/scoreboard`, sport: 'hockey', league: 'nhl' },
+      { url: `${API_CONFIG.ESPN_BASE}/hockey/nhl/scoreboard?dates=${todayYmd}`, sport: 'hockey', league: 'nhl' },
       { url: `${API_CONFIG.ESPN_BASE}/football/nfl/scoreboard`, sport: 'football', league: 'nfl' },
     ];
 
@@ -1264,11 +1271,127 @@ class SportsApiService {
     return null;
   }
 
+  private mapEspnEventToLiveMatch(
+    ev: any,
+    cfg: SportLeagueConfig,
+    liveOnly: boolean
+  ): LiveMatch | null {
+    const clockInfo = parseClockAndStatus(ev, cfg.sport);
+    if (clockInfo.status === 'FT') return null;
+    if (liveOnly && !clockInfo.isLive) return null;
+
+    const comp = ev.competitions?.[0];
+    const home = comp?.competitors?.find((c: any) => c.homeAway === 'home') || comp?.competitors?.[0];
+    const away = comp?.competitors?.find((c: any) => c.homeAway === 'away') || comp?.competitors?.[1];
+
+    const homeName = home?.team?.displayName || 'Home Team';
+    const awayName = away?.team?.displayName || 'Away Team';
+
+    const compInfo = parseCompetitionInfo(ev, cfg);
+    if (
+      isUnsupportedStreamingCompetition(compInfo.name, `${homeName} vs ${awayName}`) ||
+      !isValidFixture({ homeTeam: homeName, awayTeam: awayName, competition: compInfo.name, sport: cfg.sport })
+    ) {
+      return null;
+    }
+
+    const isUsProLeague = cfg.league === 'nba' || cfg.league === 'nhl' || cfg.league === 'nfl';
+    const rawHomeLogo = home?.team?.logo && !home.team.logo.includes('default-team-logo') ? home.team.logo : null;
+    const rawAwayLogo = away?.team?.logo && !away.team.logo.includes('default-team-logo') ? away.team.logo : null;
+    const homeLogo =
+      rawHomeLogo ||
+      (isUsProLeague && home?.team?.abbreviation
+        ? `https://a.espncdn.com/i/teamlogos/${cfg.league}/500/scoreboard/${home.team.abbreviation.toLowerCase()}.png`
+        : getTeamCrest(homeName, cfg.sport));
+
+    const awayLogo =
+      rawAwayLogo ||
+      (isUsProLeague && away?.team?.abbreviation
+        ? `https://a.espncdn.com/i/teamlogos/${cfg.league}/500/scoreboard/${away.team.abbreviation.toLowerCase()}.png`
+        : getTeamCrest(awayName, cfg.sport));
+
+    const isLive = clockInfo.isLive;
+    const scoreHome = isLive ? (parseInt(home?.score || '0', 10) || 0) : 0;
+    const scoreAway = isLive ? (parseInt(away?.score || '0', 10) || 0) : 0;
+
+    const sportKey =
+      cfg.sport === 'soccer'
+        ? 'soccer'
+        : cfg.sport === 'basketball'
+        ? 'basketball'
+        : cfg.sport === 'hockey'
+        ? 'hockey'
+        : cfg.sport === 'football'
+        ? 'american_football'
+        : 'other';
+
+    const kickoffTimestamp = parseKickoffTimestamp(ev.date);
+    const scheduleInfo = formatMatchSchedule(ev.date);
+    const displayTime = isLive ? `${clockInfo.playTime} Live` : scheduleInfo.fullKickoff;
+
+    const matchObj: LiveMatch = {
+      id: `espn-${cfg.league}-${ev.id}`,
+      title: `${homeName} vs ${awayName}`,
+      homeTeam: homeName,
+      awayTeam: awayName,
+      competition: compInfo.name,
+      competitionLogo: compInfo.logo,
+      score: { home: scoreHome, away: scoreAway },
+      minute: clockInfo.minute,
+      playTime: clockInfo.playTime,
+      status: clockInfo.status,
+      kickoffTime: displayTime,
+      time: displayTime,
+      kickoffTimestamp,
+      rawDate: ev.date,
+      isLive,
+      imageUrl: resolveSportBackground(
+        sportKey,
+        compInfo.name,
+        comp?.venue?.images?.[0]?.href,
+        homeName,
+        awayName,
+        String(ev.id),
+        homeLogo,
+        awayLogo
+      ),
+      hasLiveStream: isLive,
+      homeBadge: homeLogo,
+      awayBadge: awayLogo,
+      streamUrl: isLive
+        ? `${API_CONFIG.DAG_SPORTS_BASE}/stream/tv/${cfg.fallbackChannel || getBroadcastChannelId(compInfo.name, sportKey)}.json`
+        : undefined,
+      streams: isLive
+        ? [
+            {
+              id: `srv-${cfg.fallbackChannel || getBroadcastChannelId(compInfo.name, sportKey)}`,
+              name: 'Server 1 (Live HD Broadcast)',
+              url: `${API_CONFIG.DAG_SPORTS_BASE}/stream/tv/${cfg.fallbackChannel || getBroadcastChannelId(compInfo.name, sportKey)}.json`,
+            },
+          ]
+        : [],
+      sport: sportKey as any,
+      venue: comp?.venue?.fullName || 'Arena',
+    };
+
+    if (hasMatchEnded(matchObj)) {
+      return null;
+    }
+
+    return matchObj;
+  }
+
   /**
-   * Fetches real live matches across all supported sports directly from ESPN scoreboard.
-   * When liveOnly is true (default), strictly returns events that are currently in-play (in).
+   * Fetches matches for a specific EAT calendar day offset (0 = Today, 1 = Tomorrow, 2 = +2d, ...).
+   * Explicitly uses ESPN `?dates=YYYYMMDD` so only fixtures belonging to that calendar day are fetched,
+   * records finished events immediately for cross-source eviction, and filters strictly by EAT day.
    */
-  async getScoreboardMatches(leagueKey?: string, liveOnly = false): Promise<LiveMatch[]> {
+  async getScoreboardMatchesForDate(
+    dayOffset = 0,
+    leagueKey?: string,
+    liveOnly = false,
+    forceRefresh = false
+  ): Promise<LiveMatch[]> {
     if (leagueKey && isUnsupportedStreamingCompetition(leagueKey)) {
       return [];
     }
@@ -1277,10 +1400,11 @@ class SportsApiService {
       return [];
     }
 
-    const cacheKey = `${resolvedKey || 'all'}_${liveOnly}`;
+    const eatYmd = getEATYYYYMMDD(dayOffset);
+    const cacheKey = `day_${dayOffset}_${eatYmd}_${resolvedKey || 'all'}_${liveOnly}`;
     const now = Date.now();
     const cached = this.scoreboardCache.get(cacheKey);
-    if (cached && now - cached.timestamp < this.SCOREBOARD_CACHE_TTL) {
+    if (!forceRefresh && cached && now - cached.timestamp < this.SCOREBOARD_CACHE_TTL) {
       return cached.data;
     }
 
@@ -1289,139 +1413,113 @@ class SportsApiService {
       return inFlight;
     }
 
+    const defaultLeagueKeys = [
+      'pl',
+      'laliga',
+      'seriea',
+      'bundesliga',
+      'ligue1',
+      'ucl',
+      'uel',
+      'uecl',
+      'efl_championship',
+      'eredivisie',
+      'primeira_liga',
+      'scottish_premiership',
+      'super_lig',
+      'saudi_pro',
+      'mls',
+      'brasileirao',
+      'argentina_primera',
+      'liga_mx',
+      'fifa_friendly',
+      'nba',
+      'wnba',
+      'nbl',
+      'nhl',
+      'nfl',
+    ];
+
     const leaguesToFetch = resolvedKey
       ? [SUPPORTED_LEAGUES[resolvedKey]].filter(Boolean)
-      : [
-          SUPPORTED_LEAGUES['pl'],
-          SUPPORTED_LEAGUES['laliga'],
-          SUPPORTED_LEAGUES['seriea'],
-          SUPPORTED_LEAGUES['bundesliga'],
-          SUPPORTED_LEAGUES['ligue1'],
-          SUPPORTED_LEAGUES['ucl'],
-          SUPPORTED_LEAGUES['uel'],
-          SUPPORTED_LEAGUES['fifa_friendly'],
-          SUPPORTED_LEAGUES['nba'],
-          SUPPORTED_LEAGUES['nbl'],
-          SUPPORTED_LEAGUES['nhl'],
-          SUPPORTED_LEAGUES['nfl'],
-        ].filter(Boolean);
+      : defaultLeagueKeys.map(k => SUPPORTED_LEAGUES[k]).filter(Boolean);
+
+    const prevYmd = getEATYYYYMMDD(dayOffset - 1);
+    const americasLeagues = new Set([
+      'nba',
+      'wnba',
+      'nhl',
+      'nfl',
+      'usa.1',
+      'mex.1',
+      'arg.1',
+      'bra.1',
+      'conmebol.libertadores',
+    ]);
+    const eatHour = new Date(now + 3 * 3600 * 1000).getUTCHours();
+    const needsPrevOverlapAll = dayOffset >= 0 && eatHour < 6;
 
     const fetchPromise = (async () => {
       try {
         const matches: LiveMatch[] = [];
+        const seenMatchIds = new Set<string>();
+        const queryTime = new Date();
 
-    const results = await Promise.allSettled(
-      leaguesToFetch.map(async cfg => {
-        const url = `${API_CONFIG.ESPN_BASE}/${cfg.sport}/${cfg.league}/scoreboard`;
-        const res = await fetch(url);
-        if (!res.ok) return [];
-        const data = await res.json();
-        const events = data.events || [];
-        this.recordFinishedEvents(events, cfg.sport);
+        const results = await Promise.allSettled(
+          leaguesToFetch.map(async cfg => {
+            const datesToQuery =
+              needsPrevOverlapAll || americasLeagues.has(cfg.league)
+                ? [eatYmd, prevYmd]
+                : [eatYmd];
 
-        return events
-          .map((ev: any): LiveMatch | null => {
-            const clockInfo = parseClockAndStatus(ev, cfg.sport);
-            // Always exclude finished matches
-            if (clockInfo.status === 'FT') return null;
-            // Exclude upcoming games only if liveOnly is strictly requested
-            if (liveOnly && !clockInfo.isLive) return null;
-
-            const comp = ev.competitions?.[0];
-            const home = comp?.competitors?.find((c: any) => c.homeAway === 'home') || comp?.competitors?.[0];
-            const away = comp?.competitors?.find((c: any) => c.homeAway === 'away') || comp?.competitors?.[1];
-
-            const homeName = home?.team?.displayName || 'Home Team';
-            const awayName = away?.team?.displayName || 'Away Team';
-
-            const compInfo = parseCompetitionInfo(ev, cfg);
-            if (
-              isUnsupportedStreamingCompetition(compInfo.name, `${homeName} vs ${awayName}`) ||
-              !isValidFixture({ homeTeam: homeName, awayTeam: awayName, competition: compInfo.name, sport: cfg.sport })
-            ) {
-              return null;
-            }
-
-            const isUsProLeague = cfg.league === 'nba' || cfg.league === 'nhl' || cfg.league === 'nfl';
-            const rawHomeLogo = home?.team?.logo && !home.team.logo.includes('default-team-logo') ? home.team.logo : null;
-            const rawAwayLogo = away?.team?.logo && !away.team.logo.includes('default-team-logo') ? away.team.logo : null;
-            const homeLogo =
-              rawHomeLogo ||
-              (isUsProLeague && home?.team?.abbreviation
-                ? `https://a.espncdn.com/i/teamlogos/${cfg.league}/500/scoreboard/${home.team.abbreviation.toLowerCase()}.png`
-                : getTeamCrest(homeName, cfg.sport));
-
-            const awayLogo =
-              rawAwayLogo ||
-              (isUsProLeague && away?.team?.abbreviation
-                ? `https://a.espncdn.com/i/teamlogos/${cfg.league}/500/scoreboard/${away.team.abbreviation.toLowerCase()}.png`
-                : getTeamCrest(awayName, cfg.sport));
-
-            const isLive = clockInfo.isLive;
-            const scoreHome = isLive ? (parseInt(home?.score || '0', 10) || 0) : 0;
-            const scoreAway = isLive ? (parseInt(away?.score || '0', 10) || 0) : 0;
-
-            const sportKey = cfg.sport === 'soccer' ? 'soccer' : cfg.sport === 'basketball' ? 'basketball' : cfg.sport === 'hockey' ? 'hockey' : cfg.sport === 'football' ? 'american_football' : 'other';
-            const kickoffTimestamp = parseKickoffTimestamp(ev.date);
-            const scheduleInfo = formatMatchSchedule(ev.date);
-            const displayTime = isLive ? `${clockInfo.playTime} Live` : scheduleInfo.fullKickoff;
-
-            const bgImage = resolveSportBackground(
-              sportKey,
-              compInfo.name,
-              comp?.venue?.images?.[0]?.href,
-              homeName,
-              awayName,
-              String(ev.id),
-              homeLogo,
-              awayLogo
+            const dateResponses = await Promise.allSettled(
+              datesToQuery.map(async ymd => {
+                const url = `${API_CONFIG.ESPN_BASE}/${cfg.sport}/${cfg.league}/scoreboard?dates=${ymd}`;
+                const res = await fetch(url);
+                if (!res.ok) return [];
+                const data = await res.json();
+                return Array.isArray(data.events) ? data.events : [];
+              })
             );
 
-            return {
-              id: `espn-${cfg.league}-${ev.id}`,
-              title: `${homeName} vs ${awayName}`,
-              homeTeam: homeName,
-              awayTeam: awayName,
-              competition: compInfo.name,
-              competitionLogo: compInfo.logo,
-              score: { home: scoreHome, away: scoreAway },
-              minute: clockInfo.minute,
-              playTime: clockInfo.playTime,
-              status: clockInfo.status,
-              kickoffTime: displayTime,
-              time: displayTime,
-              kickoffTimestamp,
-              rawDate: ev.date,
-              isLive,
-              imageUrl: bgImage,
-              hasLiveStream: isLive,
-              homeBadge: homeLogo,
-              awayBadge: awayLogo,
-              streamUrl: isLive
-                ? `${API_CONFIG.DAG_SPORTS_BASE}/stream/tv/${cfg.fallbackChannel || getBroadcastChannelId(compInfo.name, sportKey)}.json`
-                : undefined,
-              streams: isLive
-                ? [
-                    {
-                      id: `srv-${cfg.fallbackChannel || getBroadcastChannelId(compInfo.name, sportKey)}`,
-                      name: 'Server 1 (Live HD Broadcast)',
-                      url: `${API_CONFIG.DAG_SPORTS_BASE}/stream/tv/${cfg.fallbackChannel || getBroadcastChannelId(compInfo.name, sportKey)}.json`,
-                    },
-                  ]
-                : [],
-              sport: sportKey as any,
-              venue: comp?.venue?.fullName || 'Arena',
-            };
-          })
-          .filter(Boolean) as LiveMatch[];
-      })
-    );
+            const events: any[] = [];
+            const seenEvIds = new Set<string>();
+            dateResponses.forEach(dr => {
+              if (dr.status === 'fulfilled') {
+                dr.value.forEach((ev: any) => {
+                  const eid = String(ev?.id || '');
+                  if (eid && seenEvIds.has(eid)) return;
+                  if (eid) seenEvIds.add(eid);
+                  events.push(ev);
+                });
+              }
+            });
 
-    results.forEach(r => {
-      if (r.status === 'fulfilled' && Array.isArray(r.value)) {
-        matches.push(...r.value);
-      }
-    });
+            this.recordFinishedEvents(events, cfg.sport);
+
+            return events
+              .map((ev: any): LiveMatch | null => {
+                const mapped = this.mapEspnEventToLiveMatch(ev, cfg, liveOnly);
+                if (!mapped) return null;
+                if (!isMatchOnEATDayOffset(mapped, dayOffset, queryTime)) {
+                  return null;
+                }
+                return mapped;
+              })
+              .filter(Boolean) as LiveMatch[];
+          })
+        );
+
+        results.forEach(r => {
+          if (r.status === 'fulfilled' && Array.isArray(r.value)) {
+            r.value.forEach(m => {
+              if (!seenMatchIds.has(m.id)) {
+                seenMatchIds.add(m.id);
+                matches.push(m);
+              }
+            });
+          }
+        });
 
         if (matches.length > 0) {
           matchArtworkEnricher.enrichMatches(matches);
@@ -1436,6 +1534,36 @@ class SportsApiService {
 
     this.inFlightScoreboardPromises.set(cacheKey, fetchPromise);
     return fetchPromise;
+  }
+
+  /**
+   * Fetches real active (Today + Tomorrow EAT) matches across supported sports scoreboards.
+   * Strictly bounded to Today & Tomorrow via explicit `?dates=YYYYMMDD` queries.
+   */
+  async getScoreboardMatches(leagueKey?: string, liveOnly = false): Promise<LiveMatch[]> {
+    if (liveOnly) {
+      return this.getScoreboardMatchesForDate(0, leagueKey, true);
+    }
+
+    const [todayRes, tomorrowRes] = await Promise.allSettled([
+      this.getScoreboardMatchesForDate(0, leagueKey, false),
+      this.getScoreboardMatchesForDate(1, leagueKey, false),
+    ]);
+
+    const combined: LiveMatch[] = [];
+    const seenIds = new Set<string>();
+    [todayRes, tomorrowRes].forEach(res => {
+      if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+        res.value.forEach(m => {
+          if (!seenIds.has(m.id)) {
+            seenIds.add(m.id);
+            combined.push(m);
+          }
+        });
+      }
+    });
+
+    return combined;
   }
 
   /**

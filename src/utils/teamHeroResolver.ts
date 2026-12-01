@@ -16,6 +16,7 @@ import { ImageSourcePropType } from 'react-native';
 import { normalizeTeamId, normalizeLeagueId } from '../services/profileStorage';
 import { competitionResolverService } from '../services/competitionResolverService';
 import { imageCacheService, normalizeImageUrl } from '../services/imageCacheService';
+import { resolveThumbnailBackground } from './thumbnailBackgroundResolver';
 
 export const LOCAL_TEAM_HEROES: Record<string, ImageSourcePropType> = {
   'team-barcelona': require('../../assets/images/heroes/teams/barcelona.jpg'),
@@ -54,10 +55,26 @@ export const LOCAL_COMPETITION_HEROES: Record<string, ImageSourcePropType> = {
   uecl: require('../../assets/images/heroes/competitions/uecl.jpg'),
   pl: require('../../assets/images/heroes/competitions/pl.jpg'),
   laliga: require('../../assets/images/heroes/competitions/laliga.jpg'),
+  laliga2: require('../../assets/images/heroes/competitions/laliga2.jpg'),
   bundesliga: require('../../assets/images/heroes/competitions/bundesliga.jpg'),
-  seriea: require('../../assets/images/thumbnails/serie_a.png'),
+  bundesliga2: require('../../assets/images/heroes/competitions/bundesliga2.jpg'),
+  austrian_bundesliga: require('../../assets/images/heroes/competitions/austrian_bundesliga.jpg'),
+  seriea: require('../../assets/images/heroes/competitions/seriea.jpg'),
+  serie_b: require('../../assets/images/heroes/competitions/serie_b.jpg'),
   ligue1: require('../../assets/images/heroes/competitions/ligue1.jpg'),
+  ligue2: require('../../assets/images/heroes/competitions/ligue2.jpg'),
+  efl_championship: require('../../assets/images/thumbnails/efl.png'),
+  efl: require('../../assets/images/thumbnails/efl.png'),
+  efl_league_one: require('../../assets/images/heroes/competitions/efl_league_one.jpg'),
+  primeira_liga: require('../../assets/images/heroes/competitions/primeira_liga.jpg'),
+  scottish_premiership: require('../../assets/images/heroes/competitions/scottish_premiership.jpg'),
+  belgian_pro_league: require('../../assets/images/heroes/competitions/belgian_pro_league.jpg'),
+  a_league: require('../../assets/images/heroes/competitions/a_league.jpg'),
+  libertadores: require('../../assets/images/heroes/competitions/libertadores.jpg'),
+  wc: require('../../assets/images/heroes/competitions/wc.jpg'),
   nba: require('../../assets/images/heroes/competitions/nba.jpg'),
+  wnba: require('../../assets/images/heroes/competitions/wnba.jpg'),
+  nbl: require('../../assets/images/heroes/competitions/nbl.jpg'),
   nhl: require('../../assets/images/heroes/competitions/nhl.jpg'),
   nfl: require('../../assets/images/heroes/competitions/nfl.jpg'),
   euroleague: require('../../assets/images/heroes/competitions/euroleague.jpg'),
@@ -68,12 +85,20 @@ export const LOCAL_COMPETITION_HEROES: Record<string, ImageSourcePropType> = {
   liga_femenina: require('../../assets/images/thumbnails/liga_femenina.jpg'),
   wnbl: require('../../assets/images/thumbnails/wnbl.jpg'),
   slovak_basketball: require('../../assets/images/thumbnails/slovak_basketball.png'),
+  del: require('../../assets/images/thumbnails/del.jpg'),
+  icehl: require('../../assets/images/thumbnails/austrian_ice_hockey.jpg'),
+  hockey_allsvenskan: require('../../assets/images/thumbnails/hockey_allsvenskan.jpg'),
   norway_elitehockey: require('../../assets/images/thumbnails/norway_elitehockey.jpg'),
   top_14: require('../../assets/images/thumbnails/top_14.webp'),
   k_league: require('../../assets/images/thumbnails/k_league.jpg'),
   malaysia_super_league: require('../../assets/images/thumbnails/malaysia_super_league.png'),
   azerbaijan_premier: require('../../assets/images/thumbnails/azerbaijan_premier.jpg'),
   israeli_premier: require('../../assets/images/thumbnails/israeli_premier.png'),
+  ukrainian_premier: require('../../assets/images/thumbnails/ukrainian_premier.jpg'),
+  kenyan_premier: require('../../assets/images/heroes/competitions/kenyan_premier.jpg'),
+  j1_league: require('../../assets/images/thumbnails/j1.jpg'),
+  csl: require('../../assets/images/thumbnails/csl.jpg'),
+  fifa_u17: require('../../assets/images/thumbnails/fifa_u17.jpg'),
   caf_champions_league: require('../../assets/images/thumbnails/caf_champions_league.jpg'),
   isl: require('../../assets/images/thumbnails/isl.jpg'),
   eredivisie: require('../../assets/images/heroes/competitions/eredivisie.jpg'),
@@ -140,15 +165,36 @@ export function getLocalTeamHero(teamId?: string, teamName?: string): ImageSourc
 }
 
 /**
- * Resolves a bundled local hero photograph synchronously for major competitions.
+ * Synchronous hero fallback for any team screen before async club stadium lookup finishes.
+ */
+export function getTeamHeroImmediateFallback(params: {
+  teamId?: string;
+  teamName?: string;
+  competitionId?: string;
+  competitionName?: string;
+  sport?: string;
+}): ImageSourcePropType {
+  return (
+    getLocalTeamHero(params.teamId, params.teamName) ||
+    getLocalCompetitionHero(params.competitionId, params.competitionName, params.sport) ||
+    resolveThumbnailBackground(params.competitionName || params.competitionId, params.sport)
+  );
+}
+
+/**
+ * Resolves a bundled local hero photograph synchronously for any competition,
+ * falling back to curated league/sport artwork so headers are never blank.
  */
 export function getLocalCompetitionHero(
   compId?: string,
   compName?: string,
   sport?: string
-): ImageSourcePropType | null {
+): ImageSourcePropType {
   const key = getCanonicalCompHeroKey(compId, compName, sport);
-  return (key && LOCAL_COMPETITION_HEROES[key]) || null;
+  return (
+    (key && LOCAL_COMPETITION_HEROES[key]) ||
+    resolveThumbnailBackground(compName || compId, sport)
+  );
 }
 
 async function queryWikimediaHeroUrl(query: string): Promise<string | null> {
@@ -242,12 +288,15 @@ export async function resolveTeamHeroSource(params: {
   teamName?: string;
   stadium?: string;
   sport?: string;
-}): Promise<ImageSourcePropType | null> {
+  competitionId?: string;
+  competitionName?: string;
+}): Promise<ImageSourcePropType> {
   const local = getLocalTeamHero(params.teamId, params.teamName);
   if (local) return local;
 
+  const compFallback = getTeamHeroImmediateFallback(params);
   const canonKey = getCanonicalTeamHeroKey(params.teamId, params.teamName);
-  if (!canonKey) return null;
+  if (!canonKey) return compFallback;
   const entityKey = `hero:team:${canonKey}`;
 
   // Check hydrated cache synchronously
@@ -258,12 +307,12 @@ export async function resolveTeamHeroSource(params: {
 
   if (dynamicLookupCache.has(entityKey)) {
     const cached = dynamicLookupCache.get(entityKey);
-    return cached ? { uri: cached } : null;
+    return cached ? { uri: cached } : compFallback;
   }
 
   if (inFlightHeroLookups.has(entityKey)) {
     const pending = await inFlightHeroLookups.get(entityKey)!;
-    return pending ? { uri: pending } : null;
+    return pending ? { uri: pending } : compFallback;
   }
 
   const lookupPromise = (async (): Promise<string | null> => {
@@ -321,7 +370,7 @@ export async function resolveTeamHeroSource(params: {
 
   inFlightHeroLookups.set(entityKey, lookupPromise);
   const resolved = await lookupPromise;
-  return resolved ? { uri: resolved } : null;
+  return resolved ? { uri: resolved } : compFallback;
 }
 
 /**
@@ -331,68 +380,6 @@ export async function resolveCompetitionHeroSource(params: {
   competitionId?: string;
   competitionName?: string;
   sport?: string;
-}): Promise<ImageSourcePropType | null> {
-  const local = getLocalCompetitionHero(params.competitionId, params.competitionName, params.sport);
-  if (local) return local;
-
-  const canonKey = getCanonicalCompHeroKey(params.competitionId, params.competitionName, params.sport);
-  if (!canonKey) return null;
-  const entityKey = `hero:comp:${canonKey}`;
-
-  const cachedDisk = imageCacheService.getImmediateCachedUri('hero', [], entityKey);
-  if (cachedDisk) {
-    return { uri: cachedDisk };
-  }
-
-  if (dynamicLookupCache.has(entityKey)) {
-    const cached = dynamicLookupCache.get(entityKey);
-    return cached ? { uri: cached } : null;
-  }
-
-  if (inFlightHeroLookups.has(entityKey)) {
-    const pending = await inFlightHeroLookups.get(entityKey)!;
-    return pending ? { uri: pending } : null;
-  }
-
-  const lookupPromise = (async (): Promise<string | null> => {
-    try {
-      await imageCacheService.init();
-      const postInitDisk = imageCacheService.getImmediateCachedUri('hero', [], entityKey);
-      if (postInitDisk) {
-        dynamicLookupCache.set(entityKey, postInitDisk);
-        return postInitDisk;
-      }
-
-      const qName = (params.competitionName || params.competitionId || '').trim();
-      if (!qName || qName.length < 3) {
-        dynamicLookupCache.set(entityKey, null);
-        return null;
-      }
-
-      const sportHint = params.sport === 'basketball' ? 'basketball' : params.sport === 'hockey' ? 'hockey' : 'football stadium';
-      const wikiUrl = await queryWikimediaHeroUrl(`${qName} ${sportHint}`);
-      if (!wikiUrl) {
-        dynamicLookupCache.set(entityKey, null);
-        return null;
-      }
-
-      const cachedLocal = await imageCacheService.resolveImage({
-        entityKey,
-        category: 'hero',
-        candidates: [wikiUrl],
-        priority: 0,
-      });
-
-      dynamicLookupCache.set(entityKey, cachedLocal || null);
-      return cachedLocal || null;
-    } catch {
-      return null;
-    } finally {
-      inFlightHeroLookups.delete(entityKey);
-    }
-  })();
-
-  inFlightHeroLookups.set(entityKey, lookupPromise);
-  const resolved = await lookupPromise;
-  return resolved ? { uri: resolved } : null;
+}): Promise<ImageSourcePropType> {
+  return getLocalCompetitionHero(params.competitionId, params.competitionName, params.sport);
 }

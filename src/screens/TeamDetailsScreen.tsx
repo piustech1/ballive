@@ -31,7 +31,7 @@ import { useAppNavigation } from '../navigation/NavigationContext';
 import { findCompetitionById, navigateToMatch } from '../navigation/navHelpers';
 import { teamDetailsService, TeamDetailsPayload, TeamFixtureItem } from '../services/teamDetailsService';
 import { teamEmblemService } from '../services/teamEmblemService';
-import { getLocalTeamHero, resolveTeamHeroSource } from '../utils/teamHeroResolver';
+import { getLocalTeamHero, getTeamHeroImmediateFallback, resolveTeamHeroSource } from '../utils/teamHeroResolver';
 
 interface TeamDetailsScreenProps {
   team: PopularTeam;
@@ -90,7 +90,13 @@ export const TeamDetailsScreen: React.FC<TeamDetailsScreenProps> = ({ team }) =>
       : undefined);
 
   const [heroSource, setHeroSource] = useState<ImageSourcePropType | null>(() =>
-    getLocalTeamHero(resolvedTeam.id, resolvedTeam.name)
+    getTeamHeroImmediateFallback({
+      teamId: resolvedTeam.id,
+      teamName: resolvedTeam.name,
+      competitionId,
+      competitionName,
+      sport: resolvedTeam.sport,
+    })
   );
 
   useEffect(() => {
@@ -101,12 +107,22 @@ export const TeamDetailsScreen: React.FC<TeamDetailsScreenProps> = ({ team }) =>
       return;
     }
 
-    setHeroSource(null);
+    setHeroSource(
+      getTeamHeroImmediateFallback({
+        teamId: resolvedTeam.id,
+        teamName: resolvedTeam.name,
+        competitionId,
+        competitionName,
+        sport: resolvedTeam.sport,
+      })
+    );
     resolveTeamHeroSource({
       teamId: resolvedTeam.id,
       teamName: resolvedTeam.name,
       stadium: venue,
       sport: resolvedTeam.sport,
+      competitionId,
+      competitionName,
     })
       .then(src => {
         if (mounted && src) {
@@ -118,7 +134,7 @@ export const TeamDetailsScreen: React.FC<TeamDetailsScreenProps> = ({ team }) =>
     return () => {
       mounted = false;
     };
-  }, [resolvedTeam.id, resolvedTeam.name, venue, resolvedTeam.sport]);
+  }, [resolvedTeam.id, resolvedTeam.name, venue, resolvedTeam.sport, competitionId, competitionName]);
 
   const sportLabel = useMemo(() => {
     if (details?.sportLabel) return details.sportLabel;
@@ -225,7 +241,7 @@ export const TeamDetailsScreen: React.FC<TeamDetailsScreenProps> = ({ team }) =>
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent={true} />
+      <StatusBar barStyle="light-content" />
 
       {/* Pinned Transparent-to-Solid Navigation Row over Hero */}
       <HeroStickyTopBar
