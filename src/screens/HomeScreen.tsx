@@ -1,9 +1,10 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   ScrollView,
   StyleSheet,
   RefreshControl,
+  AppState,
 } from 'react-native';
 import Colors from '../theme/colors';
 import { Header } from '../components/common/Header';
@@ -11,7 +12,7 @@ import { CompetitionCategories } from '../features/home/CompetitionCategories';
 import { LiveStreamsSection } from '../features/home/LiveStreamsSection';
 import { LiveMatch } from '../constants/mockData';
 
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { navigateToMatch } from '../navigation/navHelpers';
 import { useMatchOfTheDay } from '../hooks/useMatchOfTheDay';
 import { MatchOfTheDayTicker } from '../features/home/MatchOfTheDayTicker';
@@ -22,105 +23,96 @@ import { startupPreloader } from '../services/startupPreloader';
 import {
   sortMatchesWithLiveFirst,
   hasMatchEnded,
-  isMatchOnEATDayOffset,
 } from '../utils/matchStatus';
 import { getCategoryHeaderMeta, matchesCategoryFilter } from '../utils/categoryFilter';
 
-export const HomeScreen: React.FC = () => {
-  const { navigate } = useAppNavigation();
+interface HomeScreenProps {
+  isFocused?: boolean;
+}
+
+export const HomeScreen: React.FC<HomeScreenProps> = ({ isFocused = true }) => {
+  const { navigate } = useAppNavigationActions();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-  const [selectedDayOffset, setSelectedDayOffset] = useState<number>(0);
-  const [isManualDaySelection, setIsManualDaySelection] = useState<boolean>(false);
 
-  // Live match state with real API wiring (zero mock data)
+  // Live & Upcoming match state with real API wiring and automatic FT eviction (zero mock data)
   const [liveMatches, setLiveMatches] = useState<LiveMatch[]>(() =>
     streamingApiService
       .getCachedLiveMatches()
-      .filter(m => !hasMatchEnded(m) && isMatchOnEATDayOffset(m, 0))
+      .filter(m => !hasMatchEnded(m) && streamingApiService.isActiveNonEndedMatch(m))
   );
   const [isLoading, setIsLoading] = useState(() => streamingApiService.getCachedLiveMatches().length === 0);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const loadRealMatches = useCallback(
-    async (dayOffset = selectedDayOffset, manual = isManualDaySelection, forceRefresh = false) => {
-      try {
-        const res = await streamingApiService.getMatchesForDay(manual ? dayOffset : 0, {
-          autoAdvance: !manual,
-          forceRefresh,
-        });
-        setLiveMatches(res.matches);
-        if (!manual && res.resolvedDayOffset !== selectedDayOffset) {
-          setSelectedDayOffset(res.resolvedDayOffset);
-        }
-        if (res.matches.length > 0) {
-          startupPreloader.preloadMatches(res.matches);
-        }
-      } catch {
-        // Keep existing matches on network error
-      } finally {
-        setIsLoading(false);
+  const loadRealMatches = useCallback(async (forceRefresh = false) => {
+    try {
+      const fresh = await streamingApiService.getLiveMatches(forceRefresh);
+      const active = fresh.filter(
+        m => !hasMatchEnded(m) && streamingApiService.isActiveNonEndedMatch(m)
+      );
+      setLiveMatches(active);
+      if (active.length > 0) {
+        startupPreloader.preloadMatches(active);
       }
-    },
-    [selectedDayOffset, isManualDaySelection]
-  );
+    } catch {
+      // Keep existing matches on network error
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const unsubscribe = streamingApiService.subscribe(live => {
       if (!Array.isArray(live)) return;
-      const dayPool = live.filter(
-        m =>
-          streamingApiService.isActiveNonEndedMatch(m) &&
-          isMatchOnEATDayOffset(m, selectedDayOffset)
-      );
-      if (dayPool.length > 0) {
-        setLiveMatches(dayPool);
-      } else if (!isManualDaySelection && selectedDayOffset === 0) {
-        // Active day collapsed to 0 remaining live/upcoming matches -> auto-advance to next day
-        streamingApiService
-          .getMatchesForDay(0, { autoAdvance: true, forceRefresh: false })
-          .then(res => {
-            setLiveMatches(res.matches);
-            if (res.resolvedDayOffset !== 0) {
-              setSelectedDayOffset(res.resolvedDayOffset);
-            }
-          })
-          .catch(() => {});
-      } else {
-        setLiveMatches([]);
+      const active = live.filter(m => streamingApiService.isActiveNonEndedMatch(m));
+      setLiveMatches(active);
+      if (active.length > 0) {
+        setIsLoading(false);
       }
     });
-    loadRealMatches(selectedDayOffset, isManualDaySelection, false);
-    const timer = setInterval(() => loadRealMatches(selectedDayOffset, isManualDaySelection, false), 25000);
-    return () => {
-      unsubscribe();
-      clearInterval(timer);
-    };
-  }, [loadRealMatches, selectedDayOffset, isManualDaySelection]);
+    return unsubscribe;
+  }, []);
 
-  const handleSelectDayOffset = useCallback(
-    (dayOffset: number) => {
-      setIsManualDaySelection(true);
-      setSelectedDayOffset(dayOffset);
-      const cachedPool = streamingApiService
-        .getCachedLiveMatches()
-        .filter(
-          m =>
-            streamingApiService.isActiveNonEndedMatch(m) &&
-            isMatchOnEATDayOffset(m, dayOffset)
-        );
-      setLiveMatches(sortMatchesWithLiveFirst(cachedPool));
-      if (cachedPool.length === 0) {
-        setIsLoading(true);
+  const appStateRef = useRef(AppState.currentState);
+  useEffect(() => {
+    if (!isFocused) return;
+
+    loadRealMatches(false);
+
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const startPolling = () => {
+      if (timer) clearInterval(timer);
+      timer = setInterval(() => {
+        if (appStateRef.current === 'active') {
+          loadRealMatches(false);
+        }
+      }, 25000);
+    };
+
+    if (appStateRef.current === 'active') {
+      startPolling();
+    }
+
+    const appSub = AppState.addEventListener('change', nextState => {
+      appStateRef.current = nextState;
+      if (nextState === 'active') {
+        loadRealMatches(false);
+        startPolling();
+      } else if (timer) {
+        clearInterval(timer);
+        timer = null;
       }
-      loadRealMatches(dayOffset, true, false);
-    },
-    [loadRealMatches]
-  );
+    });
+
+    return () => {
+      if (timer) clearInterval(timer);
+      appSub.remove();
+    };
+  }, [isFocused, loadRealMatches]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await Promise.all([loadRealMatches(selectedDayOffset, isManualDaySelection, true), refreshMotd()]);
+    await Promise.all([loadRealMatches(true), refreshMotd()]);
     setIsRefreshing(false);
   };
 
@@ -223,7 +215,7 @@ export const HomeScreen: React.FC = () => {
   );
   const displayedMatches = filteredMatches;
 
-  const { motdMatch, refreshMotd } = useMatchOfTheDay(displayedMatches.length > 0 ? displayedMatches : liveMatches);
+  const { motdMatch, refreshMotd } = useMatchOfTheDay(liveMatches);
 
   return (
     <View style={styles.container}>
@@ -234,6 +226,7 @@ export const HomeScreen: React.FC = () => {
         onFilterPress={handleFilterPress}
         onMenuPress={handleMenuPress}
         onNotificationsPress={handleNotificationsPress}
+        isActive={isFocused}
       />
 
       {/* ── MAIN VERTICAL SCROLLABLE CONTENT ── */}
@@ -257,19 +250,16 @@ export const HomeScreen: React.FC = () => {
           onSelectCategory={handleCategorySelect}
         />
 
-        {/* 2. Live & Upcoming Streams Section (Day-scoped + auto next-day advance) */}
+        {/* 2. Live & Upcoming Streams Section */}
         <LiveStreamsSection
           matches={displayedMatches}
           isLoading={isLoading}
-          selectedDayOffset={selectedDayOffset}
-          onSelectDayOffset={handleSelectDayOffset}
           hasActiveFilter={isFilterApplied}
           onResetFilters={() => {
             setSearchQuery('');
             setSelectedCategoryId(null);
             setStatusFilter('all');
             setCompetitionFilter('all');
-            setIsManualDaySelection(false);
           }}
           onViewAllPress={handleViewAllLiveStreams}
           onMatchPress={handleMatchPress}

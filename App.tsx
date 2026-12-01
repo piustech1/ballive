@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet, StatusBar, Platform } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import Colors from './src/theme/colors';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { DiscoverScreen } from './src/screens/DiscoverScreen';
@@ -42,11 +42,10 @@ const AppContent: React.FC = () => {
   React.useEffect(() => {
     let isMounted = true;
 
-    // Keep system status bar light-content & translucent without triggering RN setHidden(false) resets
-    StatusBar.setBarStyle('light-content');
-    if (Platform.OS === 'android') {
-      StatusBar.setTranslucent(true);
-      StatusBar.setBackgroundColor('transparent');
+    // Android edge-to-edge & white status icons are owned natively by MainActivity/SystemBarsModule;
+    // keep iOS StatusBar light-content without triggering Android WindowUtil inset listeners.
+    if (Platform.OS === 'ios') {
+      StatusBar.setBarStyle('light-content');
     }
 
     startupPreloader.warmCoreAssetsOnStartup();
@@ -127,7 +126,7 @@ const AppContent: React.FC = () => {
           />
         );
       case 'AllLiveStreams':
-        return <AllLiveStreamsScreen />;
+        return <AllLiveStreamsScreen initialSportParam={currentRoute.params?.initialSport} />;
       case 'LiveStreamDetails':
         return (
           <LiveStreamDetailsScreen
@@ -176,18 +175,27 @@ const AppContent: React.FC = () => {
         {/* Persistent Bottom Tab Screens */}
         <View style={[styles.mainTabsContainer, !isMainRoute && styles.hiddenPane]}>
           <View style={[styles.tabPane, activeTab === 'Home' ? styles.visiblePane : styles.hiddenPane]}>
-            {shouldRenderTab('Home') && <HomeScreen />}
+            {shouldRenderTab('Home') && (
+              <HomeScreen isFocused={isMainRoute && activeTab === 'Home'} />
+            )}
           </View>
           <View style={[styles.tabPane, activeTab === 'Discover' ? styles.visiblePane : styles.hiddenPane]}>
-            {shouldRenderTab('Discover') && <DiscoverScreen />}
+            {shouldRenderTab('Discover') && (
+              <DiscoverScreen isFocused={isMainRoute && activeTab === 'Discover'} />
+            )}
           </View>
           <View style={[styles.tabPane, activeTab === 'Saved' ? styles.visiblePane : styles.hiddenPane]}>
             {shouldRenderTab('Saved') && (
-              <SavedScreen onNavigateToDiscover={() => switchTab('Discover')} />
+              <SavedScreen
+                isFocused={isMainRoute && activeTab === 'Saved'}
+                onNavigateToDiscover={() => switchTab('Discover')}
+              />
             )}
           </View>
           <View style={[styles.tabPane, activeTab === 'Profile' ? styles.visiblePane : styles.hiddenPane]}>
-            {shouldRenderTab('Profile') && <ProfileScreen />}
+            {shouldRenderTab('Profile') && (
+              <ProfileScreen isFocused={isMainRoute && activeTab === 'Profile'} />
+            )}
           </View>
         </View>
 
@@ -217,7 +225,7 @@ const AppContent: React.FC = () => {
 
 export default function App() {
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <NavigationProvider>
         <AppContent />
       </NavigationProvider>

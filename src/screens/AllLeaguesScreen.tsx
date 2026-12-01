@@ -14,10 +14,10 @@ import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeade
 import { CompetitionLogo } from '../components/common/CompetitionLogo';
 import { AppEmptyState } from '../components/common/AppEmptyState';
 import { POPULAR_LEAGUES, PopularLeague } from '../constants/discoverData';
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 
 export const AllLeaguesScreen: React.FC = () => {
-  const { navigate } = useAppNavigation();
+  const { navigate } = useAppNavigationActions();
   const [searchQuery, setSearchQuery] = useState('');
 
   const filtered = POPULAR_LEAGUES.filter(

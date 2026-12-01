@@ -444,22 +444,22 @@ export const CompetitionLogo: React.FC<CompetitionLogoProps> = React.memo(({
 
   useEffect(() => {
     let isMounted = true;
-    setFallbackIdx(-1);
+    setFallbackIdx(prev => (prev === -1 ? prev : -1));
 
     if (candidates.length === 0) {
-      setExhausted(true);
-      setResolvedUri(null);
+      setExhausted(prev => (prev ? prev : true));
+      setResolvedUri(prev => (prev === null ? prev : null));
       return;
     }
 
-    setExhausted(false);
+    setExhausted(prev => (prev ? false : prev));
 
     if (immediateUri) {
-      setResolvedUri(immediateUri);
+      setResolvedUri(prev => (prev === immediateUri ? prev : immediateUri));
       return;
     }
 
-    setResolvedUri(null);
+    setResolvedUri(prev => (prev === null ? prev : null));
     imageCacheService
       .resolveImage({
         entityKey,

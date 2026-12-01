@@ -20,16 +20,20 @@ import {
   PopularLeague,
 } from '../constants/discoverData';
 
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { navigateToMatch, findTeamById, findCompetitionById } from '../navigation/navHelpers';
 import { normalizeTeamId, normalizeLeagueId } from '../services/profileStorage';
 
 interface SavedScreenProps {
+  isFocused?: boolean;
   onNavigateToDiscover?: () => void;
 }
 
-export const SavedScreen: React.FC<SavedScreenProps> = ({ onNavigateToDiscover }) => {
-  const { navigate, switchTab } = useAppNavigation();
+export const SavedScreen: React.FC<SavedScreenProps> = ({
+  isFocused = true,
+  onNavigateToDiscover,
+}) => {
+  const { navigate, switchTab } = useAppNavigationActions();
   const {
     profile,
     isReady: isProfileReady,
@@ -45,10 +49,11 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({ onNavigateToDiscover }
 
   const [activeTab, setActiveTab] = useState<SavedTab>('matches');
 
-  // Coalesced passive sync (debounced inside SavedMatchesService to 30s)
+  // Coalesced passive sync only while Saved tab is focused
   useEffect(() => {
+    if (!isFocused) return;
     refreshSaved().catch(() => {});
-  }, [refreshSaved]);
+  }, [isFocused, refreshSaved]);
 
   const followedTeams = useMemo(() => {
     const ids = profile.followedTeamIds || [];
@@ -124,6 +129,7 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({ onNavigateToDiscover }
         matchesCount={savedMatches.length}
         teamsCount={followedTeams.length}
         competitionsCount={followedCompetitions.length}
+        isActive={isFocused}
       />
 
       <ScrollView

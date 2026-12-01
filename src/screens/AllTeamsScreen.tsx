@@ -13,11 +13,11 @@ import { AppEmptyState } from '../components/common/AppEmptyState';
 import { POPULAR_TEAMS, PopularTeam } from '../constants/discoverData';
 import { TeamCrest } from '../components/common/TeamCrest';
 import { useProfile } from '../hooks/useProfile';
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { popularTeamsService } from '../services/popularTeamsService';
 
 export const AllTeamsScreen: React.FC = () => {
-  const { navigate } = useAppNavigation();
+  const { navigate } = useAppNavigationActions();
   const { isTeamFollowed, toggleFollowTeam } = useProfile();
   const [searchQuery, setSearchQuery] = useState('');
   const [teams, setTeams] = useState<PopularTeam[]>(() =>

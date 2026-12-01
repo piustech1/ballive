@@ -15,10 +15,10 @@ import { CompetitionLogo } from '../components/common/CompetitionLogo';
 import { AppEmptyState } from '../components/common/AppEmptyState';
 import { EXPLORE_COMPETITIONS, DiscoverCompetition } from '../constants/discoverData';
 import { FEATURED_COMPETITIONS } from '../constants/mockData';
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 
 export const AllCompetitionsScreen: React.FC = () => {
-  const { navigate } = useAppNavigation();
+  const { navigate } = useAppNavigationActions();
   const [searchQuery, setSearchQuery] = useState('');
 
   const getSportTitle = (sport?: string) => {

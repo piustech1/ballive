@@ -197,7 +197,7 @@ const UniversalMatchCardComponent: React.FC<UniversalMatchCardProps> = ({
   isSaved: isSavedProp,
   onToggleSave,
 }) => {
-  const m = normalizeMatchItem(match);
+  const m = useMemo(() => normalizeMatchItem(match), [match]);
 
   const [localIsSaved, setLocalIsSaved] = useState(() =>
     isSavedProp !== undefined ? isSavedProp : savedMatchesService.isMatchSaved(m.id)
@@ -205,11 +205,14 @@ const UniversalMatchCardComponent: React.FC<UniversalMatchCardProps> = ({
 
   useEffect(() => {
     if (isSavedProp !== undefined) {
-      setLocalIsSaved(isSavedProp);
+      setLocalIsSaved(prev => (prev === isSavedProp ? prev : isSavedProp));
       return;
     }
+    const next = savedMatchesService.isMatchSaved(m.id);
+    setLocalIsSaved(prev => (prev === next ? prev : next));
     const unsubscribe = savedMatchesService.subscribe(() => {
-      setLocalIsSaved(savedMatchesService.isMatchSaved(m.id));
+      const updated = savedMatchesService.isMatchSaved(m.id);
+      setLocalIsSaved(prev => (prev === updated ? prev : updated));
     });
     return unsubscribe;
   }, [isSavedProp, m.id]);

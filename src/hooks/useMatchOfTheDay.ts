@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { DiscoverMatchup } from '../constants/discoverData';
 import { LiveMatch } from '../constants/mockData';
 import { matchOfTheDayService } from '../services/matchOfTheDayService';
@@ -6,6 +6,11 @@ import { matchOfTheDayService } from '../services/matchOfTheDayService';
 export function useMatchOfTheDay(availableLiveMatches: LiveMatch[] = []) {
   const [motdMatch, setMotdMatch] = useState<DiscoverMatchup | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const matchesRef = useRef<LiveMatch[]>(availableLiveMatches);
+  matchesRef.current = availableLiveMatches;
+
+  const hasMatches = availableLiveMatches.length > 0;
+  const firstMatchId = availableLiveMatches[0]?.id || '';
 
   useEffect(() => {
     let isMounted = true;
@@ -17,7 +22,7 @@ export function useMatchOfTheDay(availableLiveMatches: LiveMatch[] = []) {
     });
 
     matchOfTheDayService
-      .getMatchOfTheDay(availableLiveMatches)
+      .getMatchOfTheDay(matchesRef.current)
       .then(match => {
         if (isMounted) {
           setMotdMatch(match);
@@ -33,17 +38,17 @@ export function useMatchOfTheDay(availableLiveMatches: LiveMatch[] = []) {
       isMounted = false;
       unsubscribe();
     };
-  }, [availableLiveMatches]);
+  }, [hasMatches, firstMatchId]);
 
   const refreshMotd = useCallback(async () => {
     setIsLoading(true);
     try {
-      const match = await matchOfTheDayService.refreshMotd(availableLiveMatches);
+      const match = await matchOfTheDayService.refreshMotd(matchesRef.current);
       setMotdMatch(match);
     } finally {
       setIsLoading(false);
     }
-  }, [availableLiveMatches]);
+  }, []);
 
   return {
     motdMatch,

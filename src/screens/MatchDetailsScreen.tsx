@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Share,
   ScrollView,
+  InteractionManager,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,7 +38,7 @@ import {
 import { DiscoverMatchup, UPCOMING_HIGHLIGHTS } from '../constants/discoverData';
 import { useProfile } from '../hooks/useProfile';
 import { useSavedMatches } from '../hooks/useSavedMatches';
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { navigateToMatch, findCompetitionById, findTeamById } from '../navigation/navHelpers';
 import { streamingApiService } from '../services/streamingApiService';
 import { sportsApiService } from '../services/sportsApiService';
@@ -146,7 +147,7 @@ interface MatchDetailsScreenProps {
 }
 
 export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup }) => {
-  const { navigate, goBack } = useAppNavigation();
+  const { navigate, goBack } = useAppNavigationActions();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const { profile, toggleMatchReminder } = useProfile();
@@ -195,57 +196,61 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
     }
 
     let isMounted = true;
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
+      if (!isMounted) return;
 
-    // 1. Cross-reference with live scoreboards (e.g. ESPN) if active
-    sportsApiService
-      .findEspnEvent(activeMatchup.homeTeam.name, activeMatchup.awayTeam.name, activeMatchup.sport)
-      .then(found => {
-        if (!isMounted || !found) return;
-        if (found.isLive) {
-          setActiveMatchup(prev => ({
-            ...prev,
-            status: 'LIVE',
-            isLive: true,
-            minute: found.minute,
-            playTime: found.playTime,
-            homeTeam: { ...prev.homeTeam, score: found.scoreHome },
-            awayTeam: { ...prev.awayTeam, score: found.scoreAway },
-          }));
-        } else if (found.statusText && found.statusText.includes('FINAL')) {
-          setActiveMatchup(prev => ({
-            ...prev,
-            status: 'FT',
-            homeTeam: { ...prev.homeTeam, score: found.scoreHome },
-            awayTeam: { ...prev.awayTeam, score: found.scoreAway },
-          }));
-        }
-      })
-      .catch(() => {});
-
-    // 2. Resolve stream mirrors
-    if (activeMatchup.id) {
-      streamingApiService
-        .resolveStreamMirrors(
-          activeMatchup.id,
-          activeMatchup.competition,
-          activeMatchup.homeTeam.name,
-          activeMatchup.awayTeam.name
-        )
-        .then(mirrors => {
-          if (isMounted && mirrors.length > 0) {
+      // 1. Cross-reference with live scoreboards (e.g. ESPN) if active
+      sportsApiService
+        .findEspnEvent(activeMatchup.homeTeam.name, activeMatchup.awayTeam.name, activeMatchup.sport)
+        .then(found => {
+          if (!isMounted || !found) return;
+          if (found.isLive) {
             setActiveMatchup(prev => ({
               ...prev,
-              streamUrl: mirrors[0].url,
-              streams: mirrors,
-              hasLiveBroadcast: true,
+              status: 'LIVE',
+              isLive: true,
+              minute: found.minute,
+              playTime: found.playTime,
+              homeTeam: { ...prev.homeTeam, score: found.scoreHome },
+              awayTeam: { ...prev.awayTeam, score: found.scoreAway },
+            }));
+          } else if (found.statusText && found.statusText.includes('FINAL')) {
+            setActiveMatchup(prev => ({
+              ...prev,
+              status: 'FT',
+              homeTeam: { ...prev.homeTeam, score: found.scoreHome },
+              awayTeam: { ...prev.awayTeam, score: found.scoreAway },
             }));
           }
         })
         .catch(() => {});
-    }
+
+      // 2. Resolve stream mirrors
+      if (activeMatchup.id) {
+        streamingApiService
+          .resolveStreamMirrors(
+            activeMatchup.id,
+            activeMatchup.competition,
+            activeMatchup.homeTeam.name,
+            activeMatchup.awayTeam.name
+          )
+          .then(mirrors => {
+            if (isMounted && mirrors.length > 0) {
+              setActiveMatchup(prev => ({
+                ...prev,
+                streamUrl: mirrors[0].url,
+                streams: mirrors,
+                hasLiveBroadcast: true,
+              }));
+            }
+          })
+          .catch(() => {});
+      }
+    });
 
     return () => {
       isMounted = false;
+      interactionTask.cancel();
     };
   }, [activeMatchup.id]);
 
@@ -411,86 +416,94 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
 
   useEffect(() => {
     let isMounted = true;
+    let interactionTask: { cancel: () => void } | null = null;
     if (isUpcoming) {
       setIsLoadingProb(true);
-      winProbabilityService
-        .getWinProbability({
-          matchId: activeMatchup.id,
-          sport: activeMatchup.sport,
-          competition: activeMatchup.competition,
-          homeTeam: activeMatchup.homeTeam.name,
-          awayTeam: activeMatchup.awayTeam.name,
-        })
-        .then(result => {
-          if (isMounted) {
-            setWinProb(result);
-            setIsLoadingProb(false);
-          }
-        })
-        .catch(() => {
-          if (isMounted) {
-            setWinProb({ isAvailable: false });
-            setIsLoadingProb(false);
-          }
-        });
+      interactionTask = InteractionManager.runAfterInteractions(() => {
+        if (!isMounted) return;
+        winProbabilityService
+          .getWinProbability({
+            matchId: activeMatchup.id,
+            sport: activeMatchup.sport,
+            competition: activeMatchup.competition,
+            homeTeam: activeMatchup.homeTeam.name,
+            awayTeam: activeMatchup.awayTeam.name,
+          })
+          .then(result => {
+            if (isMounted) {
+              setWinProb(result);
+              setIsLoadingProb(false);
+            }
+          })
+          .catch(() => {
+            if (isMounted) {
+              setWinProb({ isAvailable: false });
+              setIsLoadingProb(false);
+            }
+          });
+      });
     } else {
       setWinProb(null);
       setIsLoadingProb(false);
     }
     return () => {
       isMounted = false;
+      interactionTask?.cancel();
     };
   }, [activeMatchup.id, activeMatchup.homeTeam.name, activeMatchup.awayTeam.name, isUpcoming]);
 
   // Load real related live & upcoming matches for discovery navigation
   useEffect(() => {
     let isMounted = true;
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
+      if (!isMounted) return;
+      streamingApiService
+        .getLiveMatches()
+        .then(liveMatches => {
+          if (!isMounted) return;
+          const converted = (liveMatches || []).filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m));
+          const pool = (converted.length > 0 ? converted : UPCOMING_HIGHLIGHTS).filter(isValidFixture);
 
-    streamingApiService
-      .getLiveMatches()
-      .then(liveMatches => {
-        if (!isMounted) return;
-        const converted = (liveMatches || []).filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m));
-        const pool = (converted.length > 0 ? converted : UPCOMING_HIGHLIGHTS).filter(isValidFixture);
+          // Strictly exclude active fixture by canonical identity and ID
+          const filtered = pool.filter(m => !isSameFixture(m, activeMatchup));
 
-        // Strictly exclude active fixture by canonical identity and ID
-        const filtered = pool.filter(m => !isSameFixture(m, activeMatchup));
+          // Deduplicate fixtures by canonical event identity
+          const deduplicated = deduplicateMatchups(filtered);
 
-        // Deduplicate fixtures by canonical event identity
-        const deduplicated = deduplicateMatchups(filtered);
+          // Prioritize same competition, then same sport, sorted chronologically with live first
+          const sameComp = deduplicated.filter(
+            m => m.competition.toLowerCase() === activeMatchup.competition.toLowerCase()
+          );
+          const sameSport = deduplicated.filter(
+            m =>
+              m.sport === activeMatchup.sport &&
+              m.competition.toLowerCase() !== activeMatchup.competition.toLowerCase()
+          );
+          const others = deduplicated.filter(
+            m =>
+              m.sport !== activeMatchup.sport &&
+              m.competition.toLowerCase() !== activeMatchup.competition.toLowerCase()
+          );
 
-        // Prioritize same competition, then same sport, sorted chronologically with live first
-        const sameComp = deduplicated.filter(
-          m => m.competition.toLowerCase() === activeMatchup.competition.toLowerCase()
-        );
-        const sameSport = deduplicated.filter(
-          m =>
-            m.sport === activeMatchup.sport &&
-            m.competition.toLowerCase() !== activeMatchup.competition.toLowerCase()
-        );
-        const others = deduplicated.filter(
-          m =>
-            m.sport !== activeMatchup.sport &&
-            m.competition.toLowerCase() !== activeMatchup.competition.toLowerCase()
-        );
+          const sorted = [
+            ...sortMatchesWithLiveFirst(sameComp),
+            ...sortMatchesWithLiveFirst(sameSport),
+            ...sortMatchesWithLiveFirst(others),
+          ];
 
-        const sorted = [
-          ...sortMatchesWithLiveFirst(sameComp),
-          ...sortMatchesWithLiveFirst(sameSport),
-          ...sortMatchesWithLiveFirst(others),
-        ];
-
-        setMoreMatches(deduplicateMatchups(sorted).slice(0, 4));
-      })
-      .catch(() => {
-        if (isMounted) {
-          const fallbackFiltered = UPCOMING_HIGHLIGHTS.filter(m => isValidFixture(m) && !isSameFixture(m, activeMatchup));
-          setMoreMatches(deduplicateMatchups(sortMatchesWithLiveFirst(fallbackFiltered)).slice(0, 4));
-        }
-      });
+          setMoreMatches(deduplicateMatchups(sorted).slice(0, 4));
+        })
+        .catch(() => {
+          if (isMounted) {
+            const fallbackFiltered = UPCOMING_HIGHLIGHTS.filter(m => isValidFixture(m) && !isSameFixture(m, activeMatchup));
+            setMoreMatches(deduplicateMatchups(sortMatchesWithLiveFirst(fallbackFiltered)).slice(0, 4));
+          }
+        });
+    });
 
     return () => {
       isMounted = false;
+      interactionTask.cancel();
     };
   }, [
     activeMatchup.id,
@@ -550,7 +563,7 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
 
   const safeTop = Math.max(insets.top, 12);
   const heroWidth = Math.max(windowWidth, 320);
-  const heroHeight = Math.min(316, Math.max(258, Math.round(heroWidth * 0.62 + safeTop * 0.48)));
+  const heroHeight = Math.min(272, Math.max(222, Math.round(heroWidth * 0.56 + safeTop * 0.32)));
 
   const homeCode = getTeamAbbreviation(activeMatchup.homeTeam.name);
   const awayCode = getTeamAbbreviation(activeMatchup.awayTeam.name);
@@ -828,9 +841,6 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
                 </TouchableOpacity>
               </View>
             </View>
-
-            {/* ── 5. MATCH INFORMATION PANEL (Competition, Venue, Kickoff, Coverage cleanly below) ── */}
-            {overviewCardPanel}
           </>
         ) : (
           <>

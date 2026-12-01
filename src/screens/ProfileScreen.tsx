@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 import {
   WhatsAppOfficialIcon,
   TikTokOfficialIcon,
@@ -37,7 +37,11 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-export const ProfileScreen: React.FC = () => {
+interface ProfileScreenProps {
+  isFocused?: boolean;
+}
+
+export const ProfileScreen: React.FC<ProfileScreenProps> = ({ isFocused = true }) => {
   const {
     profile,
     updateProfile,
@@ -45,7 +49,7 @@ export const ProfileScreen: React.FC = () => {
     toggleFollowLeague,
     toggleMatchReminder,
   } = useProfile();
-  const { navigate } = useAppNavigation();
+  const { navigate } = useAppNavigationActions();
   const insets = useSafeAreaInsets();
   const { height: windowHeight, fontScale } = useWindowDimensions();
 
@@ -156,6 +160,7 @@ export const ProfileScreen: React.FC = () => {
               sport="soccer"
               screen="profile"
               scrimVariant="extendedProfile"
+              paused={!isFocused}
               opacity={0.9}
             />
 

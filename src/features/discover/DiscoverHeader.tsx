@@ -16,19 +16,21 @@ interface DiscoverHeaderProps {
   searchQuery: string;
   onSearchChange: (text: string) => void;
   onNotificationsPress?: () => void;
+  isActive?: boolean;
 }
 
-export const DiscoverHeader: React.FC<DiscoverHeaderProps> = ({
+export const DiscoverHeader: React.FC<DiscoverHeaderProps> = React.memo(({
   searchQuery,
   onSearchChange,
   onNotificationsPress,
+  isActive = true,
 }) => {
   const insets = useSafeAreaInsets();
 
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 16) + 8 }]}>
       {/* ── ATMOSPHERIC SPORTS PLAYER BACKGROUND ARTWORK ── */}
-      <CurvedHeaderPlayerBackground sport="soccer" screen="discover" />
+      <CurvedHeaderPlayerBackground sport="soccer" screen="discover" paused={!isActive} />
 
       {/* ── TOP UTILITY & TITLE ROW ── */}
       <View style={styles.topRow}>
@@ -74,7 +76,7 @@ export const DiscoverHeader: React.FC<DiscoverHeaderProps> = ({
       </View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

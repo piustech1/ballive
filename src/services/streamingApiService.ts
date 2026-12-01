@@ -138,7 +138,7 @@ class StreamingApiService {
   private cachedUpcomingMatches: LiveMatch[] = [];
   private cachedDagMetas: any[] = [];
   private lastFetchTime = 0;
-  private readonly CACHE_TTL = 15000; // 15 seconds for responsive status transitions
+  private readonly CACHE_TTL = 22000; // 22s keeps live matches fresh without burst refetching
   private inFlightLivePromise: Promise<LiveMatch[]> | null = null;
   private inFlightUpcomingPromise: Promise<LiveMatch[]> | null = null;
   private inFlightResolutions = new Map<string, Promise<RawStreamSource[]>>();
@@ -146,6 +146,8 @@ class StreamingApiService {
   private readonly MIRRORS_CACHE_TTL = 25000; // 25 seconds
   private evictedMatchIds = new Map<string, number>();
   private liveStreamConfirmedAt = new Map<string, number>();
+  private readonly STREAM_PROBE_COOLDOWN_MS = 45000;
+  private isBackgroundProbeRunning = false;
   private readonly EVICTION_COOLDOWN_MS = 3 * 60 * 60 * 1000;
   private listeners = new Set<LiveMatchesListener>();
   private diskInitPromise: Promise<void> | null = null;
@@ -339,6 +341,32 @@ class StreamingApiService {
       hasLiveStream: true,
     });
     return !alive || this.isMatchEvicted(matchId);
+  }
+
+  /**
+   * Runs non-blocking background stream probes in small batches after initial match list delivery.
+   */
+  private scheduleBackgroundStreamHealthChecks(matches: LiveMatch[]): void {
+    if (this.isBackgroundProbeRunning || matches.length === 0) return;
+    this.isBackgroundProbeRunning = true;
+    const queue = matches.slice(0, 6);
+
+    setTimeout(() => {
+      (async () => {
+        try {
+          for (let i = 0; i < queue.length; i += 3) {
+            const batch = queue.slice(i, i + 3);
+            await Promise.allSettled(
+              batch.map(m => this.verifyLiveDagStreamHealth(m))
+            );
+          }
+        } finally {
+          this.isBackgroundProbeRunning = false;
+        }
+      })().catch(() => {
+        this.isBackgroundProbeRunning = false;
+      });
+    }, 300);
   }
 
   public subscribe(listener: LiveMatchesListener): () => void {
@@ -1008,25 +1036,26 @@ class StreamingApiService {
       // Sort upcoming fixtures strictly chronologically ascending (nearest kickoff first)
       const sortedUpcoming = sortUpcomingChronologically(uniqueUpcoming);
 
-      // Concurrently probe unconfirmed DAG LIVE fixtures (concurrency 6) so finished streams (streams: [])
-      // vanish immediately even when upstream still flags them as LIVE.
-      const espnLiveIds = new Set(espnLiveList.filter(e => e.isLive).map(e => e.id));
-      const directLiveToCheck = fetchedMatches.filter(
-        m => !espnLiveIds.has(m.id) && (m.id.startsWith('nuvio_') || m.id.startsWith('moviebay_') || m.id.includes('_sport_'))
-      );
-
-      if (directLiveToCheck.length > 0) {
-        const CONCURRENCY = 6;
-        for (let idx = 0; idx < directLiveToCheck.length; idx += CONCURRENCY) {
-          const batch = directLiveToCheck.slice(idx, idx + CONCURRENCY);
-          await Promise.allSettled(batch.map(m => this.verifyLiveDagStreamHealth(m)));
-        }
-      }
-
       const verifiedLiveMatches = fetchedMatches.filter(m => this.isActiveNonEndedMatch(m));
 
       // Combine: Verified Live matches first, then scheduled upcoming fixtures sorted chronologically
       const combined = [...verifiedLiveMatches, ...sortedUpcoming];
+
+      const directLiveToCheck = verifiedLiveMatches.filter(m => {
+        const cleanId = (m.id || '').replace(/^srv-direct-/, '').replace(/\.json$/, '');
+        const isDirectDagFixture =
+          cleanId.startsWith('nuvio_') ||
+          cleanId.startsWith('moviebay_') ||
+          cleanId.includes('_sport_');
+        if (!isDirectDagFixture) return false;
+        const lastConfirmed = this.liveStreamConfirmedAt.get(m.id) || 0;
+        return now - lastConfirmed > this.STREAM_PROBE_COOLDOWN_MS;
+      });
+
+      // Schedule non-blocking background verification for unconfirmed DAG streams (45s cooldown per match)
+      if (directLiveToCheck.length > 0) {
+        this.scheduleBackgroundStreamHealthChecks(directLiveToCheck);
+      }
 
       if (sortedUpcoming.length > 0) {
         matchArtworkEnricher.enrichMatches(sortedUpcoming);

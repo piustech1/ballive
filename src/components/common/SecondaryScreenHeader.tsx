@@ -8,7 +8,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, LucideIcon } from 'lucide-react-native';
 import Colors from '../../theme/colors';
-import { useAppNavigation } from '../../navigation/NavigationContext';
+import { useAppNavigationActions } from '../../navigation/NavigationContext';
 import { CurvedHeaderPlayerBackground } from './CurvedHeaderPlayerBackground';
 
 export interface HeaderAction {
@@ -31,7 +31,7 @@ interface SecondaryScreenHeaderProps {
   sport?: string;
 }
 
-export const SecondaryScreenHeader: React.FC<SecondaryScreenHeaderProps> = ({
+export const SecondaryScreenHeader: React.FC<SecondaryScreenHeaderProps> = React.memo(({
   title,
   subtitle,
   onBack,
@@ -42,7 +42,7 @@ export const SecondaryScreenHeader: React.FC<SecondaryScreenHeaderProps> = ({
   sport,
 }) => {
   const insets = useSafeAreaInsets();
-  const { goBack } = useAppNavigation();
+  const { goBack } = useAppNavigationActions();
 
   const handleBack = () => {
     if (onBack) {
@@ -163,7 +163,7 @@ export const SecondaryScreenHeader: React.FC<SecondaryScreenHeaderProps> = ({
       </View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

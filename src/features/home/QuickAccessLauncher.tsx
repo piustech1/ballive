@@ -19,7 +19,7 @@ import {
   BellRing,
   Bell,
 } from 'lucide-react-native';
-import { useAppNavigation } from '../../navigation/NavigationContext';
+import { useAppNavigationActions } from '../../navigation/NavigationContext';
 
 interface QuickAccessLauncherProps {
   visible: boolean;
@@ -30,7 +30,7 @@ export const QuickAccessLauncher: React.FC<QuickAccessLauncherProps> = ({
   visible,
   onClose,
 }) => {
-  const { navigate, switchTab } = useAppNavigation();
+  const { navigate, switchTab } = useAppNavigationActions();
   const insets = useSafeAreaInsets();
 
   const handleAction = (action: () => void) => {

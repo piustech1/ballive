@@ -1,8 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
-import { ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Platform, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { BarChart3 } from 'lucide-react-native';
-import Colors from '../../theme/colors';
 import { TeamCrest } from '../common/TeamCrest';
 import { getMatchupColors } from '../../utils/teamColorResolver';
 import { getTeamAbbreviation } from '../../utils/teamAbbreviationResolver';
@@ -23,7 +21,7 @@ export interface WinProbabilityBarProps {
   onAwayPress?: () => void;
 }
 
-export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
+export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = React.memo(({
   homeTeamId,
   awayTeamId,
   homeTeamName,
@@ -40,7 +38,6 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
   const homeAbbr = getTeamAbbreviation(homeTeamName);
   const awayAbbr = getTeamAbbreviation(awayTeamName);
 
-  // Authentic brand colors from BALLIVE color engine with collision avoidance
   const { homeColor: homeFillColor, awayColor: awayFillColor } = getMatchupColors(
     homeTeamName,
     awayTeamName
@@ -61,9 +58,14 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
 
   const isTwoWay = Boolean(probabilityData?.isTwoWay);
 
+  // Preserve visual proportionality while ensuring narrow <22% segments have room for crest + scaled text
+  const homeFlex = isTwoWay ? Math.max(homePercent, 18) : Math.max(homePercent, 23);
+  const drawFlex = drawPercent !== undefined ? Math.max(drawPercent, 19) : 0;
+  const awayFlex = isTwoWay ? Math.max(awayPercent, 18) : Math.max(awayPercent, 23);
+  const crestSize = minimal ? 22 : 24;
+
   return (
     <View style={minimal ? styles.minimalContainer : styles.cardContainer}>
-      {/* ── 1. HEADER (Shown only in full card mode, omitted in minimal mode) ── */}
       {!minimal && (
         <View style={styles.headerRow}>
           <View style={styles.headerTitleGroup}>
@@ -73,7 +75,6 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
         </View>
       )}
 
-      {/* ── 2. PROBABILITY BAR OR FALLBACK STATE ── */}
       {isLoading ? (
         <View style={[styles.loadingContainer, minimal && styles.minimalBarHeight]}>
           <ActivityIndicator size="small" color="#A58BFC" />
@@ -90,7 +91,7 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
               style={[
                 styles.segment,
                 styles.homeSegment,
-                { flex: Math.max(homePercent, 12), backgroundColor: homeFillColor },
+                { flex: homeFlex, backgroundColor: homeFillColor },
               ]}
             >
               <View style={styles.badgeWrapperLeft}>
@@ -99,25 +100,35 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
                   teamId={homeTeamId}
                   teamName={homeTeamName}
                   sport={sport}
-                  size={minimal ? 26 : 28}
-                  containerStyle={styles.crestContainer}
+                  size={crestSize}
+                  containerStyle={[styles.crestContainer, { width: crestSize, height: crestSize }]}
                 />
               </View>
-              <Text style={styles.segmentText} numberOfLines={1}>
+              <Text
+                style={styles.segmentText}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.68}
+              >
                 {homeAbbr} {homePercent.toFixed(1)}%
               </Text>
             </TouchableOpacity>
 
-            {/* Draw Segment (Omitted for 2-way sports like Basketball) */}
+            {/* Draw Segment (Omitted for 2-way sports like Basketball/Hockey) */}
             {!isTwoWay && drawPercent !== undefined && (
               <View
                 style={[
                   styles.segment,
                   styles.drawSegment,
-                  { flex: Math.max(drawPercent, 10), backgroundColor: drawFillColor },
+                  { flex: drawFlex, backgroundColor: drawFillColor },
                 ]}
               >
-                <Text style={styles.segmentText} numberOfLines={1}>
+                <Text
+                  style={styles.segmentText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.68}
+                >
                   DRAW {drawPercent.toFixed(1)}%
                 </Text>
               </View>
@@ -131,10 +142,15 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
               style={[
                 styles.segment,
                 styles.awaySegment,
-                { flex: Math.max(awayPercent, 12), backgroundColor: awayFillColor },
+                { flex: awayFlex, backgroundColor: awayFillColor },
               ]}
             >
-              <Text style={styles.segmentText} numberOfLines={1}>
+              <Text
+                style={[styles.segmentText, styles.awaySegmentText]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.68}
+              >
                 {awayAbbr} {awayPercent.toFixed(1)}%
               </Text>
               <View style={styles.badgeWrapperRight}>
@@ -143,15 +159,14 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
                   teamId={awayTeamId}
                   teamName={awayTeamName}
                   sport={sport}
-                  size={minimal ? 26 : 28}
-                  containerStyle={styles.crestContainer}
+                  size={crestSize}
+                  containerStyle={[styles.crestContainer, { width: crestSize, height: crestSize }]}
                 />
               </View>
             </TouchableOpacity>
           </View>
         </View>
       ) : (
-        /* Clean, authentic unavailable state without fabricating numbers */
         <View style={[styles.unavailableContainer, minimal && styles.unavailableMinimal]}>
           <View style={styles.unavailableRow}>
             <BarChart3 size={15} color="#A098B5" strokeWidth={2} style={styles.unavailableIcon} />
@@ -164,7 +179,6 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
         </View>
       )}
 
-      {/* Provider Attribution Subtitle (Omitted in minimal mode) */}
       {!minimal && isAvailable && probabilityData?.provider && (
         <View style={styles.providerRow}>
           <Text style={styles.providerText}>
@@ -174,7 +188,7 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = ({
       )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   cardContainer: {
@@ -238,7 +252,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 5,
+    overflow: 'hidden',
+    minWidth: 0,
   },
   homeSegment: {
     justifyContent: 'flex-start',
@@ -246,30 +262,35 @@ const styles = StyleSheet.create({
   },
   drawSegment: {
     justifyContent: 'center',
+    paddingHorizontal: 4,
   },
   awaySegment: {
     justifyContent: 'flex-end',
     paddingRight: 6,
   },
   badgeWrapperLeft: {
-    marginRight: 6,
+    marginRight: 4,
+    flexShrink: 0,
   },
   badgeWrapperRight: {
-    marginLeft: 6,
+    marginLeft: 4,
+    flexShrink: 0,
   },
   crestContainer: {
-    width: 28,
-    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'transparent',
   },
   segmentText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '900',
-    letterSpacing: 0.2,
+    letterSpacing: 0.15,
+    flexShrink: 1,
     fontFamily: Platform.select({ ios: 'System', android: 'sans-serif-condensed' }),
+  },
+  awaySegmentText: {
+    textAlign: 'right',
   },
   loadingContainer: {
     flexDirection: 'row',

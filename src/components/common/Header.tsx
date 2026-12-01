@@ -24,21 +24,23 @@ interface HeaderProps {
   onFilterPress?: () => void;
   onMenuPress?: () => void;
   onNotificationsPress?: () => void;
+  isActive?: boolean;
 }
 
-export const Header: React.FC<HeaderProps> = ({
+export const Header: React.FC<HeaderProps> = React.memo(({
   searchQuery,
   onSearchChange,
   onFilterPress,
   onMenuPress,
   onNotificationsPress,
+  isActive = true,
 }) => {
   const insets = useSafeAreaInsets();
 
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 16) + 8 }]}>
       {/* ── ATMOSPHERIC SPORTS PLAYER BACKGROUND ARTWORK ── */}
-      <CurvedHeaderPlayerBackground sport="soccer" screen="home" />
+      <CurvedHeaderPlayerBackground sport="soccer" screen="home" paused={!isActive} />
 
       {/* ── TOP UTILITY ROW (Screenshot Blueprint: 4-dot Grid + Bell) ── */}
       <View style={styles.utilityRow}>
@@ -106,7 +108,7 @@ export const Header: React.FC<HeaderProps> = ({
       </View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

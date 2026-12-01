@@ -20,12 +20,12 @@ import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeade
 import { AppEmptyState } from '../components/common/AppEmptyState';
 import { useProfile } from '../hooks/useProfile';
 import { UPCOMING_HIGHLIGHTS, DiscoverMatchup } from '../constants/discoverData';
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { navigateToMatch } from '../navigation/navHelpers';
 import { streamingApiService } from '../services/streamingApiService';
 
 export const NotificationsScreen: React.FC = () => {
-  const { goBack, navigate, switchTab } = useAppNavigation();
+  const { goBack, navigate, switchTab } = useAppNavigationActions();
   const { profile, toggleMatchReminder } = useProfile();
 
   // Resolve reminder matchups across persisted snapshots, live/upcoming caches, and highlights

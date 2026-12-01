@@ -126,15 +126,15 @@ export const TeamCrest: React.FC<TeamCrestProps> = React.memo(({
   // Resolve cleanly from disk/priority queue whenever team or URI changes
   useEffect(() => {
     let isMounted = true;
-    setFallbackIdx(-1);
-    setExhausted(false);
+    setFallbackIdx(prev => (prev === -1 ? prev : -1));
+    setExhausted(prev => (prev ? false : prev));
 
     if (immediateUri) {
-      setResolvedUri(immediateUri);
+      setResolvedUri(prev => (prev === immediateUri ? prev : immediateUri));
       return;
     }
 
-    setResolvedUri(null);
+    setResolvedUri(prev => (prev === null ? prev : null));
     if (candidates.length === 0 && !entityKey) {
       setExhausted(true);
       return;

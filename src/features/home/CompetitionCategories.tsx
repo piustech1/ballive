@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
-  ScrollView,
+  FlatList,
+  ListRenderItem,
+  Platform,
   StyleSheet,
   Image,
   ImageSourcePropType,
@@ -334,7 +336,63 @@ interface CompetitionCategoriesProps {
   onSelectCategory?: (categoryId: string | null) => void;
 }
 
-export const CompetitionCategories: React.FC<CompetitionCategoriesProps> = ({
+const CategoryTileItem: React.FC<{
+  cat: CategoryTile;
+  cardWidth: number;
+  cardHeight: number;
+  isSelected: boolean;
+  isDimmed: boolean;
+  onPress: (categoryId: string) => void;
+}> = React.memo(({ cat, cardWidth, cardHeight, isSelected, isDimmed, onPress }) => (
+  <TouchableOpacity
+    style={[
+      styles.tileWrapper,
+      { width: cardWidth, height: cardHeight },
+      isSelected && styles.tileWrapperSelected,
+      isDimmed && styles.tileWrapperDimmed,
+    ]}
+    onPress={() => onPress(cat.id)}
+    activeOpacity={0.82}
+    accessibilityLabel={`${cat.name} category`}
+    accessibilityRole="button"
+  >
+    {cat.image ? (
+      <Image
+        source={cat.image}
+        style={styles.bannerImage}
+        resizeMode="cover"
+        fadeDuration={0}
+      />
+    ) : (
+      <View style={styles.emblemTileSurface}>
+        {cat.logo ? (
+          <Image
+            source={cat.logo}
+            style={{
+              width: Math.round(cardWidth * 0.6),
+              height: Math.max(22, Math.round((cardHeight - 16) * 0.78)),
+            }}
+            resizeMode="contain"
+            fadeDuration={0}
+          />
+        ) : null}
+      </View>
+    )}
+
+    {isSelected && <View style={styles.activeSelectionBorder} />}
+
+    <View style={styles.labelContainer}>
+      <Text
+        style={[styles.labelText, isSelected && styles.labelTextSelected]}
+        numberOfLines={1}
+      >
+        {cat.label}
+      </Text>
+    </View>
+  </TouchableOpacity>
+));
+
+export const CompetitionCategories: React.FC<CompetitionCategoriesProps> = React.memo(({
   selectedCategoryId,
   onSelectCategory,
 }) => {
@@ -344,88 +402,72 @@ export const CompetitionCategories: React.FC<CompetitionCategoriesProps> = ({
   const baseHeight = Math.round(baseWidth / 2.1);
   const cardWidth = Math.round(baseWidth * 0.75);
   const cardHeight = Math.round(baseHeight * 0.75);
+  const itemStride = cardWidth + 10;
 
-  const handleCategoryPress = (categoryId: string) => {
-    if (!onSelectCategory) return;
-    if (categoryId === 'all') {
-      onSelectCategory(null);
-    } else if (selectedCategoryId === categoryId) {
-      onSelectCategory(null);
-    } else {
-      onSelectCategory(categoryId);
-    }
-  };
+  const handleCategoryPress = useCallback(
+    (categoryId: string) => {
+      if (!onSelectCategory) return;
+      if (categoryId === 'all' || selectedCategoryId === categoryId) {
+        onSelectCategory(null);
+      } else {
+        onSelectCategory(categoryId);
+      }
+    },
+    [onSelectCategory, selectedCategoryId]
+  );
+
+  const keyExtractor = useCallback((item: CategoryTile) => item.id, []);
+
+  const getItemLayout = useCallback(
+    (_: ArrayLike<CategoryTile> | null | undefined, index: number) => ({
+      length: itemStride,
+      offset: itemStride * index,
+      index,
+    }),
+    [itemStride]
+  );
+
+  const renderItem: ListRenderItem<CategoryTile> = useCallback(
+    ({ item: cat }) => {
+      const isSelected =
+        selectedCategoryId === cat.id || (!selectedCategoryId && cat.id === 'all');
+      const isDimmed = Boolean(selectedCategoryId && selectedCategoryId !== cat.id);
+      return (
+        <CategoryTileItem
+          cat={cat}
+          cardWidth={cardWidth}
+          cardHeight={cardHeight}
+          isSelected={isSelected}
+          isDimmed={isDimmed}
+          onPress={handleCategoryPress}
+        />
+      );
+    },
+    [selectedCategoryId, cardWidth, cardHeight, handleCategoryPress]
+  );
 
   return (
     <View style={styles.container}>
       {/* ── SECTION TITLE ── */}
       <Text style={styles.sectionTitle}>Categories</Text>
 
-      {/* ── HORIZONTALLY SCROLLABLE LANDSCAPE TILES ── */}
-      <ScrollView
+      {/* ── VIRTUALIZED HORIZONTAL LANDSCAPE TILES ── */}
+      <FlatList
+        data={CATEGORY_TILES}
         horizontal
+        keyExtractor={keyExtractor}
+        renderItem={renderItem}
+        getItemLayout={getItemLayout}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-      >
-        {CATEGORY_TILES.map(cat => {
-          const isSelected =
-            selectedCategoryId === cat.id || (!selectedCategoryId && cat.id === 'all');
-          const isDimmed = Boolean(selectedCategoryId && selectedCategoryId !== cat.id);
-
-          return (
-            <TouchableOpacity
-              key={cat.id}
-              style={[
-                styles.tileWrapper,
-                { width: cardWidth, height: cardHeight },
-                isSelected && styles.tileWrapperSelected,
-                isDimmed && styles.tileWrapperDimmed,
-              ]}
-              onPress={() => handleCategoryPress(cat.id)}
-              activeOpacity={0.82}
-              accessibilityLabel={`${cat.name} category`}
-              accessibilityRole="button"
-            >
-              {cat.image ? (
-                <Image
-                  source={cat.image}
-                  style={styles.bannerImage}
-                  resizeMode="cover"
-                />
-              ) : (
-                <View style={styles.emblemTileSurface}>
-                  {cat.logo ? (
-                    <Image
-                      source={cat.logo}
-                      style={{
-                        width: Math.round(cardWidth * 0.6),
-                        height: Math.max(22, Math.round((cardHeight - 16) * 0.78)),
-                      }}
-                      resizeMode="contain"
-                    />
-                  ) : null}
-                </View>
-              )}
-
-              {/* Active Selection Border */}
-              {isSelected && <View style={styles.activeSelectionBorder} />}
-
-              {/* Embedded Concise Category Label */}
-              <View style={styles.labelContainer}>
-                <Text
-                  style={[styles.labelText, isSelected && styles.labelTextSelected]}
-                  numberOfLines={1}
-                >
-                  {cat.label}
-                </Text>
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+        initialNumToRender={5}
+        maxToRenderPerBatch={5}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS === 'android'}
+      />
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

@@ -7,9 +7,11 @@ import {
   TouchableOpacity,
   Share,
   StatusBar,
+  NativeModules,
   Platform,
   BackHandler,
   ActivityIndicator,
+  InteractionManager,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -264,33 +266,37 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
     return [];
   });
 
-  // Fetch authentic win probability directly from provider
+  // Fetch authentic win probability directly from provider after transition settles
   useEffect(() => {
     let isCancelled = false;
     setWinProb(null);
     setIsLoadingProb(true);
-    winProbabilityService
-      .getWinProbability({
-        matchId: activeMatch.id,
-        sport: activeMatch.sport,
-        competition: activeMatch.competition,
-        homeTeam: activeMatch.homeTeam?.name,
-        awayTeam: activeMatch.awayTeam?.name,
-      })
-      .then(res => {
-        if (!isCancelled) {
-          setWinProb(res);
-          setIsLoadingProb(false);
-        }
-      })
-      .catch(() => {
-        if (!isCancelled) {
-          setIsLoadingProb(false);
-        }
-      });
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
+      if (isCancelled) return;
+      winProbabilityService
+        .getWinProbability({
+          matchId: activeMatch.id,
+          sport: activeMatch.sport,
+          competition: activeMatch.competition,
+          homeTeam: activeMatch.homeTeam?.name,
+          awayTeam: activeMatch.awayTeam?.name,
+        })
+        .then(res => {
+          if (!isCancelled) {
+            setWinProb(res);
+            setIsLoadingProb(false);
+          }
+        })
+        .catch(() => {
+          if (!isCancelled) {
+            setIsLoadingProb(false);
+          }
+        });
+    });
 
     return () => {
       isCancelled = true;
+      interactionTask.cancel();
     };
   }, [
     activeMatch.id,
@@ -371,39 +377,44 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
       setIsResolvingStream(false);
     }
 
-    // Dynamic Live Matches for Related Streams
-    streamingApiService
-      .getLiveMatches()
-      .then(matches => {
-        if (isMounted && matches && matches.length > 0) {
-          const others = matches
-            .filter(m => m.id !== activeMatch.id && isValidFixture(m) && (m.status === 'LIVE' || m.minute > 0))
-            .map(resolveLiveMatchToMatchup);
-          if (others.length > 0) {
-            setLiveRelatedStreams(others.slice(0, 4));
-          }
-        }
-      })
-      .catch(() => {});
+    const relatedTask = InteractionManager.runAfterInteractions(() => {
+      if (!isMounted || abortController.signal.aborted) return;
 
-    // Dynamic Upcoming Matches for context / recommendation
-    streamingApiService
-      .getUpcomingMatches()
-      .then(upcoming => {
-        if (isMounted && upcoming && upcoming.length > 0) {
-          const others = upcoming
-            .filter(m => m.id !== activeMatch.id && isValidFixture(m))
-            .map(resolveLiveMatchToMatchup);
-          if (others.length > 0) {
-            setUpcomingRelatedMatches(others.slice(0, 4));
+      // Dynamic Live Matches for Related Streams
+      streamingApiService
+        .getLiveMatches()
+        .then(matches => {
+          if (isMounted && matches && matches.length > 0) {
+            const others = matches
+              .filter(m => m.id !== activeMatch.id && isValidFixture(m) && (m.status === 'LIVE' || m.minute > 0))
+              .map(resolveLiveMatchToMatchup);
+            if (others.length > 0) {
+              setLiveRelatedStreams(others.slice(0, 4));
+            }
           }
-        }
-      })
-      .catch(() => {});
+        })
+        .catch(() => {});
+
+      // Dynamic Upcoming Matches for context / recommendation
+      streamingApiService
+        .getUpcomingMatches()
+        .then(upcoming => {
+          if (isMounted && upcoming && upcoming.length > 0) {
+            const others = upcoming
+              .filter(m => m.id !== activeMatch.id && isValidFixture(m))
+              .map(resolveLiveMatchToMatchup);
+            if (others.length > 0) {
+              setUpcomingRelatedMatches(others.slice(0, 4));
+            }
+          }
+        })
+        .catch(() => {});
+    });
 
     return () => {
       isMounted = false;
       abortController.abort();
+      relatedTask.cancel();
     };
   }, [
     activeMatch.id,
@@ -434,38 +445,45 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
     setIsFullscreen(false);
   }, [setIsFullscreen]);
 
+  const setNativeFullscreenBars = useCallback((hidden: boolean) => {
+    if (Platform.OS === 'android') {
+      const sysBars = NativeModules?.SystemBarsModule;
+      if (sysBars && typeof sysBars.setFullscreen === 'function') {
+        sysBars.setFullscreen(hidden);
+        return;
+      }
+      // Fallback only if native module is unavailable
+      StatusBar.setHidden(hidden, 'none');
+      return;
+    }
+    StatusBar.setHidden(hidden, hidden ? 'fade' : 'none');
+    if (!hidden) {
+      StatusBar.setBarStyle('light-content');
+    }
+  }, []);
+
   const wasFullscreenRef = useRef(false);
   useEffect(() => {
     if (isFullscreen) {
       wasFullscreenRef.current = true;
-      StatusBar.setHidden(true, 'fade');
+      setNativeFullscreenBars(true);
     } else if (wasFullscreenRef.current) {
       wasFullscreenRef.current = false;
-      StatusBar.setHidden(false, 'none');
-      StatusBar.setBarStyle('light-content');
-      if (Platform.OS === 'android') {
-        StatusBar.setTranslucent(true);
-        StatusBar.setBackgroundColor('transparent');
-      }
+      setNativeFullscreenBars(false);
     }
-  }, [isFullscreen]);
+  }, [isFullscreen, setNativeFullscreenBars]);
 
-  // Unmount safety: restore portrait orientation & translucent status bar ONLY when component unmounts
+  // Unmount safety: restore portrait orientation & system bars cleanly when component unmounts
   useEffect(() => {
     return () => {
       ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
       setIsFullscreen(false);
       if (wasFullscreenRef.current) {
         wasFullscreenRef.current = false;
-        StatusBar.setHidden(false, 'none');
-        StatusBar.setBarStyle('light-content');
-        if (Platform.OS === 'android') {
-          StatusBar.setTranslucent(true);
-          StatusBar.setBackgroundColor('transparent');
-        }
+        setNativeFullscreenBars(false);
       }
     };
-  }, [setIsFullscreen]);
+  }, [setIsFullscreen, setNativeFullscreenBars]);
 
   // Hardware Android Back button handler - cleanly exits fullscreen back to portrait
   useEffect(() => {

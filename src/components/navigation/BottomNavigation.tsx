@@ -35,7 +35,7 @@ const NAV_ITEMS: NavItemConfig[] = [
   { key: 'Profile', label: 'Profile', icon: User },
 ];
 
-export const BottomNavigation: React.FC<BottomNavigationProps> = ({
+export const BottomNavigation: React.FC<BottomNavigationProps> = React.memo(({
   activeTab,
   onTabChange,
 }) => {
@@ -88,7 +88,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
       </View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   navContainer: {

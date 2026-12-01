@@ -10,6 +10,8 @@ import {
   Modal,
   RefreshControl,
   Platform,
+  AppState,
+  InteractionManager,
 } from 'react-native';
 import {
   ChevronDown,
@@ -24,7 +26,7 @@ import Colors from '../theme/colors';
 import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeader';
 import { UniversalMatchCard } from '../components/common/UniversalMatchCard';
 import { DiscoverMatchup } from '../constants/discoverData';
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { navigateToMatch } from '../navigation/navHelpers';
 import { streamingApiService } from '../services/streamingApiService';
 import { MatchCardSkeleton } from '../components/common/SkeletonLoader';
@@ -86,10 +88,13 @@ function parseInitialSport(raw?: string): SportFilter {
   return 'all';
 }
 
-export const AllLiveStreamsScreen: React.FC = () => {
-  const { navigate, currentRoute } = useAppNavigation();
-  const routeParams = currentRoute.name === 'AllLiveStreams' ? currentRoute.params : undefined;
-  const initialSport = useMemo(() => parseInitialSport(routeParams?.initialSport), [routeParams?.initialSport]);
+interface AllLiveStreamsScreenProps {
+  initialSportParam?: string;
+}
+
+export const AllLiveStreamsScreen: React.FC<AllLiveStreamsScreenProps> = ({ initialSportParam }) => {
+  const { navigate } = useAppNavigationActions();
+  const initialSport = useMemo(() => parseInitialSport(initialSportParam), [initialSportParam]);
 
   const [selectedDayOffset, setSelectedDayOffset] = useState<number>(0);
   const [isManualDaySelection, setIsManualDaySelection] = useState<boolean>(false);
@@ -113,10 +118,10 @@ export const AllLiveStreamsScreen: React.FC = () => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   useEffect(() => {
-    if (routeParams?.initialSport) {
-      setSelectedSport(parseInitialSport(routeParams.initialSport));
+    if (initialSportParam) {
+      setSelectedSport(parseInitialSport(initialSportParam));
     }
-  }, [routeParams?.initialSport]);
+  }, [initialSportParam]);
 
   const loadMatches = useCallback(
     async (dayOffset = selectedDayOffset, manual = isManualDaySelection, forceRefresh = false) => {
@@ -183,10 +188,20 @@ export const AllLiveStreamsScreen: React.FC = () => {
         setAllStreamMatches([]);
       }
     });
-    loadMatches(selectedDayOffset, isManualDaySelection, false);
-    const interval = setInterval(() => loadMatches(selectedDayOffset, isManualDaySelection, false), 25000);
+
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
+      loadMatches(selectedDayOffset, isManualDaySelection, false);
+    });
+
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        loadMatches(selectedDayOffset, isManualDaySelection, false);
+      }
+    }, 25000);
+
     return () => {
       unsubscribe();
+      interactionTask.cancel();
       clearInterval(interval);
     };
   }, [loadMatches, selectedDayOffset, isManualDaySelection, hasUserPickedFilter]);

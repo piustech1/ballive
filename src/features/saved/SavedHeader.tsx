@@ -18,14 +18,16 @@ interface SavedHeaderProps {
   matchesCount: number;
   teamsCount: number;
   competitionsCount: number;
+  isActive?: boolean;
 }
 
-export const SavedHeader: React.FC<SavedHeaderProps> = ({
+export const SavedHeader: React.FC<SavedHeaderProps> = React.memo(({
   activeTab,
   onTabChange,
   matchesCount,
   teamsCount,
   competitionsCount,
+  isActive = true,
 }) => {
   const insets = useSafeAreaInsets();
 
@@ -38,7 +40,7 @@ export const SavedHeader: React.FC<SavedHeaderProps> = ({
   return (
     <View style={[styles.container, { paddingTop: Math.max(insets.top, 16) + 8 }]}>
       {/* ── ATMOSPHERIC SPORTS PLAYER BACKGROUND ARTWORK ── */}
-      <CurvedHeaderPlayerBackground sport="soccer" screen="saved" />
+      <CurvedHeaderPlayerBackground sport="soccer" screen="saved" paused={!isActive} />
 
       {/* ── SCREEN TITLE & SUBTITLE ── */}
       <View style={styles.titleContainer}>
@@ -75,7 +77,7 @@ export const SavedHeader: React.FC<SavedHeaderProps> = ({
       </View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

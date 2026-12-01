@@ -22,7 +22,7 @@ import {
 } from '../constants/discoverData';
 import { LiveMatch } from '../constants/mockData';
 
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { navigateToMatch, findCompetitionById } from '../navigation/navHelpers';
 import { useProfile } from '../hooks/useProfile';
 import { streamingApiService } from '../services/streamingApiService';
@@ -50,8 +50,12 @@ function toLiveAndUpcomingMatchups(matches: LiveMatch[]) {
   };
 }
 
-export const DiscoverScreen: React.FC = () => {
-  const { navigate } = useAppNavigation();
+interface DiscoverScreenProps {
+  isFocused?: boolean;
+}
+
+export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({ isFocused = true }) => {
+  const { navigate } = useAppNavigationActions();
   const { toggleMatchReminder } = useProfile();
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -325,6 +329,7 @@ export const DiscoverScreen: React.FC = () => {
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onNotificationsPress={handleNotificationsPress}
+        isActive={isFocused}
       />
 
       <ScrollView

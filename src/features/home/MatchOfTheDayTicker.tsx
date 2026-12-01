@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Sparkles } from 'lucide-react-native';
 import Colors from '../../theme/colors';
 import { DiscoverMatchup } from '../../constants/discoverData';
-import { useAppNavigation } from '../../navigation/NavigationContext';
+import { useAppNavigationActions } from '../../navigation/NavigationContext';
 import { navigateToMatch } from '../../navigation/navHelpers';
 import { UniversalMatchCard } from '../../components/common/UniversalMatchCard';
 
@@ -11,8 +11,8 @@ interface MatchOfTheDayTickerProps {
   match?: DiscoverMatchup | null;
 }
 
-export const MatchOfTheDayTicker: React.FC<MatchOfTheDayTickerProps> = ({ match }) => {
-  const { navigate } = useAppNavigation();
+export const MatchOfTheDayTicker: React.FC<MatchOfTheDayTickerProps> = React.memo(({ match }) => {
+  const { navigate } = useAppNavigationActions();
 
   if (!match) return null;
 
@@ -37,7 +37,7 @@ export const MatchOfTheDayTicker: React.FC<MatchOfTheDayTickerProps> = ({ match 
       />
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

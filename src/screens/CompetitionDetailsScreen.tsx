@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Animated,
+  InteractionManager,
   ImageSourcePropType,
 } from 'react-native';
 import {
@@ -32,7 +33,7 @@ import {
 } from '../constants/discoverData';
 import { useProfile } from '../hooks/useProfile';
 import { useSavedMatches } from '../hooks/useSavedMatches';
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { findTeamById, navigateToMatch } from '../navigation/navHelpers';
 import { normalizeLeagueId } from '../services/profileStorage';
 import { sportsApiService, resolveLeagueKey } from '../services/sportsApiService';
@@ -71,7 +72,7 @@ function getSportLabel(sport?: string): string {
 export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> = ({
   competition,
 }) => {
-  const { navigate } = useAppNavigation();
+  const { navigate } = useAppNavigationActions();
   const { isLeagueFollowed, toggleFollowLeague } = useProfile();
   const { isSaved, toggleSave } = useSavedMatches();
   const [activeTab, setActiveTab] = useState<CompTab>('overview');
@@ -224,9 +225,14 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
       }
     };
 
-    loadAllMatches();
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (isMounted) {
+        loadAllMatches();
+      }
+    });
     return () => {
       isMounted = false;
+      task.cancel();
     };
   }, [competition.id, competition.name, compSport, targetCanonId]);
 

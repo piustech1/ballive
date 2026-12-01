@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Animated,
+  InteractionManager,
   ImageSourcePropType,
 } from 'react-native';
 import {
@@ -26,7 +27,7 @@ import { PopularTeam } from '../constants/discoverData';
 import { TeamCrest } from '../components/common/TeamCrest';
 import { AppEmptyState } from '../components/common/AppEmptyState';
 import { useProfile } from '../hooks/useProfile';
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { findCompetitionById, navigateToMatch } from '../navigation/navHelpers';
 import { teamDetailsService, TeamDetailsPayload, TeamFixtureItem } from '../services/teamDetailsService';
 import { teamEmblemService } from '../services/teamEmblemService';
@@ -37,7 +38,7 @@ interface TeamDetailsScreenProps {
 }
 
 export const TeamDetailsScreen: React.FC<TeamDetailsScreenProps> = ({ team }) => {
-  const { navigate } = useAppNavigation();
+  const { navigate } = useAppNavigationActions();
   const { isTeamFollowed, toggleFollowTeam } = useProfile();
   const [activeTab, setActiveTab] = useState<'overview' | 'fixtures'>('overview');
   const [details, setDetails] = useState<TeamDetailsPayload | null>(null);
@@ -47,28 +48,32 @@ export const TeamDetailsScreen: React.FC<TeamDetailsScreenProps> = ({ team }) =>
   useEffect(() => {
     let mounted = true;
     setIsLoading(true);
-    teamDetailsService
-      .getTeamDetails(team)
-      .then(res => {
-        if (mounted) {
-          setDetails(res);
-          const allFixtures = [...(res.liveAndUpcoming || []), ...(res.recentResults || [])];
-          teamEmblemService.preloadEmblems(
-            allFixtures.slice(0, 12).map(f => ({
-              teamId: f.opponentId,
-              teamName: f.opponentName,
-              crestUrl: f.opponentCrest,
-              priority: 1,
-            }))
-          );
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (mounted) setIsLoading(false);
-      });
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (!mounted) return;
+      teamDetailsService
+        .getTeamDetails(team)
+        .then(res => {
+          if (mounted) {
+            setDetails(res);
+            const allFixtures = [...(res.liveAndUpcoming || []), ...(res.recentResults || [])];
+            teamEmblemService.preloadEmblems(
+              allFixtures.slice(0, 12).map(f => ({
+                teamId: f.opponentId,
+                teamName: f.opponentName,
+                crestUrl: f.opponentCrest,
+                priority: 1,
+              }))
+            );
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (mounted) setIsLoading(false);
+        });
+    });
     return () => {
       mounted = false;
+      task.cancel();
     };
   }, [team.id, team.name]);
 

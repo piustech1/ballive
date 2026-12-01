@@ -1,5 +1,13 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { BackHandler } from 'react-native';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+} from 'react';
+import { BackHandler, NativeModules, Platform } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { TabDestination } from '../components/navigation/BottomNavigation';
 import {
@@ -22,68 +30,102 @@ export type ScreenRoute =
   | { name: 'AllTeams' }
   | { name: 'Notifications' };
 
-interface NavigationContextType {
-  currentRoute: ScreenRoute;
-  activeTab: TabDestination;
-  stack: ScreenRoute[];
-  isFullscreen: boolean;
+interface NavigationActionsType {
   setIsFullscreen: (val: boolean) => void;
   navigate: (route: ScreenRoute) => void;
   goBack: () => boolean;
   switchTab: (tab: TabDestination) => void;
 }
 
-const NavigationContext = createContext<NavigationContextType | undefined>(undefined);
+interface NavigationContextType extends NavigationActionsType {
+  currentRoute: ScreenRoute;
+  activeTab: TabDestination;
+  stack: ScreenRoute[];
+  isFullscreen: boolean;
+}
+
+const NavigationActionsContext = createContext<NavigationActionsType | undefined>(undefined);
+const NavigationStateContext = createContext<NavigationContextType | undefined>(undefined);
+
+function restorePortraitSystemBars() {
+  ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+  if (Platform.OS === 'android') {
+    const sysBars = NativeModules?.SystemBarsModule;
+    if (sysBars && typeof sysBars.setFullscreen === 'function') {
+      sysBars.setFullscreen(false);
+    }
+  }
+}
 
 export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTab, setActiveTab] = useState<TabDestination>('Home');
   const [stack, setStack] = useState<ScreenRoute[]>([
     { name: 'Main', tab: 'Home' },
   ]);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreen, setIsFullscreenState] = useState(false);
+
+  const stackRef = useRef(stack);
+  stackRef.current = stack;
+  const isFullscreenRef = useRef(isFullscreen);
+  isFullscreenRef.current = isFullscreen;
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
 
   const currentRoute = stack[stack.length - 1];
 
-  const navigate = (route: ScreenRoute) => {
-    if (isFullscreen) {
-      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
-      setIsFullscreen(false);
+  const setIsFullscreen = useCallback((val: boolean) => {
+    isFullscreenRef.current = val;
+    setIsFullscreenState(val);
+  }, []);
+
+  const navigate = useCallback((route: ScreenRoute) => {
+    if (isFullscreenRef.current) {
+      isFullscreenRef.current = false;
+      setIsFullscreenState(false);
+      restorePortraitSystemBars();
     }
     setStack(prev => [...prev, route]);
-  };
+  }, []);
 
-  const goBack = (): boolean => {
-    if (isFullscreen) {
-      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
-      setIsFullscreen(false);
+  const goBack = useCallback((): boolean => {
+    if (isFullscreenRef.current) {
+      isFullscreenRef.current = false;
+      setIsFullscreenState(false);
+      restorePortraitSystemBars();
       return true;
     }
-    if (stack.length > 1) {
-      setStack(prev => prev.slice(0, prev.length - 1));
+    if (stackRef.current.length > 1) {
+      setStack(prev => (prev.length > 1 ? prev.slice(0, prev.length - 1) : prev));
       return true;
     }
     return false;
-  };
+  }, []);
 
-  const switchTab = (tab: TabDestination) => {
-    if (isFullscreen) {
-      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
-      setIsFullscreen(false);
+  const switchTab = useCallback((tab: TabDestination) => {
+    if (isFullscreenRef.current) {
+      isFullscreenRef.current = false;
+      setIsFullscreenState(false);
+      restorePortraitSystemBars();
     }
+    if (activeTabRef.current === tab && stackRef.current.length === 1) {
+      return;
+    }
+    activeTabRef.current = tab;
     setActiveTab(tab);
     setStack([{ name: 'Main', tab }]);
-  };
+  }, []);
 
-  // Hardware Android Back button handler
+  // Single persistent BackHandler using refs (never torn down on stack push/pop)
   useEffect(() => {
     const onBackPress = () => {
-      if (isFullscreen) {
-        ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
-        setIsFullscreen(false);
+      if (isFullscreenRef.current) {
+        isFullscreenRef.current = false;
+        setIsFullscreenState(false);
+        restorePortraitSystemBars();
         return true;
       }
-      if (stack.length > 1) {
-        setStack(prev => prev.slice(0, prev.length - 1));
+      if (stackRef.current.length > 1) {
+        setStack(prev => (prev.length > 1 ? prev.slice(0, prev.length - 1) : prev));
         return true;
       }
       return false;
@@ -91,28 +133,51 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => subscription.remove();
-  }, [isFullscreen, stack.length]);
+  }, []);
+
+  const actionsValue = useMemo<NavigationActionsType>(
+    () => ({
+      setIsFullscreen,
+      navigate,
+      goBack,
+      switchTab,
+    }),
+    [setIsFullscreen, navigate, goBack, switchTab]
+  );
+
+  const stateValue = useMemo<NavigationContextType>(
+    () => ({
+      currentRoute,
+      activeTab,
+      stack,
+      isFullscreen,
+      setIsFullscreen,
+      navigate,
+      goBack,
+      switchTab,
+    }),
+    [currentRoute, activeTab, stack, isFullscreen, setIsFullscreen, navigate, goBack, switchTab]
+  );
 
   return (
-    <NavigationContext.Provider
-      value={{
-        currentRoute,
-        activeTab,
-        stack,
-        isFullscreen,
-        setIsFullscreen,
-        navigate,
-        goBack,
-        switchTab,
-      }}
-    >
-      {children}
-    </NavigationContext.Provider>
+    <NavigationActionsContext.Provider value={actionsValue}>
+      <NavigationStateContext.Provider value={stateValue}>
+        {children}
+      </NavigationStateContext.Provider>
+    </NavigationActionsContext.Provider>
   );
 };
 
-export const useAppNavigation = () => {
-  const context = useContext(NavigationContext);
+export const useAppNavigationActions = (): NavigationActionsType => {
+  const context = useContext(NavigationActionsContext);
+  if (!context) {
+    throw new Error('useAppNavigationActions must be used within a NavigationProvider');
+  }
+  return context;
+};
+
+export const useAppNavigation = (): NavigationContextType => {
+  const context = useContext(NavigationStateContext);
   if (!context) {
     throw new Error('useAppNavigation must be used within a NavigationProvider');
   }

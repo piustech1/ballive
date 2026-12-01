@@ -8,6 +8,8 @@ import {
   TouchableOpacity,
   RefreshControl,
   Platform,
+  AppState,
+  InteractionManager,
 } from 'react-native';
 import { Tv, Calendar, Radio, RotateCcw } from 'lucide-react-native';
 import Colors from '../theme/colors';
@@ -16,7 +18,7 @@ import { UniversalMatchCard } from '../components/common/UniversalMatchCard';
 import { MatchCardSkeleton } from '../components/common/SkeletonLoader';
 import { AppEmptyState } from '../components/common/AppEmptyState';
 import { DiscoverMatchup } from '../constants/discoverData';
-import { useAppNavigation } from '../navigation/NavigationContext';
+import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { navigateToMatch } from '../navigation/navHelpers';
 import { streamingApiService } from '../services/streamingApiService';
 import { sportsApiService } from '../services/sportsApiService';
@@ -45,7 +47,7 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
   title,
   sport,
 }) => {
-  const { navigate } = useAppNavigation();
+  const { navigate } = useAppNavigationActions();
   const headerMeta = useMemo(
     () => getCategoryHeaderMeta(categoryId, title),
     [categoryId, title]
@@ -177,10 +179,20 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
         );
       }
     });
-    loadCategoryData(false);
-    const interval = setInterval(() => loadCategoryData(false), 25000);
+
+    const interactionTask = InteractionManager.runAfterInteractions(() => {
+      loadCategoryData(false);
+    });
+
+    const interval = setInterval(() => {
+      if (AppState.currentState === 'active') {
+        loadCategoryData(false);
+      }
+    }, 25000);
+
     return () => {
       unsubscribe();
+      interactionTask.cancel();
       clearInterval(interval);
     };
   }, [categoryId]); // initial load & poll scoped per category without re-triggering on day auto-advance

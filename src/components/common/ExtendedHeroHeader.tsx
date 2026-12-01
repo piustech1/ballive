@@ -1,20 +1,18 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   Animated,
-  Dimensions,
   Image,
   ImageSourcePropType,
-  LayoutChangeEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowLeft, LucideIcon } from 'lucide-react-native';
 import Colors from '../../theme/colors';
-import { useAppNavigation } from '../../navigation/NavigationContext';
+import { useAppNavigationActions } from '../../navigation/NavigationContext';
 import { FrostedBottomFade } from './FrostedBottomFade';
 
 export interface HeroHeaderTopAction {
@@ -50,13 +48,11 @@ interface PinnedTopBarProps {
   scrollY: Animated.Value;
 }
 
-const INITIAL_SCREEN_WIDTH = Dimensions.get('window').width || 390;
-
 /**
  * Sticky transparent top bar overlay at scrollY=0 that transitions smoothly
- * into `#0E0D14` with a feathered lower dissolve when scrolled down.
+ * into `#0E0D14` when scrolled down.
  */
-export const HeroStickyTopBar: React.FC<PinnedTopBarProps> = ({
+export const HeroStickyTopBar: React.FC<PinnedTopBarProps> = React.memo(({
   overlineTitle,
   subtitle,
   onBack,
@@ -65,7 +61,7 @@ export const HeroStickyTopBar: React.FC<PinnedTopBarProps> = ({
   scrollY,
 }) => {
   const insets = useSafeAreaInsets();
-  const { goBack } = useAppNavigation();
+  const { goBack } = useAppNavigationActions();
 
   const handleBack = () => {
     if (onBack) onBack();
@@ -154,15 +150,15 @@ export const HeroStickyTopBar: React.FC<PinnedTopBarProps> = ({
       </View>
     </View>
   );
-};
+});
 
 /**
- * Unified Full-Bleed Frosted Extended Hero Header
+ * Unified Full-Bleed Extended Hero Header
  *
- * Extends behind the translucent status bar with upper/middle photograph clarity
- * and melts smoothly into `#0E0D14` across the lower ~42% via FrostedBottomFade.
+ * Extends behind the transparent status bar with upper/middle photograph sharpness
+ * and melts smoothly into `#0E0D14` across the lower edge via FrostedBottomFade.
  */
-export const ExtendedHeroHeader: React.FC<ExtendedHeroHeaderProps> = ({
+export const ExtendedHeroHeader: React.FC<ExtendedHeroHeaderProps> = React.memo(({
   heroSource,
   emblemComponent,
   identityTitle,
@@ -174,26 +170,9 @@ export const ExtendedHeroHeader: React.FC<ExtendedHeroHeaderProps> = ({
   const topBarClearance = Math.max(insets.top, 10) + 4 + 44 + 14;
   const pageBgColor = Colors.background || '#0E0D14';
 
-  const [dimensions, setDimensions] = useState<{ width: number; height: number }>({
-    width: INITIAL_SCREEN_WIDTH,
-    height: 318,
-  });
-
-  const handleLayout = (e: LayoutChangeEvent) => {
-    const { width, height } = e.nativeEvent.layout;
-    if (width > 0 && height > 0) {
-      if (Math.abs(width - dimensions.width) > 1 || Math.abs(height - dimensions.height) > 1) {
-        setDimensions({ width: Math.round(width), height: Math.round(height) });
-      }
-    }
-  };
-
   return (
-    <View
-      style={[styles.heroContainer, { paddingTop: topBarClearance }]}
-      onLayout={handleLayout}
-    >
-      {/* Full-Bleed Backdrop Layer */}
+    <View style={[styles.heroContainer, { paddingTop: topBarClearance }]}>
+      {/* Single Full-Bleed Sharp Backdrop Layer */}
       <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
         {heroSource ? (
           <>
@@ -201,25 +180,21 @@ export const ExtendedHeroHeader: React.FC<ExtendedHeroHeaderProps> = ({
               source={heroSource}
               style={StyleSheet.absoluteFillObject}
               resizeMode="cover"
+              fadeDuration={0}
             />
-            {/* Top-to-mid readability scrim keeping team/league imagery recognizable while protecting white typography */}
             <LinearGradient
               colors={[
-                'rgba(14, 13, 20, 0.50)',
-                'rgba(18, 14, 30, 0.22)',
-                'rgba(16, 13, 24, 0.44)',
+                'rgba(14, 13, 20, 0.44)',
+                'rgba(18, 14, 30, 0.16)',
+                'rgba(16, 13, 24, 0.36)',
               ]}
-              locations={[0, 0.38, 0.78]}
+              locations={[0, 0.36, 0.78]}
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={StyleSheet.absoluteFillObject}
             />
             <FrostedBottomFade
-              source={heroSource}
-              containerWidth={dimensions.width}
-              containerHeight={dimensions.height}
               fadeFraction={0.44}
-              minFadeHeight={88}
               destinationColor={pageBgColor}
             />
           </>
@@ -254,7 +229,7 @@ export const ExtendedHeroHeader: React.FC<ExtendedHeroHeaderProps> = ({
       </View>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   stickyContainer: {
