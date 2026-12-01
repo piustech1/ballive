@@ -3,7 +3,6 @@ import {
   View,
   ScrollView,
   StyleSheet,
-  StatusBar,
 } from 'react-native';
 import { RotateCcw } from 'lucide-react-native';
 import Colors from '../theme/colors';
@@ -322,8 +321,6 @@ export const DiscoverScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
-
       <DiscoverHeader
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}

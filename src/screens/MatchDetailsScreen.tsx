@@ -4,21 +4,17 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Image,
-  ImageBackground,
   Share,
   ScrollView,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 import {
   ArrowLeft,
   Tv,
   Bell,
   BellRing,
   Bookmark,
-  BookmarkCheck,
   Share2,
   MapPin,
   Calendar,
@@ -26,15 +22,14 @@ import {
   Trophy,
   CheckCircle,
 } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Colors from '../theme/colors';
 import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeader';
-import { CompetitionLogo } from '../components/common/CompetitionLogo';
 import { MatchArtworkBackground } from '../components/common/MatchArtworkBackground';
 import { TeamCrest } from '../components/common/TeamCrest';
 import { WinProbabilityBar } from '../components/match/WinProbabilityBar';
 import { winProbabilityService, WinProbabilityResult } from '../services/winProbabilityService';
 import { getTeamCrest, DEFAULT_CREST } from '../utils/teamCrestResolver';
+import { getTeamAbbreviation } from '../utils/teamAbbreviationResolver';
 import {
   resolveSportBackground,
   isGenuineEventArtwork,
@@ -555,15 +550,10 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
 
   const safeTop = Math.max(insets.top, 12);
   const heroWidth = Math.max(windowWidth, 320);
-  const heroHeight = Math.min(312, Math.max(256, Math.round(heroWidth * 0.62 + safeTop * 0.48)));
-  const curveDepth = 34;
-  const cornerLift = 2;
-  // Outward downward-curving dome leaving subtle corner space on left and right edges
-  const heroCurveCutoutPath =
-    `M 0 ${cornerLift} ` +
-    `C ${Math.round(heroWidth * 0.12)} ${curveDepth} ${Math.round(heroWidth * 0.32)} ${curveDepth} ${Math.round(heroWidth * 0.5)} ${curveDepth} ` +
-    `C ${Math.round(heroWidth * 0.68)} ${curveDepth} ${Math.round(heroWidth * 0.88)} ${curveDepth} ${heroWidth} ${cornerLift} ` +
-    `L ${heroWidth} ${curveDepth + 2} L 0 ${curveDepth + 2} Z`;
+  const heroHeight = Math.min(316, Math.max(258, Math.round(heroWidth * 0.62 + safeTop * 0.48)));
+
+  const homeCode = getTeamAbbreviation(activeMatchup.homeTeam.name);
+  const awayCode = getTeamAbbreviation(activeMatchup.awayTeam.name);
 
   const handleOpenCompetition = () => {
     if (!activeMatchup.competition) return;
@@ -584,6 +574,82 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
     });
     navigate({ name: 'TeamDetails', params: { team: teamObj } });
   };
+
+  const kickoffOverviewLabel = isUpcoming ? kickoffDisplay : formattedKickoff;
+
+  const overviewCardPanel = (
+    <View style={styles.overviewCard}>
+      <View style={styles.overviewGrid}>
+        {/* Left Column: Venue & Competition */}
+        <View style={styles.overviewCol}>
+          {/* Item 1: Venue */}
+          <View style={styles.overviewItem}>
+            <View style={styles.overviewIconCircle}>
+              <MapPin size={13} color="#A58BFC" strokeWidth={2.2} />
+            </View>
+            <View style={styles.overviewTextCol}>
+              <Text style={styles.overviewLabel}>VENUE</Text>
+              <Text style={styles.overviewValue} numberOfLines={1}>
+                {activeMatchup.venue || 'Stadium'}
+              </Text>
+            </View>
+          </View>
+
+          {/* Item 2: Competition */}
+          <TouchableOpacity
+            activeOpacity={0.75}
+            style={styles.overviewItem}
+            onPress={handleOpenCompetition}
+          >
+            <View style={styles.overviewIconCircle}>
+              <Trophy size={13} color="#A58BFC" strokeWidth={2.2} />
+            </View>
+            <View style={styles.overviewTextCol}>
+              <Text style={styles.overviewLabel}>COMPETITION</Text>
+              <Text style={[styles.overviewValue, { color: '#A58BFC' }]} numberOfLines={1}>
+                {activeMatchup.competition}
+              </Text>
+            </View>
+          </TouchableOpacity>
+        </View>
+
+        {/* Right Column: Kickoff & Broadcast */}
+        <View style={styles.overviewCol}>
+          {/* Item 3: Kickoff */}
+          <View style={styles.overviewItem}>
+            <View style={styles.overviewIconCircle}>
+              <Clock size={13} color="#A58BFC" strokeWidth={2.2} />
+            </View>
+            <View style={styles.overviewTextCol}>
+              <Text style={styles.overviewLabel}>KICKOFF</Text>
+              <Text style={styles.overviewValue} numberOfLines={1}>
+                {kickoffOverviewLabel}
+              </Text>
+            </View>
+          </View>
+
+          {/* Item 4: Coverage / Broadcast */}
+          <View style={styles.overviewItem}>
+            <View style={styles.overviewIconCircle}>
+              <Tv size={13} color="#A58BFC" strokeWidth={2.2} />
+            </View>
+            <View style={styles.overviewTextCol}>
+              <Text style={styles.overviewLabel}>BROADCAST</Text>
+              <Text
+                style={[
+                  styles.overviewValue,
+                  hasLiveStream && { color: '#EF4444' },
+                ]}
+                numberOfLines={1}
+              >
+                {hasLiveStream ? 'BALLIVE Live Broadcast' : 'BALLIVE Coverage'}
+              </Text>
+            </View>
+          </View>
+        </View>
+      </View>
+    </View>
+  );
 
   return (
     <View style={styles.container}>
@@ -635,7 +701,7 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
       >
         {isUpcoming ? (
           <>
-            {/* ── 1. CONTINUOUS FULL-BLEED OUTWARD-CURVED MATCH HERO WITH BOTTOM-LEFT IDENTITY ── */}
+            {/* ── 1. CONTINUOUS FULL-BLEED FROSTED MATCH HERO WITH EMBEDDED SHORT CODES ── */}
             <View style={[styles.upcomingHeroContainer, { height: heroHeight }]}>
               <MatchArtworkBackground
                 matchId={activeMatchup.id}
@@ -652,103 +718,50 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
                 disableBorderRadius={true}
                 preserveAspectComposition={true}
                 emblemsTopInset={safeTop + 26}
-                emblemsBottomInset={curveDepth + 54}
+                emblemsBottomInset={46}
                 topScrim={true}
+                frostedBottomFade={true}
+                destinationColor={Colors.background}
                 style={styles.heroImage}
               />
 
-              {/* Localized dark bottom feather guaranteeing sharp text legibility on light or vibrant imagery */}
-              <LinearGradient
-                colors={['transparent', 'rgba(10, 8, 18, 0.54)', 'rgba(10, 8, 18, 0.90)']}
-                locations={[0, 0.45, 1]}
-                start={{ x: 0.5, y: 0 }}
-                end={{ x: 0.5, y: 1 }}
-                style={styles.upcomingBottomScrim}
-                pointerEvents="none"
-              />
-
-              {/* Bottom-left Match Identity & Competition Pill hugging the lower-left curve edge */}
-              <View style={[styles.upcomingCornerMetaWrap, { bottom: Math.max(22, curveDepth - 10) }]} pointerEvents="box-none">
-                <View style={styles.upcomingCornerPill}>
-                  <View style={styles.upcomingMetaLine}>
-                    <TouchableOpacity
-                      activeOpacity={0.75}
-                      style={styles.upcomingCompTouch}
-                      onPress={handleOpenCompetition}
-                    >
-                      <CompetitionLogo
-                        competitionId={activeMatchup.competition}
-                        uri={activeMatchup.competitionLogo}
-                        sport={activeMatchup.sport}
-                        size={13}
-                        containerStyle={{ marginRight: 5 }}
-                      />
-                      <Text style={styles.upcomingCompText} numberOfLines={1}>
-                        {activeMatchup.competition}
-                      </Text>
-                    </TouchableOpacity>
-                    <Text style={styles.upcomingMetaDot}>•</Text>
-                    <Text style={styles.upcomingKickoffText} numberOfLines={1}>
-                      {kickoffDisplay}
+              {/* Compact flat short-code matchup identifier embedded directly inside the frosted fade */}
+              <View style={styles.embeddedMatchupWrap} pointerEvents="box-none">
+                {isCombat && isPlaceholderAway ? (
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => handleOpenTeam(activeMatchup.homeTeam, homeCrest)}
+                  >
+                    <Text style={styles.embeddedCodeText} numberOfLines={1}>
+                      {homeCode}
                     </Text>
-                  </View>
-
-                  <View style={styles.upcomingTeamsLine}>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.embeddedMatchupRow}>
                     <TouchableOpacity
                       activeOpacity={0.75}
-                      style={styles.upcomingTeamTouch}
                       onPress={() => handleOpenTeam(activeMatchup.homeTeam, homeCrest)}
+                      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                     >
-                      <TeamCrest
-                        uri={homeCrest}
-                        teamId={activeMatchup.homeTeam.id}
-                        teamName={activeMatchup.homeTeam.name}
-                        sport={activeMatchup.sport}
-                        size={18}
-                        containerStyle={{ marginRight: 5 }}
-                      />
-                      <Text style={styles.upcomingTeamText} numberOfLines={1}>
-                        {activeMatchup.homeTeam.name}
-                      </Text>
+                      <Text style={styles.embeddedCodeText}>{homeCode}</Text>
                     </TouchableOpacity>
 
-                    <Text style={styles.upcomingVsText}>vs</Text>
+                    <Text style={styles.embeddedVsText}>vs</Text>
 
                     <TouchableOpacity
                       activeOpacity={0.75}
-                      style={styles.upcomingTeamTouch}
                       onPress={() => handleOpenTeam(activeMatchup.awayTeam, awayCrest)}
+                      hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                     >
-                      <TeamCrest
-                        uri={awayCrest}
-                        teamId={activeMatchup.awayTeam.id}
-                        teamName={activeMatchup.awayTeam.name}
-                        sport={activeMatchup.sport}
-                        size={18}
-                        containerStyle={{ marginRight: 5 }}
-                      />
-                      <Text style={styles.upcomingTeamText} numberOfLines={1}>
-                        {activeMatchup.awayTeam.name}
-                      </Text>
+                      <Text style={styles.embeddedCodeText}>{awayCode}</Text>
                     </TouchableOpacity>
                   </View>
-                </View>
+                )}
               </View>
-
-              {/* Smooth Outward Downward-Curving Bottom Edge */}
-              <Svg
-                width={heroWidth}
-                height={curveDepth + 2}
-                viewBox={`0 0 ${heroWidth} ${curveDepth + 2}`}
-                style={styles.upcomingHeroCurveSvg}
-                pointerEvents="none"
-              >
-                <Path d={heroCurveCutoutPath} fill={Colors.background} />
-              </Svg>
             </View>
 
-            {/* ── 2. MINIMAL WIN PROBABILITY BAR (Unboxed directly beneath outward curve) ── */}
-            <View style={{ marginTop: 10 }}>
+            {/* ── 2. MINIMAL WIN PROBABILITY BAR (Unboxed directly beneath frosted hero dissolve) ── */}
+            <View style={{ marginTop: 6 }}>
               <WinProbabilityBar
                 homeTeamId={activeMatchup.homeTeam.id}
                 awayTeamId={activeMatchup.awayTeam.id}
@@ -815,6 +828,9 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
                 </TouchableOpacity>
               </View>
             </View>
+
+            {/* ── 5. MATCH INFORMATION PANEL (Competition, Venue, Kickoff, Coverage cleanly below) ── */}
+            {overviewCardPanel}
           </>
         ) : (
           <>
@@ -1099,77 +1115,7 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
             </View>
 
             {/* ── 5. MATCH INFORMATION PANEL (BALANCED TWO-COLUMN ARRANGEMENT) ── */}
-            <View style={styles.overviewCard}>
-              <View style={styles.overviewGrid}>
-                {/* Left Column: Venue & Competition */}
-                <View style={styles.overviewCol}>
-                  {/* Item 1: Venue */}
-                  <View style={styles.overviewItem}>
-                    <View style={styles.overviewIconCircle}>
-                      <MapPin size={13} color="#A58BFC" strokeWidth={2.2} />
-                    </View>
-                    <View style={styles.overviewTextCol}>
-                      <Text style={styles.overviewLabel}>VENUE</Text>
-                      <Text style={styles.overviewValue} numberOfLines={1}>
-                        {activeMatchup.venue || 'Stadium'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Item 2: Competition */}
-                  <TouchableOpacity
-                    activeOpacity={0.75}
-                    style={styles.overviewItem}
-                    onPress={handleOpenCompetition}
-                  >
-                    <View style={styles.overviewIconCircle}>
-                      <Trophy size={13} color="#A58BFC" strokeWidth={2.2} />
-                    </View>
-                    <View style={styles.overviewTextCol}>
-                      <Text style={styles.overviewLabel}>COMPETITION</Text>
-                      <Text style={[styles.overviewValue, { color: '#A58BFC' }]} numberOfLines={1}>
-                        {activeMatchup.competition}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Right Column: Kickoff & Broadcast */}
-                <View style={styles.overviewCol}>
-                  {/* Item 3: Kickoff */}
-                  <View style={styles.overviewItem}>
-                    <View style={styles.overviewIconCircle}>
-                      <Clock size={13} color="#A58BFC" strokeWidth={2.2} />
-                    </View>
-                    <View style={styles.overviewTextCol}>
-                      <Text style={styles.overviewLabel}>KICKOFF</Text>
-                      <Text style={styles.overviewValue} numberOfLines={1}>
-                        {formattedKickoff}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Item 4: Coverage / Broadcast */}
-                  <View style={styles.overviewItem}>
-                    <View style={styles.overviewIconCircle}>
-                      <Tv size={13} color="#A58BFC" strokeWidth={2.2} />
-                    </View>
-                    <View style={styles.overviewTextCol}>
-                      <Text style={styles.overviewLabel}>BROADCAST</Text>
-                      <Text
-                        style={[
-                          styles.overviewValue,
-                          hasLiveStream && { color: '#EF4444' },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {hasLiveStream ? 'BALLIVE Live Broadcast' : 'BALLIVE Coverage'}
-                      </Text>
-                    </View>
-                  </View>
-                </View>
-              </View>
-            </View>
+            {overviewCardPanel}
           </>
         )}
 
@@ -1209,7 +1155,7 @@ const styles = StyleSheet.create({
     paddingBottom: 36,
   },
 
-  // ── Continuous Upcoming Curved Hero & Floating Nav ──
+  // ── Continuous Upcoming Frosted Hero & Floating Nav ──
   upcomingNavOverlay: {
     position: 'absolute',
     left: 16,
@@ -1229,105 +1175,40 @@ const styles = StyleSheet.create({
   },
   upcomingHeroContainer: {
     width: '100%',
-    backgroundColor: '#161224',
+    backgroundColor: Colors.background,
     position: 'relative',
     overflow: 'hidden',
   },
-  upcomingHeroCurveSvg: {
+  embeddedMatchupWrap: {
     position: 'absolute',
-    bottom: -1,
-    left: 0,
-    zIndex: 10,
-  },
-  upcomingBottomScrim: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 118,
-    zIndex: 6,
-  },
-  upcomingCornerMetaWrap: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
+    left: 16,
+    right: 16,
+    bottom: 14,
     zIndex: 14,
     alignItems: 'flex-start',
   },
-  upcomingCornerPill: {
-    backgroundColor: 'rgba(11, 8, 20, 0.72)',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-    maxWidth: '100%',
-    gap: 4,
-  },
-  upcomingMetaLine: {
+  embeddedMatchupRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    maxWidth: '100%',
+    alignItems: 'baseline',
   },
-  upcomingCompTouch: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-  },
-  upcomingCompText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#D8CEFF',
-    letterSpacing: 0.15,
-    flexShrink: 1,
-    textShadowColor: 'rgba(0, 0, 0, 0.85)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
-  upcomingMetaDot: {
-    fontSize: 11,
-    color: '#9F96B8',
-    marginHorizontal: 5,
-    fontWeight: '700',
-  },
-  upcomingKickoffText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#ECE9FA',
-    flexShrink: 0,
-    textShadowColor: 'rgba(0, 0, 0, 0.85)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 3,
-  },
-  upcomingTeamsLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    maxWidth: '100%',
-    flexWrap: 'nowrap',
-  },
-  upcomingTeamTouch: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-  },
-  upcomingTeamText: {
-    flexShrink: 1,
-    fontSize: 13.5,
+  embeddedCodeText: {
+    fontSize: 16,
     fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: -0.2,
-    textShadowColor: 'rgba(0, 0, 0, 0.9)',
+    letterSpacing: 0.6,
+    textShadowColor: 'rgba(0, 0, 0, 0.65)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 4,
   },
-  upcomingVsText: {
-    fontSize: 10.5,
-    fontWeight: '800',
-    color: '#B8B0CF',
-    marginHorizontal: 6,
-    textTransform: 'uppercase',
+  embeddedVsText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: 'rgba(255, 255, 255, 0.72)',
+    marginHorizontal: 7,
+    letterSpacing: 0.2,
+    textShadowColor: 'rgba(0, 0, 0, 0.55)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
 
   // ── Static Match Hero (Non-upcoming) ──
@@ -1343,30 +1224,6 @@ const styles = StyleSheet.create({
   heroImage: {
     width: '100%',
     height: '100%',
-  },
-  heroFallback: {
-    width: '100%',
-    height: '100%',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-  },
-  heroFallbackContent: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroFallbackComp: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#ECE9FA',
-    marginTop: 8,
-    letterSpacing: 0.3,
-  },
-  heroFallbackTeams: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#9CA3AF',
-    marginTop: 4,
   },
 
   // ── Matchup Card ──

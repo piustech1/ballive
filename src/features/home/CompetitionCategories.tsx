@@ -10,7 +10,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import Colors from '../../theme/colors';
-import { CompetitionLogo } from '../../components/common/CompetitionLogo';
 
 interface CategoryTile {
   id: string;
@@ -18,7 +17,7 @@ interface CategoryTile {
   name: string;
   sport?: string;
   image?: ImageSourcePropType;
-  accentColor?: string;
+  logo?: ImageSourcePropType;
 }
 
 /**
@@ -29,14 +28,16 @@ interface CategoryTile {
  * 4. Major Basketball (strictly separated leagues)
  * 5. Other Sports
  *
- * Redundant generic `football` category removed per design; every competition retains strict identity.
+ * Uses verified official league covers (`assets/competitions/covers/`) where available,
+ * and clean official-logo-only tiles (`assets/competitions/logos/`) on restrained dark
+ * surfaces where no wide official cover artwork exists.
  */
 const CATEGORY_TILES: CategoryTile[] = [
   {
     id: 'all',
     label: 'All',
     name: 'All Sports',
-    image: require('../../../assets/categories/all.png'),
+    image: require('../../../assets/competitions/covers/all.png'),
   },
 
   // ── MAJOR FOOTBALL ──
@@ -45,56 +46,56 @@ const CATEGORY_TILES: CategoryTile[] = [
     label: 'Premier League',
     name: 'Premier League',
     sport: 'soccer',
-    image: require('../../../assets/categories/premier_league.png'),
+    image: require('../../../assets/competitions/covers/premier_league.png'),
   },
   {
     id: 'ucl',
     label: 'Champions League',
     name: 'UEFA Champions League',
     sport: 'soccer',
-    image: require('../../../assets/categories/champions_league.png'),
+    image: require('../../../assets/competitions/covers/champions_league.png'),
   },
   {
     id: 'laliga',
     label: 'LaLiga',
     name: 'LaLiga EA Sports',
     sport: 'soccer',
-    image: require('../../../assets/categories/laliga.png'),
+    image: require('../../../assets/competitions/covers/laliga.png'),
   },
   {
     id: 'seriea',
     label: 'Serie A',
     name: 'Serie A',
     sport: 'soccer',
-    image: require('../../../assets/categories/seriea.png'),
+    logo: require('../../../assets/competitions/logos/seriea.png'),
   },
   {
     id: 'bundesliga',
     label: 'Bundesliga',
     name: 'Bundesliga',
     sport: 'soccer',
-    image: require('../../../assets/categories/bundesliga.png'),
+    image: require('../../../assets/competitions/covers/bundesliga.png'),
   },
   {
     id: 'ligue1',
     label: 'Ligue 1',
     name: 'Ligue 1',
     sport: 'soccer',
-    image: require('../../../assets/categories/ligue1.png'),
+    image: require('../../../assets/competitions/covers/ligue1.jpg'),
   },
   {
     id: 'uel',
     label: 'Europa League',
     name: 'UEFA Europa League',
     sport: 'soccer',
-    image: require('../../../assets/categories/uel.png'),
+    image: require('../../../assets/competitions/covers/uel.jpg'),
   },
   {
     id: 'uecl',
     label: 'Conference League',
     name: 'UEFA Conference League',
     sport: 'soccer',
-    image: require('../../../assets/categories/uecl.png'),
+    image: require('../../../assets/competitions/covers/uecl.jpg'),
   },
 
   // ── OTHER FOOTBALL ──
@@ -103,168 +104,168 @@ const CATEGORY_TILES: CategoryTile[] = [
     label: 'Championship',
     name: 'EFL Championship',
     sport: 'soccer',
-    image: require('../../../assets/categories/efl_championship.png'),
+    logo: require('../../../assets/competitions/logos/efl_championship.png'),
   },
   {
     id: 'eredivisie',
     label: 'Eredivisie',
     name: 'Eredivisie',
     sport: 'soccer',
-    image: require('../../../assets/categories/eredivisie.png'),
+    image: require('../../../assets/competitions/covers/eredivisie.jpg'),
   },
   {
     id: 'primeira_liga',
     label: 'Primeira Liga',
     name: 'Primeira Liga',
     sport: 'soccer',
-    image: require('../../../assets/categories/primeira_liga.png'),
+    logo: require('../../../assets/competitions/logos/primeira_liga.png'),
   },
   {
     id: 'super_lig',
     label: 'Süper Lig',
     name: 'Turkish Süper Lig',
     sport: 'soccer',
-    image: require('../../../assets/categories/super_lig.png'),
+    image: require('../../../assets/competitions/covers/super_lig.jpg'),
   },
   {
     id: 'scottish_premiership',
     label: 'Scottish PL',
     name: 'Scottish Premiership',
     sport: 'soccer',
-    image: require('../../../assets/categories/scottish_premiership.png'),
+    logo: require('../../../assets/competitions/logos/scottish_premiership.png'),
   },
   {
     id: 'belgian_pro_league',
     label: 'Belgian Pro',
     name: 'Belgian Pro League',
     sport: 'soccer',
-    image: require('../../../assets/categories/belgian_pro_league.png'),
+    logo: require('../../../assets/competitions/logos/belgian_pro_league.png'),
   },
   {
     id: 'austrian_bundesliga',
     label: 'Austrian BL',
     name: 'Austrian Bundesliga',
     sport: 'soccer',
-    image: require('../../../assets/categories/austrian_bundesliga.png'),
+    logo: require('../../../assets/competitions/logos/austrian_bundesliga.png'),
   },
   {
     id: 'saudi_pro',
     label: 'Saudi Pro',
     name: 'Saudi Pro League',
     sport: 'soccer',
-    image: require('../../../assets/categories/saudi_pro.png'),
+    image: require('../../../assets/competitions/covers/saudi_pro.jpg'),
   },
   {
     id: 'mls',
     label: 'MLS',
     name: 'Major League Soccer',
     sport: 'soccer',
-    image: require('../../../assets/categories/mls.png'),
+    image: require('../../../assets/competitions/covers/mls.jpg'),
   },
   {
     id: 'brasileirao',
     label: 'Brasileirão',
     name: 'Brasileirão Série A',
     sport: 'soccer',
-    image: require('../../../assets/categories/brasileirao.png'),
+    image: require('../../../assets/competitions/covers/brasileirao.jpg'),
   },
   {
     id: 'argentina_primera',
     label: 'Argentina LPF',
     name: 'Argentina Liga Profesional',
     sport: 'soccer',
-    image: require('../../../assets/categories/argentina_primera.png'),
+    image: require('../../../assets/competitions/covers/argentina_primera.jpg'),
   },
   {
     id: 'liga_mx',
     label: 'Liga MX',
     name: 'Liga MX',
     sport: 'soccer',
-    image: require('../../../assets/categories/liga_mx.png'),
+    image: require('../../../assets/competitions/covers/liga_mx.jpg'),
   },
   {
     id: 'j1_league',
     label: 'J1 League',
     name: 'Meiji Yasuda J1 League',
     sport: 'soccer',
-    image: require('../../../assets/categories/j1_league.png'),
+    image: require('../../../assets/competitions/covers/j1_league.jpg'),
   },
   {
     id: 'csl',
     label: 'CSL',
     name: 'Chinese Super League',
     sport: 'soccer',
-    image: require('../../../assets/categories/csl.png'),
+    image: require('../../../assets/competitions/covers/csl.jpg'),
   },
   {
     id: 'isl',
     label: 'ISL',
     name: 'Indian Super League',
     sport: 'soccer',
-    image: require('../../../assets/categories/isl.png'),
+    image: require('../../../assets/competitions/covers/isl.jpg'),
   },
   {
     id: 'a_league',
     label: 'A-League',
     name: 'Australian A-League Men',
     sport: 'soccer',
-    image: require('../../../assets/categories/a_league.png'),
+    logo: require('../../../assets/competitions/logos/a_league.png'),
   },
   {
     id: 'afc_champions_league',
     label: 'AFC CL',
     name: 'AFC Champions League Elite',
     sport: 'soccer',
-    image: require('../../../assets/categories/afc_champions_league.png'),
+    logo: require('../../../assets/competitions/logos/afc_champions_league.png'),
   },
   {
     id: 'caf_champions_league',
     label: 'CAF CL',
     name: 'CAF Champions League',
     sport: 'soccer',
-    image: require('../../../assets/categories/caf_champions_league.png'),
+    image: require('../../../assets/competitions/covers/caf_champions_league.jpg'),
   },
   {
     id: 'libertadores',
     label: 'Libertadores',
     name: 'CONMEBOL Libertadores',
     sport: 'soccer',
-    image: require('../../../assets/categories/libertadores.png'),
+    logo: require('../../../assets/competitions/logos/libertadores.png'),
   },
   {
     id: 'laliga2',
     label: 'LaLiga 2',
     name: 'LaLiga Hypermotion',
     sport: 'soccer',
-    image: require('../../../assets/categories/laliga2.png'),
+    logo: require('../../../assets/competitions/logos/laliga2.png'),
   },
   {
     id: 'bundesliga2',
     label: '2. Bundesliga',
     name: '2. Bundesliga',
     sport: 'soccer',
-    image: require('../../../assets/categories/bundesliga2.png'),
+    image: require('../../../assets/competitions/covers/bundesliga2.jpg'),
   },
   {
     id: 'serie_b',
     label: 'Serie B',
     name: 'Italian Serie B',
     sport: 'soccer',
-    image: require('../../../assets/categories/serie_b.png'),
+    image: require('../../../assets/competitions/covers/serie_b.jpg'),
   },
   {
     id: 'ligue2',
     label: 'Ligue 2',
     name: 'French Ligue 2',
     sport: 'soccer',
-    image: require('../../../assets/categories/ligue2.png'),
+    logo: require('../../../assets/competitions/logos/ligue2.png'),
   },
   {
     id: 'efl_league_one',
     label: 'League One',
     name: 'English League One',
     sport: 'soccer',
-    image: require('../../../assets/categories/efl_league_one.png'),
+    logo: require('../../../assets/competitions/logos/efl_league_one.png'),
   },
 
   // ── MAJOR BASKETBALL ──
@@ -273,35 +274,35 @@ const CATEGORY_TILES: CategoryTile[] = [
     label: 'NBA',
     name: 'NBA Basketball',
     sport: 'basketball',
-    image: require('../../../assets/categories/nba.png'),
+    image: require('../../../assets/competitions/covers/nba.png'),
   },
   {
     id: 'euroleague',
     label: 'EuroLeague',
     name: 'EuroLeague Basketball',
     sport: 'basketball',
-    image: require('../../../assets/categories/euroleague.png'),
+    image: require('../../../assets/competitions/covers/euroleague.jpg'),
   },
   {
     id: 'fiba_world_cup',
     label: 'FIBA',
     name: 'FIBA Basketball World Cup',
     sport: 'basketball',
-    image: require('../../../assets/categories/fiba_world_cup.png'),
+    image: require('../../../assets/competitions/covers/fiba_world_cup.jpg'),
   },
   {
     id: 'wnba',
     label: 'WNBA',
     name: 'WNBA Basketball',
     sport: 'basketball',
-    image: require('../../../assets/categories/wnba.png'),
+    image: require('../../../assets/competitions/covers/wnba.jpg'),
   },
   {
     id: 'nbl',
     label: 'NBL',
     name: 'NBL Australia Basketball',
     sport: 'basketball',
-    image: require('../../../assets/categories/nbl.png'),
+    image: require('../../../assets/competitions/covers/nbl.jpg'),
   },
 
   // ── OTHER SPORTS ──
@@ -310,21 +311,21 @@ const CATEGORY_TILES: CategoryTile[] = [
     label: 'NHL',
     name: 'NHL Hockey',
     sport: 'hockey',
-    image: require('../../../assets/categories/nhl.png'),
+    image: require('../../../assets/competitions/covers/nhl.png'),
   },
   {
     id: 'nfl',
     label: 'NFL',
     name: 'NFL Football',
     sport: 'american_football',
-    image: require('../../../assets/categories/nfl.png'),
+    image: require('../../../assets/competitions/covers/nfl.png'),
   },
   {
     id: 'top_14',
     label: 'Top 14',
     name: 'Top 14 Rugby',
     sport: 'rugby',
-    image: require('../../../assets/categories/top_14.png'),
+    image: require('../../../assets/competitions/covers/top_14.webp'),
   },
 ];
 
@@ -393,18 +394,16 @@ export const CompetitionCategories: React.FC<CompetitionCategoriesProps> = ({
                 />
               ) : (
                 <View style={styles.emblemTileSurface}>
-                  <View
-                    style={[
-                      styles.emblemTopAccent,
-                      { backgroundColor: cat.accentColor || '#7952FC' },
-                    ]}
-                  />
-                  <CompetitionLogo
-                    competitionId={cat.id}
-                    sport={cat.sport}
-                    size={Math.max(24, Math.round(cardHeight * 0.44))}
-                    priority={2}
-                  />
+                  {cat.logo ? (
+                    <Image
+                      source={cat.logo}
+                      style={{
+                        width: Math.round(cardWidth * 0.6),
+                        height: Math.max(22, Math.round((cardHeight - 16) * 0.78)),
+                      }}
+                      resizeMode="contain"
+                    />
+                  ) : null}
                 </View>
               )}
 
@@ -478,15 +477,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#19142A',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingBottom: 18,
-  },
-  emblemTopAccent: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 2.5,
-    opacity: 0.85,
+    paddingBottom: 16,
   },
   activeSelectionBorder: {
     ...StyleSheet.absoluteFillObject,

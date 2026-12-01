@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Animated,
-  StatusBar,
   ImageSourcePropType,
 } from 'react-native';
 import {
@@ -241,8 +240,6 @@ export const TeamDetailsScreen: React.FC<TeamDetailsScreenProps> = ({ team }) =>
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" />
-
       {/* Pinned Transparent-to-Solid Navigation Row over Hero */}
       <HeroStickyTopBar
         overlineTitle={headerOverline}

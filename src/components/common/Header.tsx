@@ -110,11 +110,9 @@ export const Header: React.FC<HeaderProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: Colors.headerPurple,
+    backgroundColor: Colors.background,
     paddingHorizontal: 20,
-    paddingBottom: 22,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    paddingBottom: 24,
     overflow: 'hidden',
   },
   utilityRow: {

@@ -105,7 +105,7 @@ export const TimeZoneModal: React.FC<TimeZoneModalProps> = ({
   visible,
   onClose,
 }) => (
-  <Modal visible={visible} transparent onRequestClose={onClose}>
+  <Modal visible={visible} transparent statusBarTranslucent onRequestClose={onClose}>
     <View />
   </Modal>
 );
@@ -121,7 +121,7 @@ export const LanguageModal: React.FC<LanguageModalProps> = ({
   visible,
   onClose,
 }) => (
-  <Modal visible={visible} transparent onRequestClose={onClose}>
+  <Modal visible={visible} transparent statusBarTranslucent onRequestClose={onClose}>
     <View />
   </Modal>
 );

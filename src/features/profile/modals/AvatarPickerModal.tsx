@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  StatusBar,
   NativeSyntheticEvent,
   NativeScrollEvent,
   useWindowDimensions,
@@ -121,8 +120,6 @@ export const AvatarPickerModal: React.FC<AvatarPickerModalProps> = ({
           },
         ]}
       >
-        <StatusBar barStyle="light-content" />
-
         {/* ── TOP HEADER: < Back + Centered Profile Title ── */}
         <View style={styles.header}>
           <TouchableOpacity

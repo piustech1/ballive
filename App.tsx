@@ -1,7 +1,6 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, StatusBar, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import Colors from './src/theme/colors';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { DiscoverScreen } from './src/screens/DiscoverScreen';
@@ -42,6 +41,13 @@ const AppContent: React.FC = () => {
 
   React.useEffect(() => {
     let isMounted = true;
+
+    // Keep system status bar light-content & translucent without triggering RN setHidden(false) resets
+    StatusBar.setBarStyle('light-content');
+    if (Platform.OS === 'android') {
+      StatusBar.setTranslucent(true);
+      StatusBar.setBackgroundColor('transparent');
+    }
 
     startupPreloader.warmCoreAssetsOnStartup();
 
@@ -165,11 +171,6 @@ const AppContent: React.FC = () => {
 
   return (
     <View style={isFullscreen ? styles.fullscreenRootContainer : styles.rootContainer}>
-      <StatusBar
-        hidden={isFullscreen}
-        style="light"
-      />
-
       {/* Screen View */}
       <View style={isFullscreen ? styles.fullscreenScreenContainer : styles.screenContainer}>
         {/* Persistent Bottom Tab Screens */}

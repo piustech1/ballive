@@ -20,13 +20,16 @@ import {
   StyleProp,
   ViewStyle,
   ImageStyle,
+  ImageSourcePropType,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { isGenuineEventArtwork } from '../../utils/sportBackgroundResolver';
 import { DEFAULT_CREST } from '../../utils/teamCrestResolver';
 import { resolveThumbnailBackground } from '../../utils/thumbnailBackgroundResolver';
 import { teamEmblemService } from '../../services/teamEmblemService';
+import Colors from '../../theme/colors';
 import { TeamCrest } from './TeamCrest';
+import { FrostedBottomFade } from './FrostedBottomFade';
 
 export interface MatchArtworkBackgroundProps {
   matchId?: string;
@@ -48,6 +51,8 @@ export interface MatchArtworkBackgroundProps {
   emblemsTopInset?: number;
   emblemsBottomInset?: number;
   topScrim?: boolean;
+  frostedBottomFade?: boolean;
+  destinationColor?: string;
   style?: StyleProp<ViewStyle>;
   imageStyle?: StyleProp<ImageStyle>;
   children?: React.ReactNode;
@@ -71,6 +76,8 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = ({
   emblemsTopInset,
   emblemsBottomInset,
   topScrim = false,
+  frostedBottomFade = false,
+  destinationColor = Colors.background || '#0E0D14',
   style,
   imageStyle,
   children,
@@ -123,22 +130,27 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = ({
 
   // Enlarge fallback emblems cleanly for cards and hero banners
   const emblemSize = featured ? 76 : preserveAspectComposition ? 74 : 68;
+  const activeBlurSource: ImageSourcePropType | null =
+    shouldUseOriginal && originalArtworkUrl
+      ? { uri: originalArtworkUrl }
+      : fallbackSource;
 
   return (
     <View
       style={[
         styles.container,
         disableBorderRadius && { borderRadius: 0 },
+        frostedBottomFade && { backgroundColor: destinationColor },
         style,
       ]}
       onLayout={e => {
-        if (!preserveAspectComposition) return;
+        if (!preserveAspectComposition && !frostedBottomFade) return;
         const { width, height } = e.nativeEvent.layout;
         if (width > 0 && height > 0) {
           setBoxSize(prev =>
             prev && Math.abs(prev.width - width) <= 1 && Math.abs(prev.height - height) <= 1
               ? prev
-              : { width, height }
+              : { width: Math.round(width), height: Math.round(height) }
           );
         }
       }}
@@ -190,15 +202,15 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = ({
       {shouldUseOriginal && originalArtworkUrl ? (
         needsContainLayer ? (
           <>
-            {/* Ambient edge fill behind notch/status bar & bottom curve so zero letterbox bars appear */}
+            {/* Ambient edge fill behind notch/status bar & bottom fade so zero letterbox bars appear */}
             <Image
               source={{ uri: originalArtworkUrl }}
-              style={[StyleSheet.absoluteFillObject, styles.originalImage, { opacity: 0.3 }]}
+              style={[StyleSheet.absoluteFillObject, styles.originalImage, { opacity: 0.36 }]}
               resizeMode="cover"
               blurRadius={14}
             />
             <View
-              style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(14, 10, 22, 0.36)' }]}
+              style={[StyleSheet.absoluteFillObject, { backgroundColor: 'rgba(14, 10, 22, 0.34)' }]}
               pointerEvents="none"
             />
             <Image
@@ -209,7 +221,9 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = ({
                   left: 0,
                   right: 0,
                   top: Math.round((emblemsTopInset || 0) * 0.25),
-                  bottom: Math.round((emblemsBottomInset || 0) * 0.25),
+                  bottom: frostedBottomFade
+                    ? Math.round((emblemsBottomInset || 0) * 0.14)
+                    : Math.round((emblemsBottomInset || 0) * 0.25),
                 },
                 imageStyle,
               ]}
@@ -255,18 +269,31 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = ({
         />
       )}
 
-      {/* Subtle bottom vignette to ensure card text and live scores remain razor-sharp */}
-      <LinearGradient
-        colors={
-          preserveAspectComposition
-            ? ['transparent', 'rgba(14, 10, 22, 0.34)']
-            : ['transparent', 'rgba(14, 10, 22, 0.62)']
-        }
-        start={{ x: 0, y: preserveAspectComposition ? 0.68 : 0.55 }}
-        end={{ x: 0, y: 1 }}
-        style={StyleSheet.absoluteFillObject}
-        pointerEvents="none"
-      />
+      {frostedBottomFade ? (
+        <FrostedBottomFade
+          source={activeBlurSource}
+          imageOpacity={needsContainLayer ? 0.42 : 1}
+          containerWidth={boxSize?.width || 0}
+          containerHeight={boxSize?.height || 0}
+          fadeFraction={0.44}
+          minFadeHeight={92}
+          destinationColor={destinationColor}
+          strength="strong"
+        />
+      ) : (
+        /* Standard bottom vignette ensuring card text and live scores remain razor-sharp */
+        <LinearGradient
+          colors={
+            preserveAspectComposition
+              ? ['transparent', 'rgba(14, 10, 22, 0.34)']
+              : ['transparent', 'rgba(14, 10, 22, 0.62)']
+          }
+          start={{ x: 0, y: preserveAspectComposition ? 0.68 : 0.55 }}
+          end={{ x: 0, y: 1 }}
+          style={StyleSheet.absoluteFillObject}
+          pointerEvents="none"
+        />
+      )}
 
       {/* Overlay Children: Top competition row, status pills, bookmark */}
       {children}

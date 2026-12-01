@@ -9,11 +9,15 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag name (e.g. v2.8.13)'
+        description: 'Release tag name (e.g. v2.8.14)'
         required: false
-        default: 'v2.8.13'
+        default: 'v2.8.14'
   release:
     types: [published]
+
+concurrency:
+  group: android-apk-release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -78,17 +82,15 @@ jobs:
       - name: 🚀 Publish BALLIVE.apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.13') }}
-          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.13' }} — Outward-Curved Hero, Edge-to-Edge Nav, Official Category Banners & Per-Day Scheduling"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.14') }}
+          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.14' }} — Global Edge-to-Edge Fix, Progressive Frosted Headers & Official Category Artwork"
           body: |
-            ## 🚀 BALLIVE v2.8.13 — Match Hero Refinement, True Edge-to-Edge Nav, Branded Category Banners & Per-Day Scheduling
+            ## 🚀 BALLIVE v2.8.14 — Global Edge-to-Edge Polish, Progressive Frosted Header Transitions & Authentic League Covers
 
-            - 🎨 **Outward-Curved Match Hero & Bottom-Left Overlay**: Inverted `MatchDetailsScreen` bottom hero curve to an outward downward dome leaving subtle corner reveals, removed the centered identity strip below the hero, and anchored competition, real kickoff date/time, and team crests cleanly on the bottom-left lip of the curve over a localized dark readability scrim.
-            - 📱 **Eliminated Bottom Nav White Strip**: Switched `AppTheme` in `styles.xml` to `Theme.AppCompat.NoActionBar` with dark `windowBackground` (`#0E0D14`), hardened `applyEdgeToEdge()` insets in `MainActivity.kt` (preserving IME keyboard insets), and stripped overriding portrait `<StatusBar>` props so bottom navigation renders flush edge-to-edge behind Android system bars.
-            - 🏆 **41 Official Branded Home Category Banners**: Replaced generic/cropped tiles in `CompetitionCategories` with local `612x290` (`2.11:1`) competition branding banners across Football, Tier-2 leagues, Basketball, Hockey, NFL, and Rugby.
-            - ⚡ **Immediate Full-Time Eviction & Per-Day EAT Scheduling**: Removed `FT` / ended linger (`0ms` eviction across `streamingApiService`, `sportsApiService`, and UI feeds), eliminated fake `'Today'` fallbacks on future fixtures, added per-day ESPN `?dates=YYYYMMDD` fetching (`Today`, `Tomorrow`, `+2d`) with automatic next-day advance on Day 0 collapse, and fixed 48-minute FT basketball sorting.
-            - 🏟️ **Guaranteed Discover Team & Competition Header Backdrops**: Added 15 open-license competition stadium/arena hero photos and synchronous fallback resolution across all 54 Discover competitions and team pages.
-            - 👤 **9 New Player Avatars (24 Total)**: Added Viktor Gyökeres, Amad Diallo, André Onana, João Pedro, Morgan Gibbs-White, Nico Paz, Pau Cubarsí, Bruno Fernandes, and Alisson Becker to `PROFILE_AVATARS` (2 full pages of 12).
+            - 📱 **Removed Unwanted Global Top `BALLIVE` Strip**: Hardened `AppTheme` & `Theme.App.SplashScreen` (`styles.xml` + `values-v30/styles.xml`) with explicit framework & AppCompat `windowNoTitle` / `windowActionBar=false` + API 30+ `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS`, hardened `MainActivity.kt` decor/parent padding stripping outside RN content, and replaced declarative `<StatusBar>` props in JS with root imperative light-content translucent handling so the home `BALLIVE` typography, detail floating controls, and top artwork render cleanly behind the transparent status bar across all screens.
+            - 🌫️ **Reusable Progressive `FrostedBottomFade` Header Transitions**: Added [`FrostedBottomFade`](src/components/common/FrostedBottomFade.tsx) and integrated it across `CurvedHeaderPlayerBackground`, `Header`, `DiscoverHeader`, `SavedHeader`, `SecondaryScreenHeader`, `ProfileScreen`, `ExtendedHeroHeader` (`HeroStickyTopBar`, `TeamDetailsScreen`, `CompetitionDetailsScreen`), `LiveStreamDetailsScreen`, and upcoming `MatchArtworkBackground` heroes—eliminating hard bottom seams, SVG arches, and rounded purple card cutoffs in favor of progressive blur + smooth `#0E0D14` dissolve.
+            - 🏀 **Simplified Upcoming Match Header Info**: Removed the bordered `upcomingCornerPill` box and competition/date/kickoff clutter from the hero image on `MatchDetailsScreen`, showing only compact embedded team short codes (`CLE vs INPA`, `MCI vs ARS`, `BAR vs RMA`) inside the frosted bottom fade while keeping the structured Venue / Competition / Kickoff EAT / Broadcast overview panel cleanly below the actions row.
+            - 🏆 **Authentic Official League Covers & Clean Logo Fallbacks**: Replaced synthetic gradient+badge category tiles and fixed `CONMEBOL Libertadores` (previously mismatched `ELITE SERIEN`) using verified official league covers in `assets/competitions/covers/` and crisp official-logo-only dark tiles in `assets/competitions/logos/`.
 
             ### 📱 Download & Install
             1. Download `BALLIVE.apk` below directly to your Android device.
@@ -97,8 +99,8 @@ jobs:
             ### 🔍 Build Information
             - **Application Name**: BALLIVE
             - **Application ID**: `com.piustech.ballive`
-            - **Version**: 2.8.13
-            - **Version Code**: 68
+            - **Version**: 2.8.14
+            - **Version Code**: 69
             - **Target Android Version**: Android 14 (API 34)
             - **Compile SDK**: Android 15 (API 35)
             - **Architecture**: Universal (arm64-v8a, armeabi-v7a, x86, x86_64)

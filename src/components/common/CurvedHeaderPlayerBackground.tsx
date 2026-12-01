@@ -7,10 +7,12 @@ import {
   ViewStyle,
   ImageSourcePropType,
   AppState,
+  LayoutChangeEvent,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Colors from '../../theme/colors';
 import { playerAssetService, AthleteKey, AthleteInfo } from '../../services/playerAssetService';
+import { FrostedBottomFade } from './FrostedBottomFade';
 
 export interface CurvedHeaderPlayerBackgroundProps {
   sport?: string;
@@ -43,12 +45,27 @@ export const CurvedHeaderPlayerBackground: React.FC<CurvedHeaderPlayerBackground
   fallbackSource = null,
   blurRadius,
   disableRotation = false,
-  opacity = 0.8,
+  opacity = 0.85,
   scrimVariant = 'standard',
   style,
 }) => {
   const [imageFailed, setImageFailed] = useState(false);
   const [remoteFailed, setRemoteFailed] = useState(false);
+  const [boxSize, setBoxSize] = useState<{ width: number; height: number }>({
+    width: 0,
+    height: 0,
+  });
+
+  const handleLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    if (width > 0 && height > 0) {
+      setBoxSize(prev =>
+        Math.abs(prev.width - width) <= 1 && Math.abs(prev.height - height) <= 1
+          ? prev
+          : { width: Math.round(width), height: Math.round(height) }
+      );
+    }
+  };
 
   const trimmedPlayerUrl = playerImageUrl?.trim() || '';
   const isCustomUrl = trimmedPlayerUrl.length > 10 && !remoteFailed;
@@ -134,7 +151,6 @@ export const CurvedHeaderPlayerBackground: React.FC<CurvedHeaderPlayerBackground
     return null;
   }
 
-  const headerBgColor = Colors.headerPurple || '#1E1730';
   const pageBgColor = Colors.background || '#0E0D14';
   const isExtendedProfile = scrimVariant === 'extendedProfile';
   const isFrostedLive = scrimVariant === 'frostedLive';
@@ -156,8 +172,13 @@ export const CurvedHeaderPlayerBackground: React.FC<CurvedHeaderPlayerBackground
     outputRange: [0, opacity],
   });
 
+  const fadeBaseSource = isCustomUrl && localFallback
+    ? localFallback
+    : prevSource || currentSource;
+  const fadeSecondarySource = prevSource ? currentSource : null;
+
   return (
-    <View style={[styles.container, style]} pointerEvents="none">
+    <View style={[styles.container, style]} pointerEvents="none" onLayout={handleLayout}>
       {/* Underlying local fallback during remote load OR previous athlete during crossfade */}
       {isCustomUrl && localFallback ? (
         <Animated.Image
@@ -175,7 +196,7 @@ export const CurvedHeaderPlayerBackground: React.FC<CurvedHeaderPlayerBackground
         />
       ) : null}
 
-      {/* Active Contextual Backdrop Photo (Fills entire cavity naturally) */}
+      {/* Active Contextual Backdrop Photo (Fills entire header canvas edge-to-edge) */}
       <Animated.Image
         source={currentSource}
         blurRadius={effectiveBlur}
@@ -195,37 +216,45 @@ export const CurvedHeaderPlayerBackground: React.FC<CurvedHeaderPlayerBackground
 
       {isFrostedLive ? (
         <>
-          {/* Soft frosted translucent tint to unify varied sports artwork into moody atmospheric glass */}
+          {/* Soft frosted translucent tint unifying varied sports artwork into atmospheric glass */}
           <View
             style={[
               StyleSheet.absoluteFillObject,
-              { backgroundColor: 'rgba(18, 14, 34, 0.42)' },
+              { backgroundColor: 'rgba(18, 14, 34, 0.36)' },
             ]}
           />
 
-          {/* Top safe-area contrast feather + smooth melt into #0E0D14 around top of live player */}
+          {/* Top safe-area readability wash for floating buttons & status bar */}
           <LinearGradient
-            colors={[
-              'rgba(10, 8, 18, 0.56)',
-              'rgba(14, 12, 24, 0.22)',
-              'rgba(14, 13, 20, 0.72)',
-              pageBgColor,
-            ]}
-            locations={[0, 0.34, 0.74, 1.0]}
+            colors={['rgba(10, 8, 18, 0.56)', 'rgba(14, 12, 24, 0.16)', 'transparent']}
+            locations={[0, 0.32, 0.65]}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
             style={StyleSheet.absoluteFillObject}
           />
+
+          <FrostedBottomFade
+            source={currentSource}
+            imageOpacity={opacity}
+            containerWidth={boxSize.width}
+            containerHeight={boxSize.height}
+            fadeFraction={0.48}
+            minFadeHeight={64}
+            destinationColor={pageBgColor}
+            midBlurRadius={14}
+            deepBlurRadius={24}
+            strength="strong"
+          />
         </>
       ) : isExtendedProfile ? (
         <>
-          {/* Left-to-right readability scrim for enlarged profile identity without obscuring right athlete */}
+          {/* Left-to-right readability scrim protecting profile identity without obscuring right athlete */}
           <LinearGradient
             colors={[
-              'rgba(18, 14, 30, 0.94)',
-              'rgba(21, 16, 36, 0.72)',
-              'rgba(21, 16, 36, 0.24)',
-              'rgba(18, 14, 30, 0.08)',
+              'rgba(16, 13, 28, 0.90)',
+              'rgba(18, 14, 30, 0.64)',
+              'rgba(18, 14, 30, 0.18)',
+              'rgba(18, 14, 30, 0.04)',
             ]}
             locations={[0, 0.34, 0.65, 1]}
             start={{ x: 0, y: 0.5 }}
@@ -233,57 +262,62 @@ export const CurvedHeaderPlayerBackground: React.FC<CurvedHeaderPlayerBackground
             style={StyleSheet.absoluteFillObject}
           />
 
-          {/* Subtle top & bottom atmospheric feather so athlete photo extends seamlessly down to the curved clip */}
+          {/* Subtle top safe-area feather so status icons remain crisp */}
           <LinearGradient
-            colors={[
-              'rgba(18, 14, 30, 0.42)',
-              'transparent',
-              'rgba(18, 14, 30, 0.08)',
-              'rgba(18, 14, 30, 0.42)',
-            ]}
-            locations={[0, 0.22, 0.7, 1.0]}
+            colors={['rgba(14, 13, 20, 0.44)', 'transparent']}
+            locations={[0, 0.34]}
             start={{ x: 0.5, y: 0 }}
             end={{ x: 0.5, y: 1 }}
             style={StyleSheet.absoluteFillObject}
           />
+
+          <FrostedBottomFade
+            source={fadeBaseSource}
+            secondarySource={fadeSecondarySource}
+            secondaryOpacity={topOpacity}
+            imageOpacity={opacity}
+            containerWidth={boxSize.width}
+            containerHeight={boxSize.height}
+            fadeFraction={0.40}
+            minFadeHeight={64}
+            destinationColor={pageBgColor}
+          />
         </>
       ) : (
         <>
-          {/* Horizontal Linear Gradient: Left-to-right fade protecting title & search, opening to full athlete view */}
+          {/* Top safe-area feather protecting status bar icons & header controls */}
+          <LinearGradient
+            colors={['rgba(14, 13, 20, 0.42)', 'rgba(14, 13, 20, 0.12)', 'transparent']}
+            locations={[0, 0.24, 0.55]}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={StyleSheet.absoluteFillObject}
+          />
+
+          {/* Horizontal Linear Gradient: Left-to-right readability protecting title/actions, keeping right athlete crisp */}
           <LinearGradient
             colors={[
-              headerBgColor,
-              'rgba(30, 23, 48, 0.75)',
-              'rgba(30, 23, 48, 0.20)',
+              'rgba(14, 13, 20, 0.88)',
+              'rgba(22, 18, 36, 0.60)',
+              'rgba(22, 18, 36, 0.16)',
               'transparent',
             ]}
-            locations={[0, 0.28, 0.58, 0.88]}
+            locations={[0, 0.28, 0.6, 0.9]}
             start={{ x: 0, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
             style={StyleSheet.absoluteFillObject}
           />
 
-          {/* Vertical Linear Gradient: Soft bottom blend without dimming athlete faces */}
-          <LinearGradient
-            colors={[
-              'transparent',
-              'rgba(30, 23, 48, 0.05)',
-              'rgba(30, 23, 48, 0.65)',
-              headerBgColor,
-            ]}
-            locations={[0, 0.65, 0.88, 1.0]}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={StyleSheet.absoluteFillObject}
-          />
-
-          {/* Diagonal Corner Vignette: Softens the bottom-right corner into the curved contour */}
-          <LinearGradient
-            colors={['transparent', 'rgba(30, 23, 48, 0.35)', headerBgColor]}
-            locations={[0, 0.82, 1.0]}
-            start={{ x: 0.4, y: 0.4 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFillObject}
+          <FrostedBottomFade
+            source={fadeBaseSource}
+            secondarySource={fadeSecondarySource}
+            secondaryOpacity={topOpacity}
+            imageOpacity={opacity}
+            containerWidth={boxSize.width}
+            containerHeight={boxSize.height}
+            fadeFraction={0.48}
+            minFadeHeight={38}
+            destinationColor={pageBgColor}
           />
         </>
       )}

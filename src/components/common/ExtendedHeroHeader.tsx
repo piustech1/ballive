@@ -1,4 +1,4 @@
-import React, { useState, useId, useMemo } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -6,22 +6,16 @@ import {
   StyleSheet,
   Animated,
   Dimensions,
+  Image,
   ImageSourcePropType,
   LayoutChangeEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, {
-  Defs,
-  ClipPath,
-  Path,
-  Image as SvgImage,
-  LinearGradient as SvgLinearGradient,
-  Stop,
-  Rect,
-} from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 import { ArrowLeft, LucideIcon } from 'lucide-react-native';
 import Colors from '../../theme/colors';
 import { useAppNavigation } from '../../navigation/NavigationContext';
+import { FrostedBottomFade } from './FrostedBottomFade';
 
 export interface HeroHeaderTopAction {
   icon: LucideIcon;
@@ -60,7 +54,7 @@ const INITIAL_SCREEN_WIDTH = Dimensions.get('window').width || 390;
 
 /**
  * Sticky transparent top bar overlay at scrollY=0 that transitions smoothly
- * to `#1E1730` as the user scrolls down through long Fixtures/Matches lists.
+ * into `#0E0D14` with a feathered lower dissolve when scrolled down.
  */
 export const HeroStickyTopBar: React.FC<PinnedTopBarProps> = ({
   overlineTitle,
@@ -85,6 +79,7 @@ export const HeroStickyTopBar: React.FC<PinnedTopBarProps> = ({
   });
 
   const ActionIcon = rightAction?.icon;
+  const pageBgColor = Colors.background || '#0E0D14';
 
   return (
     <View
@@ -93,12 +88,16 @@ export const HeroStickyTopBar: React.FC<PinnedTopBarProps> = ({
     >
       <Animated.View
         pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFillObject,
-          styles.stickyScrolledBg,
-          { opacity: backdropOpacity },
-        ]}
-      />
+        style={[StyleSheet.absoluteFillObject, { opacity: backdropOpacity }]}
+      >
+        <LinearGradient
+          colors={['rgba(24, 19, 40, 0.98)', 'rgba(18, 15, 29, 0.94)', pageBgColor]}
+          locations={[0, 0.72, 1]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={StyleSheet.absoluteFillObject}
+        />
+      </Animated.View>
 
       <View style={styles.topRow}>
         <TouchableOpacity
@@ -158,12 +157,10 @@ export const HeroStickyTopBar: React.FC<PinnedTopBarProps> = ({
 };
 
 /**
- * Unified Full-Bleed Extended Curved Hero Header
+ * Unified Full-Bleed Frosted Extended Hero Header
  *
- * Uses react-native-svg ClipPath to genuinely clip both the background photograph
- * and restrained readability scrim into a single continuous silhouette extending
- * from behind the translucent status bar down to a smooth inward-curving lower arch
- * cleanly below the emblem, title, metadata, and Follow CTA.
+ * Extends behind the translucent status bar with upper/middle photograph clarity
+ * and melts smoothly into `#0E0D14` across the lower ~42% via FrostedBottomFade.
  */
 export const ExtendedHeroHeader: React.FC<ExtendedHeroHeaderProps> = ({
   heroSource,
@@ -175,7 +172,7 @@ export const ExtendedHeroHeader: React.FC<ExtendedHeroHeaderProps> = ({
 }) => {
   const insets = useSafeAreaInsets();
   const topBarClearance = Math.max(insets.top, 10) + 4 + 44 + 14;
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const pageBgColor = Colors.background || '#0E0D14';
 
   const [dimensions, setDimensions] = useState<{ width: number; height: number }>({
     width: INITIAL_SCREEN_WIDTH,
@@ -186,83 +183,56 @@ export const ExtendedHeroHeader: React.FC<ExtendedHeroHeaderProps> = ({
     const { width, height } = e.nativeEvent.layout;
     if (width > 0 && height > 0) {
       if (Math.abs(width - dimensions.width) > 1 || Math.abs(height - dimensions.height) > 1) {
-        setDimensions({ width, height });
+        setDimensions({ width: Math.round(width), height: Math.round(height) });
       }
     }
   };
-
-  // Geometric inward-curving lower edge contour (cubic Bezier arching gently upward at center)
-  const { width, height, clipPathD } = useMemo(() => {
-    const w = Math.max(dimensions.width, 280);
-    const h = Math.max(dimensions.height, 260);
-    // Control offset ~42dp pulls curve apex smoothly upward by ~31.5dp below Follow CTA
-    const ctrlOffset = Math.min(44, Math.max(28, h * 0.13));
-    const d = `M 0 0 L ${w} 0 L ${w} ${h} C ${w * 0.72} ${h - ctrlOffset} ${w * 0.28} ${h - ctrlOffset} 0 ${h} Z`;
-    return { width: w, height: h, clipPathD: d };
-  }, [dimensions.width, dimensions.height]);
-
-  const clipId = `heroClip_${uid}`;
-  const scrimGradId = `heroScrim_${uid}`;
-  const fallbackGradId = `heroFallback_${uid}`;
 
   return (
     <View
       style={[styles.heroContainer, { paddingTop: topBarClearance }]}
       onLayout={handleLayout}
     >
-      {/* True SVG-Clipped Full-Bleed Background Silhouette */}
-      <Svg
-        width={width}
-        height={height}
-        viewBox={`0 0 ${width} ${height}`}
-        style={styles.svgBackdrop}
-        pointerEvents="none"
-      >
-        <Defs>
-          <ClipPath id={clipId}>
-            <Path d={clipPathD} />
-          </ClipPath>
-
-          {/* Restrained readability scrim: keeps authentic photograph vivid & recognizable */}
-          <SvgLinearGradient id={scrimGradId} x1="0.5" y1="0" x2="0.5" y2="1">
-            <Stop offset="0" stopColor="#120E20" stopOpacity="0.46" />
-            <Stop offset="0.34" stopColor="#151026" stopOpacity="0.24" />
-            <Stop offset="0.72" stopColor="#110D1D" stopOpacity="0.56" />
-            <Stop offset="1" stopColor="#0E0D14" stopOpacity="0.86" />
-          </SvgLinearGradient>
-
-          {/* Subtle clean dark purple gradient when no photograph is verified */}
-          <SvgLinearGradient id={fallbackGradId} x1="0.5" y1="0" x2="0.5" y2="1">
-            <Stop offset="0" stopColor="#261D40" stopOpacity="1" />
-            <Stop offset="0.45" stopColor="#1E1730" stopOpacity="1" />
-            <Stop offset="1" stopColor="#161224" stopOpacity="1" />
-          </SvgLinearGradient>
-        </Defs>
-
+      {/* Full-Bleed Backdrop Layer */}
+      <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
         {heroSource ? (
           <>
-            <SvgImage
-              x={0}
-              y={0}
-              width={width}
-              height={height}
-              href={heroSource}
-              preserveAspectRatio="xMidYMid slice"
-              clipPath={`url(#${clipId})`}
+            <Image
+              source={heroSource}
+              style={StyleSheet.absoluteFillObject}
+              resizeMode="cover"
             />
-            <Rect
-              x={0}
-              y={0}
-              width={width}
-              height={height}
-              fill={`url(#${scrimGradId})`}
-              clipPath={`url(#${clipId})`}
+            {/* Top-to-mid readability scrim keeping team/league imagery recognizable while protecting white typography */}
+            <LinearGradient
+              colors={[
+                'rgba(14, 13, 20, 0.50)',
+                'rgba(18, 14, 30, 0.22)',
+                'rgba(16, 13, 24, 0.44)',
+              ]}
+              locations={[0, 0.38, 0.78]}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={StyleSheet.absoluteFillObject}
+            />
+            <FrostedBottomFade
+              source={heroSource}
+              containerWidth={dimensions.width}
+              containerHeight={dimensions.height}
+              fadeFraction={0.44}
+              minFadeHeight={88}
+              destinationColor={pageBgColor}
             />
           </>
         ) : (
-          <Path d={clipPathD} fill={`url(#${fallbackGradId})`} />
+          <LinearGradient
+            colors={['#261D40', '#1B1530', pageBgColor]}
+            locations={[0, 0.54, 1]}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={StyleSheet.absoluteFillObject}
+          />
         )}
-      </Svg>
+      </View>
 
       {/* Centered Identity Content inside same unified hero canvas */}
       <View style={styles.identityContent}>
@@ -294,12 +264,7 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 30,
     paddingHorizontal: 16,
-    paddingBottom: 12,
-  },
-  stickyScrolledBg: {
-    backgroundColor: Colors.headerPurple || '#1E1730',
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    paddingBottom: 14,
   },
   topRow: {
     height: 44,
@@ -348,15 +313,11 @@ const styles = StyleSheet.create({
   },
   heroContainer: {
     width: '100%',
-    backgroundColor: 'transparent',
-    paddingBottom: 48,
+    backgroundColor: Colors.background || '#0E0D14',
+    paddingBottom: 38,
     marginBottom: 8,
     position: 'relative',
-  },
-  svgBackdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
+    overflow: 'hidden',
   },
   identityContent: {
     alignItems: 'center',

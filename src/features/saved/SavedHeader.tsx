@@ -79,11 +79,9 @@ export const SavedHeader: React.FC<SavedHeaderProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: Colors.headerPurple,
+    backgroundColor: Colors.background,
     paddingHorizontal: 20,
-    paddingBottom: 18,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    paddingBottom: 20,
     overflow: 'hidden',
   },
   titleContainer: {

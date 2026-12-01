@@ -3,7 +3,6 @@ import {
   View,
   ScrollView,
   StyleSheet,
-  StatusBar,
 } from 'react-native';
 import Colors from '../theme/colors';
 import { useProfile } from '../hooks/useProfile';
@@ -119,8 +118,6 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({ onNavigateToDiscover }
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
-
       <SavedHeader
         activeTab={activeTab}
         onTabChange={setActiveTab}

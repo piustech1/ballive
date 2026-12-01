@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Share,
   StatusBar,
+  Platform,
   BackHandler,
   ActivityIndicator,
   useWindowDimensions,
@@ -433,11 +434,36 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
     setIsFullscreen(false);
   }, [setIsFullscreen]);
 
-  // Unmount safety: restore portrait orientation ONLY when component unmounts
+  const wasFullscreenRef = useRef(false);
+  useEffect(() => {
+    if (isFullscreen) {
+      wasFullscreenRef.current = true;
+      StatusBar.setHidden(true, 'fade');
+    } else if (wasFullscreenRef.current) {
+      wasFullscreenRef.current = false;
+      StatusBar.setHidden(false, 'none');
+      StatusBar.setBarStyle('light-content');
+      if (Platform.OS === 'android') {
+        StatusBar.setTranslucent(true);
+        StatusBar.setBackgroundColor('transparent');
+      }
+    }
+  }, [isFullscreen]);
+
+  // Unmount safety: restore portrait orientation & translucent status bar ONLY when component unmounts
   useEffect(() => {
     return () => {
       ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
       setIsFullscreen(false);
+      if (wasFullscreenRef.current) {
+        wasFullscreenRef.current = false;
+        StatusBar.setHidden(false, 'none');
+        StatusBar.setBarStyle('light-content');
+        if (Platform.OS === 'android') {
+          StatusBar.setTranslucent(true);
+          StatusBar.setBackgroundColor('transparent');
+        }
+      }
     };
   }, [setIsFullscreen]);
 
@@ -530,11 +556,6 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
 
   return (
     <View style={isFullscreen ? styles.fullscreenRoot : styles.root}>
-      <StatusBar
-        hidden={isFullscreen}
-        barStyle="light-content"
-      />
-
       {/* ── 1. FROSTED CONTEXTUAL HEADER BACKDROP (Fades smoothly down into #0E0D14 behind player shoulders) ── */}
       {!isFullscreen && (
         <View

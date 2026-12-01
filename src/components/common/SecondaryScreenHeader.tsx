@@ -167,17 +167,10 @@ export const SecondaryScreenHeader: React.FC<SecondaryScreenHeaderProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: Colors.headerPurple,
+    backgroundColor: Colors.background,
     paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    paddingBottom: 18,
     overflow: 'hidden',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 6,
   },
   contentRow: {
     height: 44,

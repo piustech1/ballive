@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Animated,
-  StatusBar,
   ImageSourcePropType,
 } from 'react-native';
 import {
@@ -515,8 +514,6 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" />
-
       {/* Pinned Transparent-to-Solid Navigation Row over Hero */}
       <HeroStickyTopBar
         overlineTitle={competition.name.toUpperCase()}

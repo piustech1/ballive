@@ -4,7 +4,6 @@ import {
   Text,
   ScrollView,
   StyleSheet,
-  StatusBar,
   TouchableOpacity,
   Linking,
   Platform,
@@ -12,7 +11,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { useAppNavigation } from '../navigation/NavigationContext';
 import {
@@ -49,7 +47,7 @@ export const ProfileScreen: React.FC = () => {
   } = useProfile();
   const { navigate } = useAppNavigation();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
+  const { height: windowHeight, fontScale } = useWindowDimensions();
 
   // Synchronously seed viewport height above BottomNavigation, then lock to measured layout
   const estimatedBottomNavHeight =
@@ -79,8 +77,8 @@ export const ProfileScreen: React.FC = () => {
     const isCompact = viewportHeight < 700 || fontScale > 1.15;
     const isMediumFit = !isCompact && viewportHeight < 765;
 
-    // Gentle downward-protruding curve with subtle rounded corner transitions (no giant semicircle)
-    const curveDip = isCompact ? 18 : isMediumFit ? 20 : 22;
+    // Breathing room for the frosted fade to dissolve cleanly below identity card into #0E0D14
+    const fadeReserve = isCompact ? 18 : isMediumFit ? 20 : 24;
 
     const minBannerHeight =
       topSafeInset +
@@ -88,8 +86,8 @@ export const ProfileScreen: React.FC = () => {
       (isCompact ? 36 : 42) +
       (isCompact ? 10 : isMediumFit ? 10 : 14) +
       (isCompact ? 92 : isMediumFit ? 104 : 114) +
-      curveDip +
-      (isCompact ? 16 : isMediumFit ? 18 : 22);
+      fadeReserve +
+      (isCompact ? 14 : isMediumFit ? 16 : 20);
 
     const targetBannerHeight = Math.round(
       viewportHeight * (isCompact || isMediumFit ? 0.335 : 0.365)
@@ -121,7 +119,7 @@ export const ProfileScreen: React.FC = () => {
       topSafeInset,
       isCompact,
       isMediumFit,
-      curveDip,
+      fadeReserve,
       bannerHeight,
       rowPaddingV,
       communityPaddingV,
@@ -134,23 +132,8 @@ export const ProfileScreen: React.FC = () => {
     };
   }, [insets.top, viewportHeight, fontScale]);
 
-  const curveWidth = Math.max(windowWidth, 320);
-  const svgW = curveWidth + 2;
-  const svgH = layout.curveDip + 2;
-  const cR = Math.round(Math.min(54, svgW * 0.13));
-  const d = layout.curveDip;
-  // Subtle rounded outer corner curves leading into a gently protruding center edge (zero deep semicircle)
-  const curveCutoutPath =
-    `M 0 0 ` +
-    `C ${Math.round(cR * 0.22)} ${Math.round(d * 0.72)} ${Math.round(cR * 0.58)} ${d - 2} ${cR} ${d - 2} ` +
-    `Q ${svgW / 2} ${d + 2} ${svgW - cR} ${d - 2} ` +
-    `C ${svgW - Math.round(cR * 0.58)} ${d - 2} ${svgW - Math.round(cR * 0.22)} ${Math.round(d * 0.72)} ${svgW} 0 ` +
-    `L ${svgW} ${svgH + 2} L 0 ${svgH + 2} Z`;
-
   return (
     <View style={styles.container} onLayout={handleContainerLayout}>
-      <StatusBar barStyle="light-content" />
-
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -159,7 +142,7 @@ export const ProfileScreen: React.FC = () => {
         bounces={false}
       >
         <View style={styles.pageInner}>
-          {/* ── EXTENDED CURVED PROFILE HERO BANNER ── */}
+          {/* ── EXTENDED FROSTED PROFILE HERO BANNER ── */}
           <View
             style={[
               styles.headerCavity,
@@ -183,7 +166,7 @@ export const ProfileScreen: React.FC = () => {
                 styles.identityWrap,
                 {
                   paddingTop: layout.isCompact || layout.isMediumFit ? 10 : 16,
-                  paddingBottom: layout.curveDip + (layout.isCompact || layout.isMediumFit ? 18 : 24),
+                  paddingBottom: layout.fadeReserve + (layout.isCompact || layout.isMediumFit ? 14 : 18),
                 },
               ]}
             >
@@ -197,16 +180,6 @@ export const ProfileScreen: React.FC = () => {
                 onAvatarPress={() => setAvatarModalVisible(true)}
               />
             </View>
-
-            <Svg
-              width={svgW}
-              height={svgH}
-              viewBox={`0 0 ${svgW} ${svgH}`}
-              style={styles.convexCurveSvg}
-              pointerEvents="none"
-            >
-              <Path d={curveCutoutPath} fill={Colors.background} />
-            </Svg>
           </View>
 
           {/* ── DISTRIBUTED PROFILE CONTENT AREA ABOVE BOTTOM NAV ── */}
@@ -386,18 +359,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerCavity: {
-    backgroundColor: Colors.headerPurple,
+    backgroundColor: Colors.background,
     overflow: 'hidden',
     position: 'relative',
     justifyContent: 'space-between',
   },
   identityWrap: {
     justifyContent: 'center',
-  },
-  convexCurveSvg: {
-    position: 'absolute',
-    bottom: -1,
-    left: -1,
   },
   bodyContainer: {
     flex: 1,

@@ -3,7 +3,6 @@ import {
   View,
   ScrollView,
   StyleSheet,
-  StatusBar,
   RefreshControl,
 } from 'react-native';
 import Colors from '../theme/colors';
@@ -228,8 +227,6 @@ export const HomeScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
-
       {/* ── SCREEN HEADER (Status Bar + 2x2 Grid + Bell + Branding + Search + Filter) ── */}
       <Header
         searchQuery={searchQuery}
