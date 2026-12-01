@@ -41,7 +41,7 @@ interface ProfileScreenProps {
   isFocused?: boolean;
 }
 
-export const ProfileScreen: React.FC<ProfileScreenProps> = ({ isFocused = true }) => {
+export const ProfileScreen: React.FC<ProfileScreenProps> = React.memo(({ isFocused = true }) => {
   const {
     profile,
     updateProfile,
@@ -347,7 +347,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ isFocused = true }
       />
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

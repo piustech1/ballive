@@ -119,6 +119,7 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = Rea
           source={{ uri: originalArtworkUrl }}
           style={[StyleSheet.absoluteFillObject, styles.originalImage, imageStyle]}
           resizeMode="cover"
+          resizeMethod="resize"
           fadeDuration={0}
           onError={() => setImageLoadFailed(true)}
         />
@@ -130,6 +131,7 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = Rea
               source={fallbackSource}
               style={[StyleSheet.absoluteFillObject, styles.fallbackImage]}
               resizeMode="cover"
+              resizeMethod="resize"
               fadeDuration={0}
             />
           )}

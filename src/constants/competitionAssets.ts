@@ -9,18 +9,23 @@ export interface CompetitionBrandAsset {
   cover?: ImageSourcePropType;
   /** Official emblem logo used ONLY when no cover artwork is available (e.g. Austrian Bundesliga) */
   logo?: ImageSourcePropType;
-  /** Dark surface color rendered behind transparent PNG covers (e.g. Serie BKT) */
+  /** Dark surface color rendered behind contained or transparent brand covers */
   surfaceColor?: string;
+  /** Natural image aspect ratio (width / height) for distortion-free hero framing */
+  aspectRatio?: number;
+  /** Header presentation mode preserving full brand artwork without corner zoom or head cropping */
+  headerResizeMode?: 'cover' | 'coverTop' | 'contain';
   /** Hints whether artwork has alpha transparency or taller portrait/square aspect */
   hasAlpha?: boolean;
 }
 
 /**
- * Centralized Official Competition Brand Asset Registry
+ * REGISTRY B — Centralized Official Competition Brand Asset Registry (`~/Desktop/Thumb/league assets/`)
  *
- * Maps every supported Home category & competition to its copied official image asset
+ * Maps every supported Home category & competition to its official brand image asset
  * under `assets/competitions/covers/` (with official logo fallback where no cover exists).
- * Strictly separates NBA from other basketball leagues and excludes Cricket/BBL.
+ * Strictly isolated from Registry A (`matchFallbackAssets.ts`): NEVER use these assets
+ * as generic match-card fallback backgrounds.
  */
 export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
   {
@@ -28,6 +33,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     label: 'All',
     name: 'All Sports',
     cover: require('../../assets/competitions/covers/all.png'),
+    aspectRatio: 2.4,
+    headerResizeMode: 'cover',
   },
 
   // ── MAJOR FOOTBALL ──
@@ -37,6 +44,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Premier League',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/premier_league.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'ucl',
@@ -44,6 +53,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'UEFA Champions League',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/champions_league.webp'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'laliga',
@@ -51,6 +62,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'LaLiga EA Sports',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/laliga.webp'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'seriea',
@@ -58,6 +71,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Serie A',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/seriea.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'bundesliga',
@@ -65,6 +80,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Bundesliga',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/bundesliga.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'ligue1',
@@ -72,6 +89,9 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Ligue 1',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/ligue1.webp'),
+    surfaceColor: '#131D30',
+    aspectRatio: 1.34,
+    headerResizeMode: 'contain',
   },
   {
     id: 'uel',
@@ -79,6 +99,9 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'UEFA Europa League',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/uel.jpg'),
+    surfaceColor: '#120400',
+    aspectRatio: 1.33,
+    headerResizeMode: 'contain',
   },
   {
     id: 'uecl',
@@ -86,6 +109,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'UEFA Conference League',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/uecl.jpg'),
+    aspectRatio: 1.9,
+    headerResizeMode: 'cover',
   },
 
   // ── OTHER FOOTBALL ──
@@ -95,6 +120,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'EFL Championship',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/efl_championship.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'eredivisie',
@@ -102,6 +129,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Eredivisie',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/eredivisie.webp'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'primeira_liga',
@@ -109,6 +138,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Primeira Liga',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/primeira_liga.jpg'),
+    aspectRatio: 1.33,
+    headerResizeMode: 'coverTop',
   },
   {
     id: 'super_lig',
@@ -116,6 +147,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Turkish Süper Lig',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/super_lig.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'scottish_premiership',
@@ -123,6 +156,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Scottish Premiership',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/scottish_premiership.jpg'),
+    aspectRatio: 1.9,
+    headerResizeMode: 'cover',
   },
   {
     id: 'belgian_pro_league',
@@ -130,6 +165,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Belgian Pro League',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/belgian_pro_league.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'austrian_bundesliga',
@@ -144,6 +181,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Saudi Pro League',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/saudi_pro.webp'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'mls',
@@ -151,6 +190,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Major League Soccer',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/mls.webp'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'brasileirao',
@@ -158,6 +199,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Brasileirão Série A',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/brasileirao.webp'),
+    aspectRatio: 1.08,
+    headerResizeMode: 'coverTop',
   },
   {
     id: 'argentina_primera',
@@ -165,6 +208,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Argentina Liga Profesional',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/argentina_primera.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'liga_mx',
@@ -172,6 +217,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Liga MX',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/liga_mx.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'j1_league',
@@ -179,6 +226,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Meiji Yasuda J1 League',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/j1_league.jpg'),
+    aspectRatio: 1.33,
+    headerResizeMode: 'cover',
   },
   {
     id: 'csl',
@@ -186,6 +235,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Chinese Super League',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/csl.jpg'),
+    aspectRatio: 1.76,
+    headerResizeMode: 'cover',
   },
   {
     id: 'isl',
@@ -193,6 +244,9 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Indian Super League',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/isl.jpg'),
+    surfaceColor: '#131336',
+    aspectRatio: 2.15,
+    headerResizeMode: 'contain',
   },
   {
     id: 'a_league',
@@ -200,6 +254,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Australian A-League Men',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/a_league.jpg'),
+    aspectRatio: 1.33,
+    headerResizeMode: 'coverTop',
   },
   {
     id: 'afc_champions_league',
@@ -207,6 +263,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'AFC Champions League Elite',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/afc_champions_league.jpg'),
+    aspectRatio: 1.33,
+    headerResizeMode: 'coverTop',
   },
   {
     id: 'caf_champions_league',
@@ -214,6 +272,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'CAF Champions League',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/caf_champions_league.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'libertadores',
@@ -221,6 +281,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'CONMEBOL Libertadores',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/libertadores.webp'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'laliga2',
@@ -228,6 +290,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'LaLiga Hypermotion',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/laliga2.jpg'),
+    aspectRatio: 1.5,
+    headerResizeMode: 'coverTop',
   },
   {
     id: 'bundesliga2',
@@ -235,6 +299,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: '2. Bundesliga',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/bundesliga2.png'),
+    aspectRatio: 1.25,
+    headerResizeMode: 'coverTop',
   },
   {
     id: 'serie_b',
@@ -243,6 +309,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/serie_b.png'),
     surfaceColor: '#161224',
+    aspectRatio: 1.76,
+    headerResizeMode: 'cover',
     hasAlpha: true,
   },
   {
@@ -251,6 +319,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'French Ligue 2',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/ligue2.jpg'),
+    aspectRatio: 1.5,
+    headerResizeMode: 'coverTop',
   },
   {
     id: 'efl_league_one',
@@ -258,6 +328,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'English League One',
     sport: 'soccer',
     cover: require('../../assets/competitions/covers/efl_league_one.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
 
   // ── MAJOR BASKETBALL (Strictly separated leagues) ──
@@ -267,6 +339,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'NBA Basketball',
     sport: 'basketball',
     cover: require('../../assets/competitions/covers/nba.webp'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'euroleague',
@@ -274,6 +348,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'EuroLeague Basketball',
     sport: 'basketball',
     cover: require('../../assets/competitions/covers/euroleague.jpg'),
+    aspectRatio: 1.9,
+    headerResizeMode: 'cover',
   },
   {
     id: 'fiba_world_cup',
@@ -281,6 +357,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'FIBA Basketball World Cup',
     sport: 'basketball',
     cover: require('../../assets/competitions/covers/fiba_world_cup.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'wnba',
@@ -288,6 +366,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'WNBA Basketball',
     sport: 'basketball',
     cover: require('../../assets/competitions/covers/wnba.jpg'),
+    aspectRatio: 1.76,
+    headerResizeMode: 'cover',
   },
   {
     id: 'nbl',
@@ -295,6 +375,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'NBL Australia Basketball',
     sport: 'basketball',
     cover: require('../../assets/competitions/covers/nbl.jpg'),
+    aspectRatio: 1.5,
+    headerResizeMode: 'coverTop',
   },
 
   // ── OTHER SPORTS ──
@@ -304,6 +386,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'NHL Hockey',
     sport: 'hockey',
     cover: require('../../assets/competitions/covers/nhl.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'nfl',
@@ -311,6 +395,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'NFL Football',
     sport: 'american_football',
     cover: require('../../assets/competitions/covers/nfl.jpg'),
+    aspectRatio: 1.78,
+    headerResizeMode: 'cover',
   },
   {
     id: 'top_14',
@@ -318,6 +404,8 @@ export const COMPETITION_BRAND_ASSETS: CompetitionBrandAsset[] = [
     name: 'Top 14 Rugby',
     sport: 'rugby',
     cover: require('../../assets/competitions/covers/top_14.jpg'),
+    aspectRatio: 1.5,
+    headerResizeMode: 'coverTop',
   },
 ];
 
@@ -498,3 +586,7 @@ export function getCompetitionBrandAsset(
 
   return BRAND_ASSET_BY_ID.all;
 }
+
+export const COMPETITION_BRAND_ARTWORK = COMPETITION_BRAND_ASSETS;
+export const getCompetitionBrandArtwork = getCompetitionBrandAsset;
+

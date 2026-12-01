@@ -32,6 +32,103 @@ import { streamingApiService } from './src/services/streamingApiService';
 import { popularTeamsService } from './src/services/popularTeamsService';
 import { BrandedSplashScreen } from './src/components/common/BrandedSplashScreen';
 
+interface PersistentTabsLayerProps {
+  activeTab: TabDestination;
+  isMainRoute: boolean;
+  visitedTabs: Record<TabDestination, boolean>;
+  onNavigateToDiscover: () => void;
+}
+
+const PersistentTabsLayer: React.FC<PersistentTabsLayerProps> = React.memo(
+  ({ activeTab, isMainRoute, visitedTabs, onNavigateToDiscover }) => {
+    const shouldRenderTab = (tab: TabDestination) => visitedTabs[tab] || activeTab === tab;
+
+    return (
+      <View style={[styles.mainTabsContainer, !isMainRoute && styles.hiddenPane]}>
+        <View style={[styles.tabPane, activeTab === 'Home' ? styles.visiblePane : styles.hiddenPane]}>
+          {shouldRenderTab('Home') && (
+            <HomeScreen isFocused={isMainRoute && activeTab === 'Home'} />
+          )}
+        </View>
+        <View style={[styles.tabPane, activeTab === 'Discover' ? styles.visiblePane : styles.hiddenPane]}>
+          {shouldRenderTab('Discover') && (
+            <DiscoverScreen isFocused={isMainRoute && activeTab === 'Discover'} />
+          )}
+        </View>
+        <View style={[styles.tabPane, activeTab === 'Saved' ? styles.visiblePane : styles.hiddenPane]}>
+          {shouldRenderTab('Saved') && (
+            <SavedScreen
+              isFocused={isMainRoute && activeTab === 'Saved'}
+              onNavigateToDiscover={onNavigateToDiscover}
+            />
+          )}
+        </View>
+        <View style={[styles.tabPane, activeTab === 'Profile' ? styles.visiblePane : styles.hiddenPane]}>
+          {shouldRenderTab('Profile') && (
+            <ProfileScreen isFocused={isMainRoute && activeTab === 'Profile'} />
+          )}
+        </View>
+      </View>
+    );
+  }
+);
+
+const DetailScreenHost: React.FC<{ currentRoute: ReturnType<typeof useAppNavigation>['currentRoute']; stackLength: number }> = React.memo(
+  ({ currentRoute, stackLength }) => {
+    switch (currentRoute.name) {
+      case 'CategoryMatches':
+        return (
+          <CategoryMatchesScreen
+            key={currentRoute.params.categoryId}
+            categoryId={currentRoute.params.categoryId}
+            title={currentRoute.params.title}
+            sport={currentRoute.params.sport}
+          />
+        );
+      case 'AllLiveStreams':
+        return <AllLiveStreamsScreen initialSportParam={currentRoute.params?.initialSport} />;
+      case 'LiveStreamDetails':
+        return (
+          <LiveStreamDetailsScreen
+            key={`live-${currentRoute.params.match.id}-${stackLength}`}
+            match={currentRoute.params.match}
+          />
+        );
+      case 'MatchDetails':
+        return (
+          <MatchDetailsScreen
+            key={`match-${currentRoute.params.matchup.id}-${stackLength}`}
+            matchup={currentRoute.params.matchup}
+          />
+        );
+      case 'TeamDetails':
+        return (
+          <TeamDetailsScreen
+            key={currentRoute.params.team.id}
+            team={currentRoute.params.team}
+          />
+        );
+      case 'CompetitionDetails':
+        return (
+          <CompetitionDetailsScreen
+            key={currentRoute.params.competition.id}
+            competition={currentRoute.params.competition}
+          />
+        );
+      case 'AllCompetitions':
+        return <AllCompetitionsScreen />;
+      case 'AllLeagues':
+        return <AllLeaguesScreen />;
+      case 'AllTeams':
+        return <AllTeamsScreen />;
+      case 'Notifications':
+        return <NotificationsScreen />;
+      default:
+        return null;
+    }
+  }
+);
+
 const AppContent: React.FC = () => {
   const { currentRoute, activeTab, switchTab, isFullscreen, stack } = useAppNavigation();
 
@@ -111,96 +208,28 @@ const AppContent: React.FC = () => {
     }
   }, [activeTab, visitedTabs]);
 
-  const shouldRenderTab = (tab: TabDestination) => visitedTabs[tab] || activeTab === tab;
-  const isMainRoute = currentRoute.name === 'Main';
+  const handleNavigateToDiscover = React.useCallback(() => {
+    switchTab('Discover');
+  }, [switchTab]);
 
-  const renderDetailScreen = () => {
-    switch (currentRoute.name) {
-      case 'CategoryMatches':
-        return (
-          <CategoryMatchesScreen
-            key={currentRoute.params.categoryId}
-            categoryId={currentRoute.params.categoryId}
-            title={currentRoute.params.title}
-            sport={currentRoute.params.sport}
-          />
-        );
-      case 'AllLiveStreams':
-        return <AllLiveStreamsScreen initialSportParam={currentRoute.params?.initialSport} />;
-      case 'LiveStreamDetails':
-        return (
-          <LiveStreamDetailsScreen
-            key={`live-${currentRoute.params.match.id}-${stack.length}`}
-            match={currentRoute.params.match}
-          />
-        );
-      case 'MatchDetails':
-        return (
-          <MatchDetailsScreen
-            key={`match-${currentRoute.params.matchup.id}-${stack.length}`}
-            matchup={currentRoute.params.matchup}
-          />
-        );
-      case 'TeamDetails':
-        return (
-          <TeamDetailsScreen
-            key={currentRoute.params.team.id}
-            team={currentRoute.params.team}
-          />
-        );
-      case 'CompetitionDetails':
-        return (
-          <CompetitionDetailsScreen
-            key={currentRoute.params.competition.id}
-            competition={currentRoute.params.competition}
-          />
-        );
-      case 'AllCompetitions':
-        return <AllCompetitionsScreen />;
-      case 'AllLeagues':
-        return <AllLeaguesScreen />;
-      case 'AllTeams':
-        return <AllTeamsScreen />;
-      case 'Notifications':
-        return <NotificationsScreen />;
-      default:
-        return null;
-    }
-  };
+  const isMainRoute = currentRoute.name === 'Main';
 
   return (
     <View style={isFullscreen ? styles.fullscreenRootContainer : styles.rootContainer}>
       {/* Screen View */}
       <View style={isFullscreen ? styles.fullscreenScreenContainer : styles.screenContainer}>
         {/* Persistent Bottom Tab Screens */}
-        <View style={[styles.mainTabsContainer, !isMainRoute && styles.hiddenPane]}>
-          <View style={[styles.tabPane, activeTab === 'Home' ? styles.visiblePane : styles.hiddenPane]}>
-            {shouldRenderTab('Home') && (
-              <HomeScreen isFocused={isMainRoute && activeTab === 'Home'} />
-            )}
-          </View>
-          <View style={[styles.tabPane, activeTab === 'Discover' ? styles.visiblePane : styles.hiddenPane]}>
-            {shouldRenderTab('Discover') && (
-              <DiscoverScreen isFocused={isMainRoute && activeTab === 'Discover'} />
-            )}
-          </View>
-          <View style={[styles.tabPane, activeTab === 'Saved' ? styles.visiblePane : styles.hiddenPane]}>
-            {shouldRenderTab('Saved') && (
-              <SavedScreen
-                isFocused={isMainRoute && activeTab === 'Saved'}
-                onNavigateToDiscover={() => switchTab('Discover')}
-              />
-            )}
-          </View>
-          <View style={[styles.tabPane, activeTab === 'Profile' ? styles.visiblePane : styles.hiddenPane]}>
-            {shouldRenderTab('Profile') && (
-              <ProfileScreen isFocused={isMainRoute && activeTab === 'Profile'} />
-            )}
-          </View>
-        </View>
+        <PersistentTabsLayer
+          activeTab={activeTab}
+          isMainRoute={isMainRoute}
+          visitedTabs={visitedTabs}
+          onNavigateToDiscover={handleNavigateToDiscover}
+        />
 
         {/* Stack Detail Screen */}
-        {!isMainRoute && renderDetailScreen()}
+        {!isMainRoute && (
+          <DetailScreenHost currentRoute={currentRoute} stackLength={stack.length} />
+        )}
       </View>
 
       {/* Anchored Bottom Navigation Bar */}

@@ -164,6 +164,7 @@ export const CurvedHeaderPlayerBackground: React.FC<CurvedHeaderPlayerBackground
           fadeDuration={0}
           style={[styles.playerImage, { opacity }]}
           resizeMode="cover"
+          resizeMethod="resize"
         />
       ) : prevSource ? (
         <Animated.Image
@@ -172,6 +173,7 @@ export const CurvedHeaderPlayerBackground: React.FC<CurvedHeaderPlayerBackground
           fadeDuration={0}
           style={[styles.playerImage, { opacity }]}
           resizeMode="cover"
+          resizeMethod="resize"
         />
       ) : null}
 
@@ -185,6 +187,7 @@ export const CurvedHeaderPlayerBackground: React.FC<CurvedHeaderPlayerBackground
           { opacity: prevSource ? topOpacity : opacity },
         ]}
         resizeMode="cover"
+        resizeMethod="resize"
         onError={() => {
           if (isCustomUrl) {
             setRemoteFailed(true);

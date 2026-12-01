@@ -94,10 +94,7 @@ export const AllLiveStreamsScreen: React.FC<AllLiveStreamsScreenProps> = ({ init
   const initialSport = useMemo(() => parseInitialSport(initialSportParam), [initialSportParam]);
 
   const [allStreamMatches, setAllStreamMatches] = useState<DiscoverMatchup[]>(() => {
-    const cached = [
-      ...streamingApiService.getCachedLiveMatches(),
-      ...streamingApiService.getCachedUpcomingMatches(),
-    ];
+    const cached = streamingApiService.getCachedLiveMatches();
     if (cached.length > 0) {
       return deduplicateMatchups(
         cached
@@ -126,20 +123,10 @@ export const AllLiveStreamsScreen: React.FC<AllLiveStreamsScreenProps> = ({ init
   const loadMatches = useCallback(
     async (forceRefresh = false) => {
       try {
-        const [catalogRes, day0Res, day1Res] = await Promise.allSettled([
-          streamingApiService.getLiveMatches(forceRefresh),
-          streamingApiService.getMatchesForDay(0, { autoAdvance: true, forceRefresh }),
-          streamingApiService.getMatchesForDay(1, { autoAdvance: false, forceRefresh }),
-        ]);
-
-        const rawPool = [
-          ...(catalogRes.status === 'fulfilled' ? catalogRes.value : []),
-          ...(day0Res.status === 'fulfilled' ? day0Res.value.matches : []),
-          ...(day1Res.status === 'fulfilled' ? day1Res.value.matches : []),
-        ];
+        const liveMatches = await streamingApiService.getLiveMatches(forceRefresh);
 
         const converted = deduplicateMatchups(
-          rawPool
+          liveMatches
             .filter(m => isValidFixture(m) && streamingApiService.isActiveNonEndedMatch(m) && !hasMatchEnded(m))
             .map(m => streamingApiService.convertLiveMatchToMatchup(m))
             .filter(m => m.status !== 'FT')
@@ -162,8 +149,8 @@ export const AllLiveStreamsScreen: React.FC<AllLiveStreamsScreenProps> = ({ init
   );
 
   useEffect(() => {
-    const unsubscribe = streamingApiService.subscribe((live, upcoming) => {
-      const pool = [...(Array.isArray(live) ? live : []), ...(Array.isArray(upcoming) ? upcoming : [])];
+    const unsubscribe = streamingApiService.subscribe(live => {
+      const pool = Array.isArray(live) ? live : [];
       if (pool.length === 0) return;
       const converted = deduplicateMatchups(
         pool

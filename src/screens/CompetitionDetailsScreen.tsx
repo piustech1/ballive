@@ -40,7 +40,7 @@ import { sportsApiService, resolveLeagueKey } from '../services/sportsApiService
 import { streamingApiService } from '../services/streamingApiService';
 import { competitionResolverService } from '../services/competitionResolverService';
 import { teamEmblemService } from '../services/teamEmblemService';
-import { getLocalCompetitionHero, resolveCompetitionHeroSource } from '../utils/teamHeroResolver';
+import { getCompetitionBrandHero, resolveCompetitionHeroSource } from '../utils/teamHeroResolver';
 import { isValidFixture } from '../utils/fixtureValidator';
 import { formatMatchSchedule } from '../utils/matchStatus';
 
@@ -90,15 +90,19 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
     return 'soccer';
   }, [competition]);
 
-  const [heroSource, setHeroSource] = useState<ImageSourcePropType | null>(() =>
-    getLocalCompetitionHero(competition.id, competition.name, compSport)
+  const brandHero = useMemo(
+    () => getCompetitionBrandHero(competition.id, competition.name, compSport),
+    [competition.id, competition.name, compSport]
+  );
+
+  const [heroSource, setHeroSource] = useState<ImageSourcePropType | null>(
+    () => brandHero.source
   );
 
   useEffect(() => {
     let mounted = true;
-    const localSync = getLocalCompetitionHero(competition.id, competition.name, compSport);
-    if (localSync) {
-      setHeroSource(localSync);
+    if (brandHero.source) {
+      setHeroSource(brandHero.source);
       return;
     }
 
@@ -118,7 +122,7 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
     return () => {
       mounted = false;
     };
-  }, [competition.id, competition.name, compSport]);
+  }, [brandHero.source, competition.id, competition.name, compSport]);
 
   const isBasketball = compSport === 'basketball';
   const isHockey = compSport === 'hockey';
@@ -547,6 +551,7 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
         {/* Continuous Extended Curved Hero Header */}
         <ExtendedHeroHeader
           heroSource={heroSource}
+          surfaceColor={brandHero.surfaceColor}
           emblemComponent={
             <CompetitionLogo
               uri={competition.logoUrl}

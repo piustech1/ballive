@@ -73,6 +73,8 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const currentRoute = stack[stack.length - 1];
 
+  const lastNavRef = useRef<{ sig: string; at: number }>({ sig: '', at: 0 });
+
   const setIsFullscreen = useCallback((val: boolean) => {
     isFullscreenRef.current = val;
     setIsFullscreenState(val);
@@ -84,6 +86,21 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       setIsFullscreenState(false);
       restorePortraitSystemBars();
     }
+    let entityKey = '';
+    if (route.name === 'CategoryMatches') entityKey = route.params.categoryId;
+    else if (route.name === 'MatchDetails') entityKey = route.params.matchup.id;
+    else if (route.name === 'LiveStreamDetails') entityKey = route.params.match.id;
+    else if (route.name === 'TeamDetails') entityKey = route.params.team.id;
+    else if (route.name === 'CompetitionDetails') entityKey = route.params.competition.id;
+    else if (route.name === 'AllLiveStreams') entityKey = route.params?.initialSport || 'all';
+    else if (route.name === 'Main') entityKey = route.tab;
+
+    const sig = `${route.name}:${entityKey}`;
+    const now = Date.now();
+    if (sig === lastNavRef.current.sig && now - lastNavRef.current.at < 320) {
+      return;
+    }
+    lastNavRef.current = { sig, at: now };
     setStack(prev => [...prev, route]);
   }, []);
 

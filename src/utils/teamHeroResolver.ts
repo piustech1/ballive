@@ -18,6 +18,8 @@ import { competitionResolverService } from '../services/competitionResolverServi
 import { imageCacheService, normalizeImageUrl } from '../services/imageCacheService';
 import { resolveThumbnailBackground } from './thumbnailBackgroundResolver';
 
+import { getCompetitionBrandAsset } from '../constants/competitionAssets';
+
 export const LOCAL_TEAM_HEROES: Record<string, ImageSourcePropType> = {
   'team-barcelona': require('../../assets/images/heroes/teams/barcelona.jpg'),
   'team-real-madrid': require('../../assets/images/heroes/teams/real_madrid.jpg'),
@@ -50,35 +52,35 @@ export const LOCAL_TEAM_HEROES: Record<string, ImageSourcePropType> = {
 };
 
 export const LOCAL_COMPETITION_HEROES: Record<string, ImageSourcePropType> = {
-  ucl: require('../../assets/competitions/covers/champions_league.webp'),
-  uel: require('../../assets/competitions/covers/uel.jpg'),
-  uecl: require('../../assets/competitions/covers/uecl.jpg'),
-  pl: require('../../assets/competitions/covers/premier_league.jpg'),
-  laliga: require('../../assets/competitions/covers/laliga.webp'),
-  laliga2: require('../../assets/competitions/covers/laliga2.jpg'),
-  bundesliga: require('../../assets/competitions/covers/bundesliga.jpg'),
-  bundesliga2: require('../../assets/competitions/covers/bundesliga2.png'),
+  ucl: require('../../assets/images/heroes/competitions/ucl.jpg'),
+  uel: require('../../assets/images/heroes/competitions/uel.jpg'),
+  uecl: require('../../assets/images/heroes/competitions/uecl.jpg'),
+  pl: require('../../assets/images/heroes/competitions/pl.jpg'),
+  laliga: require('../../assets/images/heroes/competitions/laliga.jpg'),
+  laliga2: require('../../assets/images/heroes/competitions/laliga2.jpg'),
+  bundesliga: require('../../assets/images/heroes/competitions/bundesliga.jpg'),
+  bundesliga2: require('../../assets/images/heroes/competitions/bundesliga2.jpg'),
   austrian_bundesliga: require('../../assets/images/heroes/competitions/austrian_bundesliga.jpg'),
-  seriea: require('../../assets/competitions/covers/seriea.jpg'),
-  serie_b: require('../../assets/competitions/covers/serie_b.png'),
-  ligue1: require('../../assets/competitions/covers/ligue1.webp'),
-  ligue2: require('../../assets/competitions/covers/ligue2.jpg'),
-  efl_championship: require('../../assets/competitions/covers/efl_championship.jpg'),
-  efl: require('../../assets/competitions/covers/efl_championship.jpg'),
-  efl_league_one: require('../../assets/competitions/covers/efl_league_one.jpg'),
-  primeira_liga: require('../../assets/competitions/covers/primeira_liga.jpg'),
-  scottish_premiership: require('../../assets/competitions/covers/scottish_premiership.jpg'),
-  belgian_pro_league: require('../../assets/competitions/covers/belgian_pro_league.jpg'),
-  a_league: require('../../assets/competitions/covers/a_league.jpg'),
-  libertadores: require('../../assets/competitions/covers/libertadores.webp'),
+  seriea: require('../../assets/images/heroes/competitions/seriea.jpg'),
+  serie_b: require('../../assets/images/heroes/competitions/serie_b.jpg'),
+  ligue1: require('../../assets/images/heroes/competitions/ligue1.jpg'),
+  ligue2: require('../../assets/images/heroes/competitions/ligue2.jpg'),
+  efl_championship: require('../../assets/images/thumbnails/efl.png'),
+  efl: require('../../assets/images/thumbnails/efl.png'),
+  efl_league_one: require('../../assets/images/heroes/competitions/efl_league_one.jpg'),
+  primeira_liga: require('../../assets/images/heroes/competitions/primeira_liga.jpg'),
+  scottish_premiership: require('../../assets/images/heroes/competitions/scottish_premiership.jpg'),
+  belgian_pro_league: require('../../assets/images/heroes/competitions/belgian_pro_league.jpg'),
+  a_league: require('../../assets/images/heroes/competitions/a_league.jpg'),
+  libertadores: require('../../assets/images/heroes/competitions/libertadores.jpg'),
   wc: require('../../assets/images/heroes/competitions/wc.jpg'),
-  nba: require('../../assets/competitions/covers/nba.webp'),
-  wnba: require('../../assets/competitions/covers/wnba.jpg'),
-  nbl: require('../../assets/competitions/covers/nbl.jpg'),
-  nhl: require('../../assets/competitions/covers/nhl.jpg'),
-  nfl: require('../../assets/competitions/covers/nfl.jpg'),
-  euroleague: require('../../assets/competitions/covers/euroleague.jpg'),
-  fiba_world_cup: require('../../assets/competitions/covers/fiba_world_cup.jpg'),
+  nba: require('../../assets/images/heroes/competitions/nba.jpg'),
+  wnba: require('../../assets/images/heroes/competitions/wnba.jpg'),
+  nbl: require('../../assets/images/heroes/competitions/nbl.jpg'),
+  nhl: require('../../assets/images/heroes/competitions/nhl.jpg'),
+  nfl: require('../../assets/images/heroes/competitions/nfl.jpg'),
+  euroleague: require('../../assets/images/heroes/competitions/euroleague.jpg'),
+  fiba_world_cup: require('../../assets/images/thumbnails/fiba_world_cup.jpg'),
   nz_basketball: require('../../assets/images/thumbnails/nz_basketball.jpg'),
   womens_rapid_league: require('../../assets/images/thumbnails/womens_rapid_league.jpg'),
   ncaaw: require('../../assets/images/thumbnails/ncaaw.jpg'),
@@ -89,34 +91,34 @@ export const LOCAL_COMPETITION_HEROES: Record<string, ImageSourcePropType> = {
   icehl: require('../../assets/images/thumbnails/austrian_ice_hockey.jpg'),
   hockey_allsvenskan: require('../../assets/images/thumbnails/hockey_allsvenskan.jpg'),
   norway_elitehockey: require('../../assets/images/thumbnails/norway_elitehockey.jpg'),
-  top_14: require('../../assets/competitions/covers/top_14.jpg'),
+  top_14: require('../../assets/images/thumbnails/top_14.webp'),
   k_league: require('../../assets/images/thumbnails/k_league.jpg'),
   malaysia_super_league: require('../../assets/images/thumbnails/malaysia_super_league.png'),
   azerbaijan_premier: require('../../assets/images/thumbnails/azerbaijan_premier.jpg'),
   israeli_premier: require('../../assets/images/thumbnails/israeli_premier.png'),
   ukrainian_premier: require('../../assets/images/thumbnails/ukrainian_premier.jpg'),
   kenyan_premier: require('../../assets/images/heroes/competitions/kenyan_premier.jpg'),
-  j1_league: require('../../assets/competitions/covers/j1_league.jpg'),
-  csl: require('../../assets/competitions/covers/csl.jpg'),
+  j1_league: require('../../assets/images/thumbnails/j1.jpg'),
+  csl: require('../../assets/images/thumbnails/csl.jpg'),
   fifa_u17: require('../../assets/images/thumbnails/fifa_u17.jpg'),
-  caf_champions_league: require('../../assets/competitions/covers/caf_champions_league.jpg'),
-  isl: require('../../assets/competitions/covers/isl.jpg'),
-  eredivisie: require('../../assets/competitions/covers/eredivisie.webp'),
-  super_lig: require('../../assets/competitions/covers/super_lig.jpg'),
+  caf_champions_league: require('../../assets/images/thumbnails/caf_champions_league.jpg'),
+  isl: require('../../assets/images/thumbnails/isl.jpg'),
+  eredivisie: require('../../assets/images/heroes/competitions/eredivisie.jpg'),
+  super_lig: require('../../assets/images/heroes/competitions/super_lig.jpg'),
   egyptian_premier: require('../../assets/images/heroes/competitions/egyptian_premier.jpg'),
   saudi_first_division: require('../../assets/images/heroes/competitions/saudi_first_division.jpg'),
   copa_paraguay: require('../../assets/images/heroes/competitions/copa_paraguay.jpg'),
   russia_mhl: require('../../assets/images/heroes/competitions/russia_mhl.jpg'),
   aihl: require('../../assets/images/heroes/competitions/aihl.jpg'),
   premier_liga: require('../../assets/images/heroes/competitions/premier_liga.jpg'),
-  brasileirao: require('../../assets/competitions/covers/brasileirao.webp'),
+  brasileirao: require('../../assets/images/heroes/competitions/brasileirao.jpg'),
   ugandan_premier: require('../../assets/images/heroes/competitions/ugandan_premier.jpg'),
   champions_super_league: require('../../assets/images/heroes/competitions/champions_super_league.jpg'),
-  liga_mx: require('../../assets/competitions/covers/liga_mx.jpg'),
-  argentina_primera: require('../../assets/competitions/covers/argentina_primera.jpg'),
-  afc_champions_league: require('../../assets/competitions/covers/afc_champions_league.jpg'),
-  saudi_pro: require('../../assets/competitions/covers/saudi_pro.webp'),
-  mls: require('../../assets/competitions/covers/mls.webp'),
+  liga_mx: require('../../assets/images/heroes/competitions/liga_mx.jpg'),
+  argentina_primera: require('../../assets/images/heroes/competitions/argentina_primera.jpg'),
+  afc_champions_league: require('../../assets/images/heroes/competitions/afc_champions_league.jpg'),
+  saudi_pro: require('../../assets/images/heroes/competitions/saudi_pro.jpg'),
+  mls: require('../../assets/images/heroes/competitions/mls.jpg'),
 };
 
 const dynamicLookupCache = new Map<string, string | null>();
@@ -166,6 +168,7 @@ export function getLocalTeamHero(teamId?: string, teamName?: string): ImageSourc
 
 /**
  * Synchronous hero fallback for any team screen before async club stadium lookup finishes.
+ * Never returns official competition branding covers.
  */
 export function getTeamHeroImmediateFallback(params: {
   teamId?: string;
@@ -182,8 +185,8 @@ export function getTeamHeroImmediateFallback(params: {
 }
 
 /**
- * Resolves a bundled local hero photograph synchronously for any competition,
- * falling back to curated league/sport artwork so headers are never blank.
+ * Resolves original non-brand competition hero photography (Registry A fallback),
+ * never mixing official League Assets onto team/match fallbacks.
  */
 export function getLocalCompetitionHero(
   compId?: string,
@@ -195,6 +198,39 @@ export function getLocalCompetitionHero(
     (key && LOCAL_COMPETITION_HEROES[key]) ||
     resolveThumbnailBackground(compName || compId, sport)
   );
+}
+
+/**
+ * Resolves official competition branding hero artwork (Registry B) strictly for
+ * dedicated competition-identity screens, falling back to LOCAL_COMPETITION_HEROES
+ * only when no downloaded official League Asset exists for that tournament.
+ */
+export function getCompetitionBrandHero(
+  compId?: string,
+  compName?: string,
+  sport?: string
+): { source: ImageSourcePropType; aspectRatio?: number; surfaceColor?: string; preferContain?: boolean } {
+  const brandById = getCompetitionBrandAsset(compId || compName, sport);
+  if (brandById.id !== 'all' && brandById.cover) {
+    return {
+      source: brandById.cover,
+      aspectRatio: brandById.aspectRatio,
+      surfaceColor: brandById.surfaceColor,
+      preferContain: brandById.headerResizeMode === 'contain',
+    };
+  }
+  const brandByName = compName ? getCompetitionBrandAsset(compName, sport) : null;
+  if (brandByName && brandByName.id !== 'all' && brandByName.cover) {
+    return {
+      source: brandByName.cover,
+      aspectRatio: brandByName.aspectRatio,
+      surfaceColor: brandByName.surfaceColor,
+      preferContain: brandByName.headerResizeMode === 'contain',
+    };
+  }
+  return {
+    source: getLocalCompetitionHero(compId, compName, sport),
+  };
 }
 
 async function queryWikimediaHeroUrl(query: string): Promise<string | null> {

@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag name (e.g. v2.8.16)'
+        description: 'Release tag name (e.g. v2.8.17)'
         required: false
-        default: 'v2.8.16'
+        default: 'v2.8.17'
   release:
     types: [published]
 
@@ -58,6 +58,7 @@ jobs:
       - name: 🔨 Build Standalone Release APK
         working-directory: android
         run: |
+          rm -rf app/build/generated/res/createBundleReleaseJsAndAssets app/build/generated/assets/createBundleReleaseJsAndAssets
           chmod +x gradlew
           ./gradlew :app:assembleRelease -x extractDebugAnnotations --no-daemon --stacktrace
 
@@ -82,14 +83,14 @@ jobs:
       - name: 🚀 Publish BALLIVE.apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.16') }}
-          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.16' }} — Finished Match Score UI, Official League Assets & Competition Header Upgrade"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.17') }}
+          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.17' }} — Asset Separation, Competition Header Fix & Performance Upgrade"
           body: |
-            ## 🚀 BALLIVE v2.8.16 — Finished Match Details Redesign, Official League Brand Assets & Competition Matches Header Upgrade
+            ## 🚀 BALLIVE v2.8.17 — Asset Separation Restoration, Category Header Framing Fix & Application Responsiveness
 
-            - 🏆 **Finished Match Details Redesign**: Updated [`MatchDetailsScreen`](src/screens/MatchDetailsScreen.tsx) so finished matches share the approved edge-to-edge full-bleed hero and smooth [`FrostedBottomFade`](src/components/common/FrostedBottomFade.tsx) dissolve behind the transparent status bar, replacing the legacy top header/boxed cards/`Notify Kickoff` row with a solid-surface final-score scoreboard showing team crests, team names, prominent score, `FULL TIME · FT` / `FINAL · FT` status, tappable competition & date metadata, and match bookmarking.
-            - 🎨 **Official League Brand Asset Integration**: Copied and bundled downloaded competition brand imagery into [`assets/competitions/covers/`](assets/competitions/covers/) via [`competitionAssets.ts`](src/constants/competitionAssets.ts), unifying Home category tiles ([`CompetitionCategories`](src/features/home/CompetitionCategories.tsx)), competition matches headers, competition hero banners ([`teamHeroResolver`](src/utils/teamHeroResolver.ts)), and fallback match artwork ([`thumbnailBackgroundResolver`](src/utils/thumbnailBackgroundResolver.ts)) while keeping NBA strictly separate from other basketball leagues.
-            - 🧭 **Competition Matches Header & Date-Pill Cleanup**: Upgraded [`CategoryMatchesScreen`](src/screens/CategoryMatchesScreen.tsx) with edge-to-edge competition artwork behind the status bar, an integrated glassmorphic header filter dropdown (`All Matches`, `Live`, `Upcoming`, `Finished`), real finished-fixture retrieval (`FT`) from ESPN/Football-Data, score badges on cards, and removed remaining day-selector pill strips from both `CategoryMatchesScreen` and [`AllLiveStreamsScreen`](src/screens/AllLiveStreamsScreen.tsx).
+            - 🖼️ **Match Fallback & League Asset Separation**: Restored original league-specific match fallback thumbnails ([`matchFallbackAssets.ts`](src/constants/matchFallbackAssets.ts) & [`thumbnailBackgroundResolver.ts`](src/utils/thumbnailBackgroundResolver.ts), including `scottish_premiership.jpg`) while restricting official League Assets strictly to Home Category tiles and Competition pages ([`competitionAssets.ts`](src/constants/competitionAssets.ts), [`teamHeroResolver.ts`](src/utils/teamHeroResolver.ts)).
+            - 🎨 **Competition Header Aspect-Ratio Fix**: Fixed missing image container dimensions causing ~4x corner/face zoom on [`CategoryMatchesScreen`](src/screens/CategoryMatchesScreen.tsx) and [`ExtendedHeroHeader`](src/components/common/ExtendedHeroHeader.tsx), preserving full brand composition and proportional aspect ratios across all 40 categories.
+            - ⚡ **Application-Wide Responsiveness**: Isolated persistent tab trees in [`App.tsx`](App.tsx), memoized [`convertLiveMatchToMatchup`](src/services/streamingApiService.ts), replaced global 27-league ESPN scans with targeted/cached lookup in [`sportsApiService.ts`](src/services/sportsApiService.ts), deferred heavy mount work, added duplicate-tap guards, and virtualized remaining list screens with `FlatList` + `resizeMethod="resize"`.
 
             ### 📱 Download & Install
             1. Download `BALLIVE.apk` below directly to your Android device.
@@ -98,8 +99,8 @@ jobs:
             ### 🔍 Build Information
             - **Application Name**: BALLIVE
             - **Application ID**: `com.piustech.ballive`
-            - **Version**: 2.8.16
-            - **Version Code**: 71
+            - **Version**: 2.8.17
+            - **Version Code**: 72
             - **Target Android Version**: Android 14 (API 34)
             - **Compile SDK**: Android 15 (API 35)
             - **Architecture**: Universal (arm64-v8a, armeabi-v7a, x86, x86_64)

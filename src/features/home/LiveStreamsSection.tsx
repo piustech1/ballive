@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   Text,
-  ScrollView,
+  FlatList,
+  ListRenderItem,
   TouchableOpacity,
   StyleSheet,
+  Platform,
 } from 'react-native';
 import { RotateCcw } from 'lucide-react-native';
 import Colors from '../../theme/colors';
@@ -33,8 +35,24 @@ export const LiveStreamsSection: React.FC<LiveStreamsSectionProps> = React.memo(
   onViewAllPress,
   onMatchPress,
 }) => {
-  // Cap carousel to top 12 featured matches to guarantee high FPS and instant touch responsiveness.
+  // Cap carousel to top 12 featured matches and virtualize so only visible cards mount synchronously.
   const carouselMatches = React.useMemo(() => matches.slice(0, 12), [matches]);
+
+  const keyExtractor = useCallback((item: LiveMatch) => item.id, []);
+
+  const renderMatchItem: ListRenderItem<LiveMatch> = useCallback(
+    ({ item }) => <LiveMatchCard match={item} onPress={() => onMatchPress?.(item)} />,
+    [onMatchPress]
+  );
+
+  const getItemLayout = useCallback(
+    (_: ArrayLike<LiveMatch> | null | undefined, index: number) => ({
+      length: 264,
+      offset: 264 * index,
+      index,
+    }),
+    []
+  );
 
   return (
     <View style={styles.container}>
@@ -50,7 +68,7 @@ export const LiveStreamsSection: React.FC<LiveStreamsSectionProps> = React.memo(
         </TouchableOpacity>
       </View>
 
-      {/* ── HORIZONTAL SCROLLABLE LIVE & UPCOMING CARDS OR EMPTY STATE ── */}
+      {/* ── VIRTUALIZED HORIZONTAL LIVE & UPCOMING CAROUSEL ── */}
       {!isLoading && carouselMatches.length === 0 ? (
         <AppEmptyState
           variant={hasActiveFilter ? 'search' : 'streams'}
@@ -65,31 +83,29 @@ export const LiveStreamsSection: React.FC<LiveStreamsSectionProps> = React.memo(
           ActionIcon={hasActiveFilter ? RotateCcw : undefined}
           onAction={hasActiveFilter && onResetFilters ? onResetFilters : undefined}
         />
+      ) : isLoading && carouselMatches.length === 0 ? (
+        <View style={[styles.scrollContent, styles.skeletonRow]}>
+          <View style={{ width: 280, marginRight: 12 }}>
+            <MatchCardSkeleton />
+          </View>
+          <View style={{ width: 280, marginRight: 12 }}>
+            <MatchCardSkeleton />
+          </View>
+        </View>
       ) : (
-        <ScrollView
+        <FlatList
           horizontal
+          data={carouselMatches}
+          keyExtractor={keyExtractor}
+          renderItem={renderMatchItem}
+          getItemLayout={getItemLayout}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
-        >
-          {isLoading && carouselMatches.length === 0 ? (
-            <>
-              <View style={{ width: 280, marginRight: 12 }}>
-                <MatchCardSkeleton />
-              </View>
-              <View style={{ width: 280, marginRight: 12 }}>
-                <MatchCardSkeleton />
-              </View>
-            </>
-          ) : (
-            carouselMatches.map(match => (
-              <LiveMatchCard
-                key={match.id}
-                match={match}
-                onPress={() => onMatchPress?.(match)}
-              />
-            ))
-          )}
-        </ScrollView>
+          initialNumToRender={3}
+          maxToRenderPerBatch={3}
+          windowSize={3}
+          removeClippedSubviews={Platform.OS === 'android'}
+        />
       )}
     </View>
   );
@@ -122,6 +138,10 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingLeft: 20,
     paddingRight: 4,
+  },
+  skeletonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
 });
 

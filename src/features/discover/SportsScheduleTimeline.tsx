@@ -194,11 +194,15 @@ export interface SportsScheduleTimelineProps {
   matches?: DiscoverMatchup[];
 }
 
-export const SportsScheduleTimeline: React.FC<SportsScheduleTimelineProps> = ({
+export const SportsScheduleTimeline: React.FC<SportsScheduleTimelineProps> = React.memo(({
   onMatchPress,
   matches: propMatches,
 }) => {
-  const [internalMatches, setInternalMatches] = useState<DiscoverMatchup[]>([]);
+  const [internalMatches, setInternalMatches] = useState<DiscoverMatchup[]>(() =>
+    propMatches && propMatches.length > 0
+      ? sortUpcomingChronologically(propMatches.filter(isValidFixture))
+      : []
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -315,7 +319,7 @@ export const SportsScheduleTimeline: React.FC<SportsScheduleTimelineProps> = ({
       </View>
     </View>
   );
-};
+});
 
 /* ─────────────────────────────────────────────────────────────────────────────
    WIDE MATCH CARD (Full Width, Crisp Typography, Authentic Artwork)

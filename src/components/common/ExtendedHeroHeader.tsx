@@ -36,6 +36,8 @@ interface ExtendedHeroHeaderProps {
   metaComponent?: React.ReactNode;
   /** Follow pill action CTA */
   followButtonComponent?: React.ReactNode;
+  /** Optional dark canvas color rendered behind alpha/brand artwork */
+  surfaceColor?: string;
 }
 
 interface PinnedTopBarProps {
@@ -165,21 +167,23 @@ export const ExtendedHeroHeader: React.FC<ExtendedHeroHeaderProps> = React.memo(
   identitySubtitle,
   metaComponent,
   followButtonComponent,
+  surfaceColor,
 }) => {
   const insets = useSafeAreaInsets();
   const topBarClearance = Math.max(insets.top, 10) + 4 + 44 + 14;
   const pageBgColor = Colors.background || '#0E0D14';
 
   return (
-    <View style={[styles.heroContainer, { paddingTop: topBarClearance }]}>
+    <View style={[styles.heroContainer, { paddingTop: topBarClearance }, surfaceColor ? { backgroundColor: surfaceColor } : null]}>
       {/* Single Full-Bleed Sharp Backdrop Layer */}
       <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
         {heroSource ? (
           <>
             <Image
               source={heroSource}
-              style={StyleSheet.absoluteFillObject}
+              style={styles.heroBgImage}
               resizeMode="cover"
+              resizeMethod="resize"
               fadeDuration={0}
             />
             <LinearGradient
@@ -293,6 +297,13 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     position: 'relative',
     overflow: 'hidden',
+  },
+  heroBgImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
   },
   identityContent: {
     alignItems: 'center',

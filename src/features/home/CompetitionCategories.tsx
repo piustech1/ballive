@@ -47,6 +47,7 @@ const CategoryTileItem: React.FC<{
         source={cat.cover}
         style={styles.bannerImage}
         resizeMode="cover"
+        resizeMethod="resize"
         fadeDuration={0}
       />
     ) : (
@@ -59,6 +60,7 @@ const CategoryTileItem: React.FC<{
               height: Math.max(24, Math.round((cardHeight - 18) * 0.78)),
             }}
             resizeMode="contain"
+            resizeMethod="resize"
             fadeDuration={0}
           />
         ) : null}

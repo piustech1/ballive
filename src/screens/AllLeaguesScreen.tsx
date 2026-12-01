@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
+  ListRenderItem,
   TouchableOpacity,
   TextInput,
-  Image,
+  Platform,
 } from 'react-native';
 import { Search, ChevronRight, RotateCcw } from 'lucide-react-native';
 import Colors from '../theme/colors';
@@ -20,11 +21,58 @@ export const AllLeaguesScreen: React.FC = () => {
   const { navigate } = useAppNavigationActions();
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filtered = POPULAR_LEAGUES.filter(
-    l =>
-      l.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      l.country.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      l.description.toLowerCase().includes(searchQuery.toLowerCase())
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return POPULAR_LEAGUES;
+    return POPULAR_LEAGUES.filter(
+      l =>
+        l.name.toLowerCase().includes(q) ||
+        l.country.toLowerCase().includes(q) ||
+        l.description.toLowerCase().includes(q)
+    );
+  }, [searchQuery]);
+
+  const keyExtractor = useCallback((item: PopularLeague) => item.id, []);
+
+  const renderLeagueItem: ListRenderItem<PopularLeague> = useCallback(
+    ({ item: league }) => (
+      <TouchableOpacity
+        activeOpacity={0.8}
+        style={styles.leagueCard}
+        onPress={() => {
+          navigate({
+            name: 'CompetitionDetails',
+            params: { competition: league },
+          });
+        }}
+      >
+        <CompetitionLogo
+          uri={league.logoUrl}
+          competitionId={league.id}
+          sport={league.sport}
+          size={44}
+          containerStyle={{ marginRight: 14 }}
+        />
+
+        <View style={styles.infoWrapper}>
+          <Text style={styles.leagueName} numberOfLines={1}>
+            {league.name}
+          </Text>
+          <Text style={styles.leagueCountry} numberOfLines={1}>
+            {league.country}
+            {league.currentMatchweek ? ` • ${league.currentMatchweek}` : ''}
+          </Text>
+          <Text style={styles.leagueDesc} numberOfLines={1}>
+            {league.description}
+          </Text>
+        </View>
+
+        <View style={styles.chevronBox}>
+          <ChevronRight size={18} color="#7952FC" strokeWidth={2.4} />
+        </View>
+      </TouchableOpacity>
+    ),
+    [navigate]
   );
 
   return (
@@ -50,17 +98,25 @@ export const AllLeaguesScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Leagues List */}
-      <ScrollView
+      {/* Virtualized Leagues List */}
+      <FlatList
+        data={filtered}
+        keyExtractor={keyExtractor}
+        renderItem={renderLeagueItem}
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.resultsCount}>
-          {filtered.length} Top Flight {filtered.length === 1 ? 'League' : 'Leagues'}
-        </Text>
-
-        {filtered.length === 0 ? (
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <Text style={styles.resultsCount}>
+            {filtered.length} Top Flight {filtered.length === 1 ? 'League' : 'Leagues'}
+          </Text>
+        }
+        ListEmptyComponent={
           <AppEmptyState
             variant="search"
             title="No leagues found"
@@ -73,46 +129,8 @@ export const AllLeaguesScreen: React.FC = () => {
             ActionIcon={RotateCcw}
             onAction={searchQuery.trim() ? () => setSearchQuery('') : undefined}
           />
-        ) : (
-          filtered.map(league => (
-            <TouchableOpacity
-              key={league.id}
-              activeOpacity={0.8}
-              style={styles.leagueCard}
-              onPress={() => {
-                navigate({
-                  name: 'CompetitionDetails',
-                  params: { competition: league },
-                });
-              }}
-            >
-              <CompetitionLogo
-                uri={league.logoUrl}
-                competitionId={league.id}
-                sport={league.sport}
-                size={44}
-                containerStyle={{ marginRight: 14 }}
-              />
-
-              <View style={styles.infoWrapper}>
-                <Text style={styles.leagueName} numberOfLines={1}>
-                  {league.name}
-                </Text>
-                <Text style={styles.leagueCountry} numberOfLines={1}>
-                  {league.country}{league.currentMatchweek ? ` • ${league.currentMatchweek}` : ''}
-                </Text>
-                <Text style={styles.leagueDesc} numberOfLines={1}>
-                  {league.description}
-                </Text>
-              </View>
-
-              <View style={styles.chevronBox}>
-                <ChevronRight size={18} color="#7952FC" strokeWidth={2.4} />
-              </View>
-            </TouchableOpacity>
-          ))
-        )}
-      </ScrollView>
+        }
+      />
     </View>
   );
 };

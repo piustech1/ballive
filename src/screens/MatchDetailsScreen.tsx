@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -156,14 +156,20 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
   const [moreMatches, setMoreMatches] = useState<DiscoverMatchup[]>(() => {
     const cachedLive = streamingApiService.getCachedLiveMatches();
     if (cachedLive && cachedLive.length > 0) {
-      const converted = cachedLive.filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m));
-      const filtered = converted.filter(m => !isSameFixture(m, matchup));
-      return deduplicateMatchups(sortMatchesWithLiveFirst(filtered)).slice(0, 4);
+      return cachedLive
+        .slice(0, 10)
+        .filter(isValidFixture)
+        .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+        .filter(m => !isSameFixture(m, matchup))
+        .slice(0, 4);
     }
     return [];
   });
+  const prevMatchupRef = useRef(matchup);
 
   useEffect(() => {
+    if (prevMatchupRef.current === matchup) return;
+    prevMatchupRef.current = matchup;
     setActiveMatchup(matchup);
     setAsyncArtwork(
       theSportsDbService.getCachedArtwork(
@@ -201,7 +207,12 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
 
       // 1. Cross-reference with live scoreboards (e.g. ESPN) if active
       sportsApiService
-        .findEspnEvent(activeMatchup.homeTeam.name, activeMatchup.awayTeam.name, activeMatchup.sport)
+        .findEspnEvent(
+          activeMatchup.homeTeam.name,
+          activeMatchup.awayTeam.name,
+          activeMatchup.sport,
+          activeMatchup.competition
+        )
         .then(found => {
           if (!isMounted || !found) return;
           if (found.isLive) {
@@ -319,22 +330,26 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
       }
     });
 
-    theSportsDbService
-      .fetchEventArtwork(
-        activeMatchup.homeTeam.name,
-        activeMatchup.awayTeam.name,
-        activeMatchup.sport,
-        (activeMatchup as any).rawDate || activeMatchup.kickoffDate
-      )
-      .then(art => {
-        if (isMounted && art) {
-          setAsyncArtwork(art);
-        }
-      })
-      .catch(() => {});
+    const artworkTask = InteractionManager.runAfterInteractions(() => {
+      if (!isMounted) return;
+      theSportsDbService
+        .fetchEventArtwork(
+          activeMatchup.homeTeam.name,
+          activeMatchup.awayTeam.name,
+          activeMatchup.sport,
+          (activeMatchup as any).rawDate || activeMatchup.kickoffDate
+        )
+        .then(art => {
+          if (isMounted && art) {
+            setAsyncArtwork(art);
+          }
+        })
+        .catch(() => {});
+    });
 
     return () => {
       isMounted = false;
+      artworkTask.cancel();
       unsubscribe();
     };
   }, [

@@ -41,9 +41,7 @@ import { DiscoverSkeleton, ScheduleSectionSkeleton } from '../components/common/
 function toLiveAndUpcomingMatchups(matches: LiveMatch[]) {
   const validMatches = matches.filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT');
   const all = validMatches.map(m => streamingApiService.convertLiveMatchToMatchup(m));
-  const upcomingOnly = validMatches
-    .filter(m => m.status === 'UPCOMING')
-    .map(m => streamingApiService.convertLiveMatchToMatchup(m));
+  const upcomingOnly = all.filter(m => m.status === 'UPCOMING');
   return {
     allSorted: sortMatchesWithLiveFirst(all),
     upcomingSorted: sortUpcomingChronologically(upcomingOnly),
@@ -54,7 +52,7 @@ interface DiscoverScreenProps {
   isFocused?: boolean;
 }
 
-export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({ isFocused = true }) => {
+export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(({ isFocused = true }) => {
   const { navigate } = useAppNavigationActions();
   const { toggleMatchReminder } = useProfile();
   const [searchQuery, setSearchQuery] = useState('');
@@ -88,6 +86,40 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({ isFocused = true
   );
   const [globalSearchResults, setGlobalSearchResults] = useState<GlobalSearchResult[]>([]);
 
+  const isFocusedRef = React.useRef(isFocused);
+  isFocusedRef.current = isFocused;
+  const pendingStreamSyncRef = React.useRef<{ live: LiveMatch[]; upcoming: LiveMatch[] } | null>(null);
+
+  const applyStreamPool = useCallback((live: LiveMatch[], upcoming?: LiveMatch[]) => {
+    if (Array.isArray(live)) {
+      const { allSorted, upcomingSorted } = toLiveAndUpcomingMatchups(live);
+      setLiveHighlights(allSorted);
+      if (upcomingSorted.length > 0) {
+        setUpcomingScheduleMatches(upcomingSorted);
+      }
+      setIsLoadingStreams(false);
+    } else if (upcoming && upcoming.length > 0) {
+      const upSorted = sortUpcomingChronologically(
+        upcoming
+          .filter(m => m.status === 'UPCOMING' && !hasMatchEnded(m) && isValidFixture(m))
+          .map(m => streamingApiService.convertLiveMatchToMatchup(m))
+      );
+      if (upSorted.length > 0) {
+        setUpcomingScheduleMatches(upSorted);
+        setIsLoadingStreams(false);
+      }
+    }
+  }, []);
+
+  // Flush any deferred stream updates immediately when Discover becomes focused
+  useEffect(() => {
+    if (isFocused && pendingStreamSyncRef.current) {
+      const pending = pendingStreamSyncRef.current;
+      pendingStreamSyncRef.current = null;
+      applyStreamPool(pending.live, pending.upcoming);
+    }
+  }, [isFocused, applyStreamPool]);
+
   // Subscribe cleanly to shared in-memory caches so Home/disk updates arrive automatically without refetching
   useEffect(() => {
     let isMounted = true;
@@ -100,24 +132,11 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({ isFocused = true
 
     const unsubStreams = streamingApiService.subscribe((live, upcoming) => {
       if (!isMounted) return;
-      if (Array.isArray(live)) {
-        const { allSorted, upcomingSorted } = toLiveAndUpcomingMatchups(live);
-        setLiveHighlights(allSorted);
-        if (upcomingSorted.length > 0) {
-          setUpcomingScheduleMatches(upcomingSorted);
-        }
-        setIsLoadingStreams(false);
-      } else if (upcoming && upcoming.length > 0) {
-        const upSorted = sortUpcomingChronologically(
-          upcoming
-            .filter(m => m.status === 'UPCOMING' && !hasMatchEnded(m) && isValidFixture(m))
-            .map(m => streamingApiService.convertLiveMatchToMatchup(m))
-        );
-        if (upSorted.length > 0) {
-          setUpcomingScheduleMatches(upSorted);
-          setIsLoadingStreams(false);
-        }
+      if (!isFocusedRef.current) {
+        pendingStreamSyncRef.current = { live, upcoming };
+        return;
       }
+      applyStreamPool(live, upcoming);
     });
 
     // Hydrate disk caches & trigger stale-while-revalidate refresh only when TTL expired
@@ -130,6 +149,10 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({ isFocused = true
         if (!isMounted) return;
         if (matches && matches.length > 0) {
           startupPreloader.preloadMatches(matches);
+          if (!isFocusedRef.current) {
+            pendingStreamSyncRef.current = { live: matches, upcoming: [] };
+            return;
+          }
           const { allSorted, upcomingSorted } = toLiveAndUpcomingMatchups(matches);
           setLiveHighlights(allSorted);
           if (upcomingSorted.length > 0) {
@@ -158,7 +181,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({ isFocused = true
       unsubTeams();
       unsubStreams();
     };
-  }, []);
+  }, [applyStreamPool]);
 
   const query = searchQuery.trim().toLowerCase();
 
@@ -392,7 +415,7 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = ({ isFocused = true
       </ScrollView>
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

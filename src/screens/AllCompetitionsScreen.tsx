@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
+  ListRenderItem,
   TouchableOpacity,
   TextInput,
-  Image,
+  Platform,
 } from 'react-native';
 import { Search, ChevronRight, RotateCcw } from 'lucide-react-native';
 import Colors from '../theme/colors';
@@ -17,41 +18,93 @@ import { EXPLORE_COMPETITIONS, DiscoverCompetition } from '../constants/discover
 import { FEATURED_COMPETITIONS } from '../constants/mockData';
 import { useAppNavigationActions } from '../navigation/NavigationContext';
 
+const ALL_COMPETITIONS: DiscoverCompetition[] = [
+  ...EXPLORE_COMPETITIONS,
+  ...FEATURED_COMPETITIONS.filter(
+    fc =>
+      !EXPLORE_COMPETITIONS.some(
+        ec =>
+          ec.id === fc.id ||
+          ec.id === fc.id.replace(/^comp-/, '') ||
+          ec.name.toLowerCase() === fc.name.toLowerCase()
+      )
+  ).map(fc => ({
+    id: fc.id.replace(/^comp-/, ''),
+    name: fc.name,
+    shortName: fc.name.split(' ')[0],
+    country: fc.country,
+    region: fc.country,
+    logoUrl: fc.crestUrl,
+    accentColor: '#7952FC',
+    teamsCount: fc.matchesCount * 2,
+    sport: fc.sport,
+  })),
+];
+
+function getSportTitle(sport?: string): string {
+  if (sport === 'basketball') return 'Basketball';
+  if (sport === 'hockey') return 'Ice Hockey';
+  if (sport === 'american_football') return 'American Football';
+  if (sport === 'tennis') return 'Tennis';
+  if (sport === 'cricket') return 'Cricket';
+  return 'Football';
+}
+
 export const AllCompetitionsScreen: React.FC = () => {
   const { navigate } = useAppNavigationActions();
   const [searchQuery, setSearchQuery] = useState('');
 
-  const getSportTitle = (sport?: string) => {
-    if (sport === 'basketball') return 'Basketball';
-    if (sport === 'hockey') return 'Ice Hockey';
-    if (sport === 'american_football') return 'American Football';
-    if (sport === 'tennis') return 'Tennis';
-    if (sport === 'cricket') return 'Cricket';
-    return 'Football';
-  };
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return ALL_COMPETITIONS;
+    return ALL_COMPETITIONS.filter(
+      c =>
+        c.name.toLowerCase().includes(q) ||
+        c.country.toLowerCase().includes(q) ||
+        c.region.toLowerCase().includes(q)
+    );
+  }, [searchQuery]);
 
-  // Combine explore and featured competitions
-  const allCompetitions: DiscoverCompetition[] = [
-    ...EXPLORE_COMPETITIONS,
-    ...FEATURED_COMPETITIONS.filter(
-      fc => !EXPLORE_COMPETITIONS.some(ec => ec.id === fc.id || ec.id === fc.id.replace(/^comp-/, '') || ec.name.toLowerCase() === fc.name.toLowerCase())
-    ).map(fc => ({
-      id: fc.id.replace(/^comp-/, ''),
-      name: fc.name,
-      shortName: fc.name.split(' ')[0],
-      country: fc.country,
-      region: fc.country,
-      logoUrl: fc.crestUrl,
-      accentColor: '#7952FC',
-      teamsCount: fc.matchesCount * 2,
-      sport: fc.sport,
-    })),
-  ];
+  const keyExtractor = useCallback((item: DiscoverCompetition) => item.id, []);
 
-  const filtered = allCompetitions.filter(c =>
-    c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.country.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.region.toLowerCase().includes(searchQuery.toLowerCase())
+  const renderCompItem: ListRenderItem<DiscoverCompetition> = useCallback(
+    ({ item: comp }) => (
+      <TouchableOpacity
+        activeOpacity={0.8}
+        style={styles.compCard}
+        onPress={() => {
+          navigate({
+            name: 'CompetitionDetails',
+            params: { competition: comp },
+          });
+        }}
+      >
+        <CompetitionLogo
+          uri={comp.logoUrl}
+          competitionId={comp.id}
+          sport={comp.sport}
+          size={46}
+          containerStyle={{ marginRight: 14 }}
+        />
+
+        <View style={styles.infoWrapper}>
+          <Text style={styles.compName} numberOfLines={1}>
+            {comp.name}
+          </Text>
+          <Text style={styles.compSub} numberOfLines={1}>
+            {comp.country || comp.region} • {getSportTitle(comp.sport)}
+          </Text>
+          {comp.teamsCount ? (
+            <Text style={styles.compTeams}>{comp.teamsCount} Teams competing</Text>
+          ) : null}
+        </View>
+
+        <View style={styles.chevronBox}>
+          <ChevronRight size={18} color="#7952FC" strokeWidth={2.4} />
+        </View>
+      </TouchableOpacity>
+    ),
+    [navigate]
   );
 
   return (
@@ -59,7 +112,7 @@ export const AllCompetitionsScreen: React.FC = () => {
       {/* Top App Bar */}
       <SecondaryScreenHeader
         title="All Competitions"
-        subtitle={`${allCompetitions.length} Global Tournaments`}
+        subtitle={`${ALL_COMPETITIONS.length} Global Tournaments`}
       />
 
       {/* Search Input Box */}
@@ -77,17 +130,25 @@ export const AllCompetitionsScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Competitions List */}
-      <ScrollView
+      {/* Virtualized Competitions List */}
+      <FlatList
+        data={filtered}
+        keyExtractor={keyExtractor}
+        renderItem={renderCompItem}
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.resultsCount}>
-          {filtered.length} {filtered.length === 1 ? 'Competition' : 'Competitions'} Available
-        </Text>
-
-        {filtered.length === 0 ? (
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <Text style={styles.resultsCount}>
+            {filtered.length} {filtered.length === 1 ? 'Competition' : 'Competitions'} Available
+          </Text>
+        }
+        ListEmptyComponent={
           <AppEmptyState
             variant="search"
             title="No competitions found"
@@ -100,46 +161,8 @@ export const AllCompetitionsScreen: React.FC = () => {
             ActionIcon={RotateCcw}
             onAction={searchQuery.trim() ? () => setSearchQuery('') : undefined}
           />
-        ) : (
-          filtered.map(comp => (
-            <TouchableOpacity
-              key={comp.id}
-              activeOpacity={0.8}
-              style={styles.compCard}
-              onPress={() => {
-                navigate({
-                  name: 'CompetitionDetails',
-                  params: { competition: comp },
-                });
-              }}
-            >
-              <CompetitionLogo
-                uri={comp.logoUrl}
-                competitionId={comp.id}
-                sport={comp.sport}
-                size={46}
-                containerStyle={{ marginRight: 14 }}
-              />
-
-              <View style={styles.infoWrapper}>
-                <Text style={styles.compName} numberOfLines={1}>
-                  {comp.name}
-                </Text>
-                <Text style={styles.compSub} numberOfLines={1}>
-                  {comp.country || comp.region} • {getSportTitle(comp.sport)}
-                </Text>
-                {comp.teamsCount ? (
-                  <Text style={styles.compTeams}>{comp.teamsCount} Teams competing</Text>
-                ) : null}
-              </View>
-
-              <View style={styles.chevronBox}>
-                <ChevronRight size={18} color="#7952FC" strokeWidth={2.4} />
-              </View>
-            </TouchableOpacity>
-          ))
-        )}
-      </ScrollView>
+        }
+      />
     </View>
   );
 };

@@ -138,7 +138,7 @@ class StreamingApiService {
   private cachedUpcomingMatches: LiveMatch[] = [];
   private cachedDagMetas: any[] = [];
   private lastFetchTime = 0;
-  private readonly CACHE_TTL = 22000; // 22s keeps live matches fresh without burst refetching
+  private readonly CACHE_TTL = 35000; // 35s keeps live matches fresh without burst refetching on screen transitions
   private inFlightLivePromise: Promise<LiveMatch[]> | null = null;
   private inFlightUpcomingPromise: Promise<LiveMatch[]> | null = null;
   private inFlightResolutions = new Map<string, Promise<RawStreamSource[]>>();
@@ -1468,10 +1468,19 @@ class StreamingApiService {
     return `${API_CONFIG.DAG_SPORTS_BASE}/stream/tv/${ch}.json`;
   }
 
+  private matchupCache = new WeakMap<LiveMatch, { sig: string; matchup: DiscoverMatchup }>();
+
   /**
    * Converts a LiveMatch into a full DiscoverMatchup object for navigation.
+   * Memoized per LiveMatch instance + mutable state signature for O(1) repeated lookups.
    */
   convertLiveMatchToMatchup(live: LiveMatch): DiscoverMatchup {
+    const sig = `${live.status}|${live.minute}|${live.playTime || ''}|${live.score?.home ?? ''}|${live.score?.away ?? ''}|${live.imageUrl || ''}|${live.streamUrl || ''}|${live.competition || ''}`;
+    const existing = this.matchupCache.get(live);
+    if (existing && existing.sig === sig) {
+      return existing.matchup;
+    }
+
     const cleanBadge = (raw?: string | null) => {
       if (!raw || typeof raw !== 'string') return null;
       const trimmed = raw.trim();
@@ -1573,7 +1582,7 @@ class StreamingApiService {
       awayCrest
     );
 
-    return {
+    const matchup: DiscoverMatchup = {
       id: live.id,
       competition: effectiveCompetition,
       competitionLogo: compLogo,
@@ -1604,6 +1613,9 @@ class StreamingApiService {
       streams: isLive && !isUnsupported ? resolvedStreams : undefined,
       poster,
     };
+
+    this.matchupCache.set(live, { sig, matchup });
+    return matchup;
   }
 }
 

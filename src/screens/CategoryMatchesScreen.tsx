@@ -90,16 +90,17 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
 
   const safeTop = Math.max(insets.top, 12);
   const heroWidth = Math.max(windowWidth, 320);
-  const heroHeight = Math.min(254, Math.max(206, Math.round(heroWidth * 0.52 + safeTop * 0.44)));
+  const isContainHeader = brandAsset.headerResizeMode === 'contain';
+  const baseRatioHeight = Math.round(heroWidth / (isContainHeader ? 1.56 : 1.72));
+  const heroHeight = isContainHeader
+    ? Math.min(276, Math.max(222, baseRatioHeight))
+    : Math.min(264, Math.max(216, baseRatioHeight));
 
   const [catalogMatches, setCatalogMatches] = useState<DiscoverMatchup[]>(() => {
-    const combined = [
-      ...streamingApiService.getCachedLiveMatches(),
-      ...streamingApiService.getCachedUpcomingMatches(),
-    ];
-    if (combined.length > 0) {
+    const cachedLive = streamingApiService.getCachedLiveMatches();
+    if (cachedLive.length > 0) {
       return deduplicateMatchups(
-        combined
+        cachedLive
           .filter(m => isValidFixture(m))
           .map(m => streamingApiService.convertLiveMatchToMatchup(m))
       );
@@ -107,7 +108,7 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
     return [];
   });
   const [leagueFixtures, setLeagueFixtures] = useState<DiscoverMatchup[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(() => catalogMatches.length === 0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<MatchFilterOption>('all');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -118,18 +119,8 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
         const lowerCat = (categoryId || 'all').toLowerCase().trim();
         const resolvedKey = lowerCat === 'all' ? 'all' : resolveLeagueKey(lowerCat) || lowerCat;
 
-        const [liveCatalogRes, day0Res, day1Res, fixturesRes] = await Promise.allSettled([
+        const [liveCatalogRes, fixturesRes] = await Promise.allSettled([
           streamingApiService.getLiveMatches(force),
-          streamingApiService.getMatchesForDay(0, {
-            autoAdvance: true,
-            forceRefresh: force,
-            leagueKey: resolvedKey === 'all' ? undefined : resolvedKey,
-          }),
-          streamingApiService.getMatchesForDay(1, {
-            autoAdvance: false,
-            forceRefresh: force,
-            leagueKey: resolvedKey === 'all' ? undefined : resolvedKey,
-          }),
           resolvedKey === 'all'
             ? sportsApiService.getRecentFinishedFixtures(force)
             : sportsApiService.getCompetitionFixtures(resolvedKey, {
@@ -139,15 +130,39 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
               }),
         ]);
 
-        const mergedActivePool = [
+        let extraDayMatches: Awaited<ReturnType<typeof streamingApiService.getLiveMatches>> = [];
+        if (resolvedKey !== 'all') {
+          const day0Res = await streamingApiService
+            .getMatchesForDay(0, {
+              autoAdvance: true,
+              forceRefresh: force,
+              leagueKey: resolvedKey,
+            })
+            .catch(() => null);
+          if (day0Res?.matches?.length) {
+            extraDayMatches = day0Res.matches;
+          }
+        }
+
+        const cachedPool = streamingApiService.getCachedLiveMatches();
+        const combinedRaw = [
           ...(liveCatalogRes.status === 'fulfilled' ? liveCatalogRes.value : []),
-          ...(day0Res.status === 'fulfilled' ? day0Res.value.matches : []),
-          ...(day1Res.status === 'fulfilled' ? day1Res.value.matches : []),
-          ...streamingApiService.getCachedLiveMatches(),
-          ...streamingApiService.getCachedUpcomingMatches(),
-        ]
-          .filter(m => isValidFixture(m))
-          .map(m => streamingApiService.convertLiveMatchToMatchup(m));
+          ...extraDayMatches,
+          ...cachedPool,
+        ];
+
+        const dedupedRaw = Array.from(
+          combinedRaw.reduce((map, m) => {
+            if (isValidFixture(m) && !map.has(m.id)) {
+              map.set(m.id, m);
+            }
+            return map;
+          }, new Map<string, (typeof combinedRaw)[number]>()).values()
+        );
+
+        const mergedActivePool = dedupedRaw.map(m =>
+          streamingApiService.convertLiveMatchToMatchup(m)
+        );
 
         setCatalogMatches(deduplicateMatchups(mergedActivePool));
 
@@ -164,8 +179,8 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
   );
 
   useEffect(() => {
-    const unsubscribe = streamingApiService.subscribe((live, upcoming) => {
-      const pool = [...(Array.isArray(live) ? live : []), ...(Array.isArray(upcoming) ? upcoming : [])];
+    const unsubscribe = streamingApiService.subscribe(live => {
+      const pool = Array.isArray(live) ? live : [];
       if (pool.length > 0) {
         setCatalogMatches(
           deduplicateMatchups(
@@ -250,6 +265,20 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
 
   const keyExtractor = useCallback((item: DiscoverMatchup) => item.id, []);
 
+  const heroMode = brandAsset.headerResizeMode || 'cover';
+  const heroSurfaceBg = brandAsset.surfaceColor || '#131320';
+  const containTop = Math.round(safeTop * 0.25);
+  const containHeight = Math.max(168, heroHeight - containTop);
+  const containedWidth = Math.min(
+    heroWidth,
+    Math.round(containHeight * (brandAsset.aspectRatio || 1.34))
+  );
+  const containSideMargin = Math.max(0, Math.floor((heroWidth - containedWidth) / 2));
+  const coverTopHeight = Math.max(
+    heroHeight,
+    Math.round(heroWidth / (brandAsset.aspectRatio || 1.33))
+  );
+
   return (
     <View style={styles.root}>
       {/* ── EDGE-TO-EDGE COMPETITION BRAND HEADER WITH INTEGRATED FILTER DROPDOWN ── */}
@@ -261,12 +290,67 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
         ]}
       >
         {brandAsset.cover ? (
-          <Image
-            source={brandAsset.cover}
-            style={StyleSheet.absoluteFillObject}
-            resizeMode="cover"
-            fadeDuration={0}
-          />
+          heroMode === 'contain' ? (
+            <>
+              <Image
+                source={brandAsset.cover}
+                style={{
+                  position: 'absolute',
+                  top: containTop,
+                  left: 0,
+                  width: heroWidth,
+                  height: containHeight,
+                }}
+                resizeMode="contain"
+                resizeMethod="resize"
+                fadeDuration={0}
+              />
+              {containSideMargin >= 6 && (brandAsset.aspectRatio || 1.78) < 1.6 ? (
+                <>
+                  <LinearGradient
+                    colors={[heroSurfaceBg, 'transparent']}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      left: containSideMargin,
+                      width: 28,
+                    }}
+                    pointerEvents="none"
+                  />
+                  <LinearGradient
+                    colors={['transparent', heroSurfaceBg]}
+                    start={{ x: 0, y: 0.5 }}
+                    end={{ x: 1, y: 0.5 }}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      right: containSideMargin,
+                      width: 28,
+                    }}
+                    pointerEvents="none"
+                  />
+                </>
+              ) : null}
+            </>
+          ) : (
+            <Image
+              source={brandAsset.cover}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: heroWidth,
+                height: heroMode === 'coverTop' ? coverTopHeight : heroHeight,
+              }}
+              resizeMode="cover"
+              resizeMethod="resize"
+              fadeDuration={0}
+            />
+          )
         ) : brandAsset.logo ? (
           <View
             style={[
@@ -278,6 +362,7 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
               source={brandAsset.logo}
               style={styles.logoOnlyImage}
               resizeMode="contain"
+              resizeMethod="resize"
               fadeDuration={0}
             />
           </View>

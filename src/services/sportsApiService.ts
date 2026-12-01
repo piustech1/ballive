@@ -849,9 +849,10 @@ class SportsApiService {
   private inFlightScoreboardPromises = new Map<string, Promise<LiveMatch[]>>();
   private competitionFixturesCache = new Map<string, { data: DiscoverMatchup[]; timestamp: number }>();
   private inFlightCompetitionFixtures = new Map<string, Promise<DiscoverMatchup[]>>();
+  private inFlightRecentFinishedPromise: Promise<DiscoverMatchup[]> | null = null;
   private finishedEventsMap = new Map<string, FinishedEventRecord>();
   private finishedTokenIndex = new Map<string, Array<{ rH: string; rA: string; record: FinishedEventRecord }>>();
-  private readonly SCOREBOARD_CACHE_TTL = 22000; // 22s keeps live scores accurate while stopping duplicate navigation/poll bursts
+  private readonly SCOREBOARD_CACHE_TTL = 35000; // 35s keeps live scores fresh while stopping duplicate navigation/poll bursts
   private readonly CACHE_TTL = 60000; // 60 seconds
 
   /**
@@ -1187,11 +1188,14 @@ class SportsApiService {
     return this.inFlightGlobalEventsPromise;
   }
 
-  /**
-   * Cross-references team names with live ESPN events to resolve real-time score, clock, and event ID.
-   */
-  async findEspnEvent(homeName: string, awayName: string, preferredSport = 'soccer'): Promise<EspnEventMatch | null> {
-    const events = await this.getGlobalLiveEvents();
+  private matchEspnEventFromList(
+    events: any[],
+    homeName: string,
+    awayName: string,
+    preferredSport = 'soccer'
+  ): EspnEventMatch | null {
+    if (!events || events.length === 0) return null;
+
     const GENERIC_TOKENS = new Set([
       'u15', 'u16', 'u17', 'u18', 'u19', 'u20', 'u21', 'u23',
       'youth', 'women', 'ladies', 'men', 'team', 'club', 'fc', 'cf', 'sc', 'afc', 'ac', 'cd', 'ud',
@@ -1212,60 +1216,57 @@ class SportsApiService {
 
     const homeTokens = getDistinctTokens(homeName, homeClean);
     const awayTokens = getDistinctTokens(awayName, awayClean);
-
     const normPref = (preferredSport || '').toLowerCase() === 'football' ? 'soccer' : (preferredSport || '').toLowerCase();
+
+    const buildResult = (ev: any): EspnEventMatch | null => {
+      const comp = ev.competitions?.[0];
+      if (!comp?.competitors || comp.competitors.length < 2) return null;
+      const c0 = comp.competitors[0];
+      const c1 = comp.competitors[1];
+      const homeComp = c0.homeAway === 'home' ? c0 : c1;
+      const awayComp = c0.homeAway === 'home' ? c1 : c0;
+      const tHome = clean(homeComp?.team?.displayName || '');
+      const isRequestedHomeActuallyHome = homeTokens.some(tok => tHome.includes(tok));
+
+      let scoreForRequestedHome = parseInt(homeComp?.score || '0', 10) || 0;
+      let scoreForRequestedAway = parseInt(awayComp?.score || '0', 10) || 0;
+      if (!isRequestedHomeActuallyHome) {
+        scoreForRequestedHome = parseInt(awayComp?.score || '0', 10) || 0;
+        scoreForRequestedAway = parseInt(homeComp?.score || '0', 10) || 0;
+      }
+
+      const clockInfo = parseClockAndStatus(ev, ev._sport || preferredSport);
+      return {
+        id: ev.id,
+        sport: ev._sport || preferredSport,
+        league: ev._league || 'all',
+        homeTeam: isRequestedHomeActuallyHome ? (homeComp?.team?.displayName || homeName) : (awayComp?.team?.displayName || homeName),
+        awayTeam: isRequestedHomeActuallyHome ? (awayComp?.team?.displayName || awayName) : (homeComp?.team?.displayName || awayName),
+        scoreHome: scoreForRequestedHome,
+        scoreAway: scoreForRequestedAway,
+        minute: clockInfo.minute,
+        playTime: clockInfo.playTime,
+        isLive: clockInfo.isLive,
+        statusText: clockInfo.isLive ? `${clockInfo.playTime} LIVE` : (clockInfo.status === 'FT' ? 'FULL TIME' : 'UPCOMING'),
+      };
+    };
 
     // 1. Strict two-team match
     for (const ev of events) {
       const evSport = ((ev._sport || '') as string).toLowerCase() === 'football' ? 'soccer' : ((ev._sport || '') as string).toLowerCase();
-      // Strict sport boundary - never match across sports when preferredSport is specified
       if (normPref && evSport && normPref !== evSport) continue;
-
       const comp = ev.competitions?.[0];
       if (!comp?.competitors || comp.competitors.length < 2) continue;
 
       const t0 = clean(comp.competitors[0]?.team?.displayName || '');
       const t1 = clean(comp.competitors[1]?.team?.displayName || '');
-
-      const hMatch = homeTokens.some(tok => t0.includes(tok) || t1.includes(tok));
-      const aMatch = awayTokens.some(tok => t0.includes(tok) || t1.includes(tok));
-
-      if (hMatch && aMatch) {
-        const c0 = comp.competitors[0];
-        const c1 = comp.competitors[1];
-        const homeComp = c0.homeAway === 'home' ? c0 : c1;
-        const awayComp = c0.homeAway === 'home' ? c1 : c0;
-
-        // Check which competitor corresponds to requested homeName vs awayName
-        const tHome = clean(homeComp?.team?.displayName || '');
-        const isRequestedHomeActuallyHome = homeTokens.some(tok => tHome.includes(tok));
-
-        let scoreForRequestedHome = parseInt(homeComp?.score || '0', 10) || 0;
-        let scoreForRequestedAway = parseInt(awayComp?.score || '0', 10) || 0;
-
-        if (!isRequestedHomeActuallyHome) {
-          scoreForRequestedHome = parseInt(awayComp?.score || '0', 10) || 0;
-          scoreForRequestedAway = parseInt(homeComp?.score || '0', 10) || 0;
-        }
-
-        const clockInfo = parseClockAndStatus(ev, ev._sport || preferredSport);
-        return {
-          id: ev.id,
-          sport: ev._sport || preferredSport,
-          league: ev._league || 'all',
-          homeTeam: isRequestedHomeActuallyHome ? (homeComp?.team?.displayName || homeName) : (awayComp?.team?.displayName || homeName),
-          awayTeam: isRequestedHomeActuallyHome ? (awayComp?.team?.displayName || awayName) : (homeComp?.team?.displayName || awayName),
-          scoreHome: scoreForRequestedHome,
-          scoreAway: scoreForRequestedAway,
-          minute: clockInfo.minute,
-          playTime: clockInfo.playTime,
-          isLive: clockInfo.isLive,
-          statusText: clockInfo.isLive ? `${clockInfo.playTime} LIVE` : (clockInfo.status === 'FT' ? 'FULL TIME' : 'UPCOMING'),
-        };
+      if (homeTokens.some(tok => t0.includes(tok) || t1.includes(tok)) &&
+          awayTokens.some(tok => t0.includes(tok) || t1.includes(tok))) {
+        return buildResult(ev);
       }
     }
 
-    // 2. Fallback single-team unique match (token >= 4 chars, excluding generic multi-sport names)
+    // 2. Fallback single-team unique match
     const GENERIC_MULTI_SPORT_WORDS = new Set([
       'rangers', 'stars', 'kings', 'panthers', 'jets', 'giants', 'cardinals',
       'tigers', 'lions', 'bears', 'eagles', 'wild', 'devils', 'senators',
@@ -1276,52 +1277,81 @@ class SportsApiService {
 
     for (const ev of events) {
       const evSport = ((ev._sport || '') as string).toLowerCase() === 'football' ? 'soccer' : ((ev._sport || '') as string).toLowerCase();
-      // Strict sport boundary - never match across sports
       if (normPref && evSport && normPref !== evSport) continue;
-
       const comp = ev.competitions?.[0];
       if (!comp?.competitors || comp.competitors.length < 2) continue;
 
       const t0 = clean(comp.competitors[0]?.team?.displayName || '');
       const t1 = clean(comp.competitors[1]?.team?.displayName || '');
-
       const hMatch = homeTokens.some(tok => tok.length >= 4 && !GENERIC_MULTI_SPORT_WORDS.has(tok) && (t0.includes(tok) || t1.includes(tok)));
       const aMatch = awayTokens.some(tok => tok.length >= 4 && !GENERIC_MULTI_SPORT_WORDS.has(tok) && (t0.includes(tok) || t1.includes(tok)));
-
       if (hMatch || aMatch) {
-        const c0 = comp.competitors[0];
-        const c1 = comp.competitors[1];
-        const homeComp = c0.homeAway === 'home' ? c0 : c1;
-        const awayComp = c0.homeAway === 'home' ? c1 : c0;
-        const tHome = clean(homeComp?.team?.displayName || '');
-        const isRequestedHomeActuallyHome = homeTokens.some(tok => tHome.includes(tok));
-
-        let scoreForRequestedHome = parseInt(homeComp?.score || '0', 10) || 0;
-        let scoreForRequestedAway = parseInt(awayComp?.score || '0', 10) || 0;
-
-        if (!isRequestedHomeActuallyHome) {
-          scoreForRequestedHome = parseInt(awayComp?.score || '0', 10) || 0;
-          scoreForRequestedAway = parseInt(homeComp?.score || '0', 10) || 0;
-        }
-
-        const clockInfo = parseClockAndStatus(ev, ev._sport || preferredSport);
-        return {
-          id: ev.id,
-          sport: ev._sport || preferredSport,
-          league: ev._league || 'all',
-          homeTeam: isRequestedHomeActuallyHome ? (homeComp?.team?.displayName || homeName) : (awayComp?.team?.displayName || homeName),
-          awayTeam: isRequestedHomeActuallyHome ? (awayComp?.team?.displayName || awayName) : (homeComp?.team?.displayName || awayName),
-          scoreHome: scoreForRequestedHome,
-          scoreAway: scoreForRequestedAway,
-          minute: clockInfo.minute,
-          playTime: clockInfo.playTime,
-          isLive: clockInfo.isLive,
-          statusText: clockInfo.isLive ? `${clockInfo.playTime} LIVE` : (clockInfo.status === 'FT' ? 'FULL TIME' : 'UPCOMING'),
-        };
+        return buildResult(ev);
       }
     }
 
     return null;
+  }
+
+  /**
+   * Cross-references team names with live ESPN events to resolve real-time score, clock, and event ID.
+   * Uses already-cached scoreboards or the single competition's scoreboard before falling back globally.
+   */
+  async findEspnEvent(
+    homeName: string,
+    awayName: string,
+    preferredSport = 'soccer',
+    preferredCompetition?: string
+  ): Promise<EspnEventMatch | null> {
+    const now = Date.now();
+
+    // 1. Check in-memory cached scoreboards first (0 HTTP requests)
+    const cachedPool: any[] = [];
+    if (this.globalEventsCache && now - this.globalEventsCache.timestamp < 90000) {
+      cachedPool.push(...this.globalEventsCache.events);
+    } else if (this.scoreboardRawEventsByLeague.size > 0) {
+      this.scoreboardRawEventsByLeague.forEach(entry => {
+        if (now - entry.timestamp < 90000) {
+          cachedPool.push(...entry.events);
+        }
+      });
+    }
+    const cachedHit = this.matchEspnEventFromList(cachedPool, homeName, awayName, preferredSport);
+    if (cachedHit) {
+      return cachedHit;
+    }
+
+    // 2. Targeted single-league fetch when competition resolves (1 request instead of 27)
+    if (preferredCompetition) {
+      const leagueKey = resolveLeagueKey(preferredCompetition);
+      const cfg = leagueKey ? SUPPORTED_LEAGUES[leagueKey] : undefined;
+      if (cfg && cfg.sport !== 'mma') {
+        const leagueEntry = this.scoreboardRawEventsByLeague.get(cfg.league);
+        if (!leagueEntry || now - leagueEntry.timestamp >= this.SCOREBOARD_CACHE_TTL) {
+          try {
+            const url = `${API_CONFIG.ESPN_BASE}/${cfg.sport}/${cfg.league}/scoreboard`;
+            const res = await fetch(url);
+            if (res.ok) {
+              const json = await res.json();
+              const tagged = (json.events || []).map((ev: any) => ({ ...ev, _sport: cfg.sport, _league: cfg.league }));
+              this.recordFinishedEvents(tagged, cfg.sport);
+              this.scoreboardRawEventsByLeague.set(cfg.league, { events: tagged, timestamp: Date.now() });
+              const targetedHit = this.matchEspnEventFromList(tagged, homeName, awayName, preferredSport);
+              if (targetedHit) return targetedHit;
+            }
+          } catch {
+            // Fall through gracefully
+          }
+        }
+      }
+    }
+
+    // 3. Only trigger full 27-league sweep when cache pool is cold
+    if (cachedPool.length >= 15) {
+      return null;
+    }
+    const events = await this.getGlobalLiveEvents();
+    return this.matchEspnEventFromList(events, homeName, awayName, preferredSport);
   }
 
   private mapEspnEventToLiveMatch(
@@ -1639,33 +1669,49 @@ class SportsApiService {
   async getRecentFinishedFixtures(forceRefresh = false): Promise<DiscoverMatchup[]> {
     const cacheKey = '__all_recent_finished__';
     const cached = this.competitionFixturesCache.get(cacheKey);
-    if (!forceRefresh && cached && Date.now() - cached.timestamp < 60000) {
+    if (!forceRefresh && cached && Date.now() - cached.timestamp < 120000) {
       return cached.data;
     }
 
-    const coreLeagues = ['pl', 'ucl', 'uel', 'laliga', 'seriea', 'bundesliga', 'ligue1', 'nba', 'nhl', 'nfl'];
-    const results = await Promise.allSettled(
-      coreLeagues.map(key => this.getCompetitionFixtures(key, { forceRefresh }))
-    );
+    if (this.inFlightRecentFinishedPromise) {
+      return this.inFlightRecentFinishedPromise;
+    }
 
-    const out: DiscoverMatchup[] = [];
-    const seen = new Set<string>();
-    results.forEach(res => {
-      if (res.status !== 'fulfilled' || !Array.isArray(res.value)) return;
-      res.value.forEach(m => {
-        if (m.status !== 'FT') return;
-        const pt = (m.playTime || '').toUpperCase();
-        if (/POSTPON|CANCEL|SUSPEND|ABANDON/.test(pt)) return;
-        if (!seen.has(m.id)) {
-          seen.add(m.id);
-          out.push(m);
-        }
+    this.inFlightRecentFinishedPromise = (async () => {
+      const coreLeagues = ['pl', 'ucl', 'uel', 'laliga', 'seriea', 'bundesliga', 'ligue1', 'nba', 'nhl', 'nfl'];
+      const results: Array<PromiseSettledResult<DiscoverMatchup[]>> = [];
+
+      for (let i = 0; i < coreLeagues.length; i += 4) {
+        const chunk = coreLeagues.slice(i, i + 4);
+        const chunkResults = await Promise.allSettled(
+          chunk.map(key => this.getCompetitionFixtures(key, { forceRefresh }))
+        );
+        results.push(...chunkResults);
+      }
+
+      const out: DiscoverMatchup[] = [];
+      const seen = new Set<string>();
+      results.forEach(res => {
+        if (res.status !== 'fulfilled' || !Array.isArray(res.value)) return;
+        res.value.forEach(m => {
+          if (m.status !== 'FT') return;
+          const pt = (m.playTime || '').toUpperCase();
+          if (/POSTPON|CANCEL|SUSPEND|ABANDON/.test(pt)) return;
+          if (!seen.has(m.id)) {
+            seen.add(m.id);
+            out.push(m);
+          }
+        });
       });
+
+      out.sort((a, b) => (b.kickoffTimestamp || 0) - (a.kickoffTimestamp || 0));
+      this.competitionFixturesCache.set(cacheKey, { data: out, timestamp: Date.now() });
+      return out;
+    })().finally(() => {
+      this.inFlightRecentFinishedPromise = null;
     });
 
-    out.sort((a, b) => (b.kickoffTimestamp || 0) - (a.kickoffTimestamp || 0));
-    this.competitionFixturesCache.set(cacheKey, { data: out, timestamp: Date.now() });
-    return out;
+    return this.inFlightRecentFinishedPromise;
   }
 
   /**

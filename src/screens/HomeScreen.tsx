@@ -30,7 +30,7 @@ interface HomeScreenProps {
   isFocused?: boolean;
 }
 
-export const HomeScreen: React.FC<HomeScreenProps> = ({ isFocused = true }) => {
+export const HomeScreen: React.FC<HomeScreenProps> = React.memo(({ isFocused = true }) => {
   const { navigate } = useAppNavigationActions();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -207,6 +207,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ isFocused = true }) => {
     navigate({ name: 'Notifications' });
   }, [navigate]);
 
+  const handleResetFilters = useCallback(() => {
+    setSearchQuery('');
+    setSelectedCategoryId(null);
+    setStatusFilter('all');
+    setCompetitionFilter('all');
+  }, []);
+
   const isFilterApplied = Boolean(
     searchQuery.trim() ||
     selectedCategoryId ||
@@ -255,12 +262,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ isFocused = true }) => {
           matches={displayedMatches}
           isLoading={isLoading}
           hasActiveFilter={isFilterApplied}
-          onResetFilters={() => {
-            setSearchQuery('');
-            setSelectedCategoryId(null);
-            setStatusFilter('all');
-            setCompetitionFilter('all');
-          }}
+          onResetFilters={handleResetFilters}
           onViewAllPress={handleViewAllLiveStreams}
           onMatchPress={handleMatchPress}
         />
@@ -287,7 +289,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ isFocused = true }) => {
       />
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

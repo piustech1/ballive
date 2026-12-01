@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
-  ScrollView,
+  FlatList,
+  ListRenderItem,
+  Platform,
   StyleSheet,
 } from 'react-native';
 import Colors from '../theme/colors';
@@ -29,7 +31,7 @@ interface SavedScreenProps {
   onNavigateToDiscover?: () => void;
 }
 
-export const SavedScreen: React.FC<SavedScreenProps> = ({
+export const SavedScreen: React.FC<SavedScreenProps> = React.memo(({
   isFocused = true,
   onNavigateToDiscover,
 }) => {
@@ -121,6 +123,45 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({
   const isMatchesLoading = activeTab === 'matches' && !isSavedReady && savedMatches.length === 0;
   const isFollowsLoading = activeTab !== 'matches' && !isProfileReady;
 
+  const renderSavedMatch: ListRenderItem<DiscoverMatchup> = useCallback(
+    ({ item: matchup }) => (
+      <View style={{ marginBottom: 12 }}>
+        <UniversalMatchCard
+          match={matchup}
+          layout="full"
+          isSaved={true}
+          onToggleSave={() => removeSave(matchup.id)}
+          onPress={() => handleMatchDetails(matchup)}
+        />
+      </View>
+    ),
+    [handleMatchDetails, removeSave]
+  );
+
+  const renderFollowedTeam: ListRenderItem<PopularTeam> = useCallback(
+    ({ item: team }) => (
+      <SavedTeamRow
+        team={team}
+        onPress={handleTeamPress}
+        onUnfollowPress={toggleFollowTeam}
+      />
+    ),
+    [handleTeamPress, toggleFollowTeam]
+  );
+
+  const renderFollowedCompetition: ListRenderItem<DiscoverCompetition> = useCallback(
+    ({ item: league }) => (
+      <SavedCompetitionRow
+        league={league}
+        onPress={handleLeaguePress}
+        onUnfollowPress={toggleFollowLeague}
+      />
+    ),
+    [handleLeaguePress, toggleFollowLeague]
+  );
+
+  const keyExtractorById = useCallback((item: { id: string }) => item.id, []);
+
   return (
     <View style={styles.container}>
       <SavedHeader
@@ -132,67 +173,71 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({
         isActive={isFocused}
       />
 
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {isMatchesLoading || isFollowsLoading ? (
+      {isMatchesLoading || isFollowsLoading ? (
+        <View style={[styles.scrollView, styles.scrollContent]}>
           <SavedSkeleton tab={activeTab} />
-        ) : activeTab === 'matches' ? (
-          savedMatches.length > 0 ? (
-            savedMatches.map(matchup => (
-              <View key={matchup.id} style={{ marginBottom: 12 }}>
-                <UniversalMatchCard
-                  match={matchup}
-                  layout="full"
-                  isSaved={true}
-                  onToggleSave={() => removeSave(matchup.id)}
-                  onPress={() => handleMatchDetails(matchup)}
-                />
-              </View>
-            ))
-          ) : (
+        </View>
+      ) : activeTab === 'matches' ? (
+        <FlatList
+          data={savedMatches}
+          keyExtractor={keyExtractorById}
+          renderItem={renderSavedMatch}
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={6}
+          maxToRenderPerBatch={6}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
+          ListEmptyComponent={
             <SavedEmptyState
               tab="matches"
               onNavigateToDiscover={handleDiscoverNav}
             />
-          )
-        ) : activeTab === 'teams' ? (
-          followedTeams.length > 0 ? (
-            followedTeams.map(team => (
-              <SavedTeamRow
-                key={team.id}
-                team={team}
-                onPress={handleTeamPress}
-                onUnfollowPress={toggleFollowTeam}
-              />
-            ))
-          ) : (
+          }
+        />
+      ) : activeTab === 'teams' ? (
+        <FlatList
+          data={followedTeams}
+          keyExtractor={keyExtractorById}
+          renderItem={renderFollowedTeam}
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={10}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
+          ListEmptyComponent={
             <SavedEmptyState
               tab="teams"
               onNavigateToDiscover={handleDiscoverNav}
             />
-          )
-        ) : followedCompetitions.length > 0 ? (
-          followedCompetitions.map(league => (
-            <SavedCompetitionRow
-              key={league.id}
-              league={league}
-              onPress={handleLeaguePress}
-              onUnfollowPress={toggleFollowLeague}
+          }
+        />
+      ) : (
+        <FlatList
+          data={followedCompetitions}
+          keyExtractor={keyExtractorById}
+          renderItem={renderFollowedCompetition}
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={10}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
+          ListEmptyComponent={
+            <SavedEmptyState
+              tab="competitions"
+              onNavigateToDiscover={handleDiscoverNav}
             />
-          ))
-        ) : (
-          <SavedEmptyState
-            tab="competitions"
-            onNavigateToDiscover={handleDiscoverNav}
-          />
-        )}
-      </ScrollView>
+          }
+        />
+      )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {

@@ -33,16 +33,13 @@ export const NotificationsScreen: React.FC = () => {
     const ids = profile.matchReminderIds || [];
     if (ids.length === 0) return [];
 
-    const dynamicPool = [
-      ...streamingApiService.getCachedLiveMatches(),
-      ...streamingApiService.getCachedUpcomingMatches(),
-    ].map(m => streamingApiService.convertLiveMatchToMatchup(m));
+    const cachedLive = streamingApiService.getCachedLiveMatches();
 
     return ids
       .map(id => {
         if (profile.matchRemindersMeta?.[id]) return profile.matchRemindersMeta[id];
-        const cached = dynamicPool.find(m => m.id === id);
-        if (cached) return cached;
+        const liveMatch = cachedLive.find(m => m.id === id);
+        if (liveMatch) return streamingApiService.convertLiveMatchToMatchup(liveMatch);
         return UPCOMING_HIGHLIGHTS.find(m => m.id === id) || null;
       })
       .filter((m): m is DiscoverMatchup => Boolean(m));

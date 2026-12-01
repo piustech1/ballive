@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
+  ListRenderItem,
   TouchableOpacity,
   TextInput,
+  Platform,
+  InteractionManager,
 } from 'react-native';
 import { Search, Plus, Check, RotateCcw } from 'lucide-react-native';
 import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeader';
@@ -18,7 +21,7 @@ import { popularTeamsService } from '../services/popularTeamsService';
 
 export const AllTeamsScreen: React.FC = () => {
   const { navigate } = useAppNavigationActions();
-  const { isTeamFollowed, toggleFollowTeam } = useProfile();
+  const { profile, isTeamFollowed, toggleFollowTeam } = useProfile();
   const [searchQuery, setSearchQuery] = useState('');
   const [teams, setTeams] = useState<PopularTeam[]>(() =>
     popularTeamsService.getCachedPopularTeams()
@@ -26,26 +29,101 @@ export const AllTeamsScreen: React.FC = () => {
 
   useEffect(() => {
     let mounted = true;
-    popularTeamsService
-      .getPopularTeams()
-      .then(res => {
-        if (mounted && res && res.length > 0) setTeams(res);
-      })
-      .catch(() => {});
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (!mounted) return;
+      popularTeamsService
+        .getPopularTeams()
+        .then(res => {
+          if (mounted && res && res.length > 0) setTeams(res);
+        })
+        .catch(() => {});
+    });
     return () => {
       mounted = false;
+      task.cancel();
     };
   }, []);
 
   const pool = teams.length > 0 ? teams : POPULAR_TEAMS;
-  const q = searchQuery.toLowerCase();
-  const filtered = pool.filter(
-    t =>
-      t.name.toLowerCase().includes(q) ||
-      t.country.toLowerCase().includes(q) ||
-      (t.stadium || '').toLowerCase().includes(q) ||
-      (t.competitionName || '').toLowerCase().includes(q) ||
-      (t.domesticTitle || '').toLowerCase().includes(q)
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return pool;
+    return pool.filter(
+      t =>
+        t.name.toLowerCase().includes(q) ||
+        t.country.toLowerCase().includes(q) ||
+        (t.stadium || '').toLowerCase().includes(q) ||
+        (t.competitionName || '').toLowerCase().includes(q) ||
+        (t.domesticTitle || '').toLowerCase().includes(q)
+    );
+  }, [pool, searchQuery]);
+
+  const keyExtractor = useCallback((item: PopularTeam) => item.id, []);
+
+  const renderTeamItem: ListRenderItem<PopularTeam> = useCallback(
+    ({ item: team }) => {
+      const isFollowed = isTeamFollowed(team);
+      const primarySub = team.stadium
+        ? `${team.stadium} • ${team.country}`
+        : team.competitionName
+        ? `${team.competitionName} • ${team.country}`
+        : team.country;
+      const secondarySub =
+        team.competitionName && team.stadium ? team.competitionName : team.domesticTitle;
+
+      return (
+        <TouchableOpacity
+          activeOpacity={0.8}
+          style={styles.teamCard}
+          onPress={() => {
+            navigate({
+              name: 'TeamDetails',
+              params: { team },
+            });
+          }}
+        >
+          <TeamCrest
+            uri={team.crestUrl}
+            teamId={team.id}
+            teamName={team.name}
+            sport={team.sport}
+            size={42}
+            containerStyle={styles.crestFlatContainer}
+          />
+
+          <View style={styles.infoWrapper}>
+            <Text style={styles.teamName} numberOfLines={1}>
+              {team.name}
+            </Text>
+            <Text style={styles.teamStadium} numberOfLines={1}>
+              {primarySub}
+            </Text>
+            {secondarySub ? (
+              <Text style={styles.teamTitle} numberOfLines={1}>
+                {secondarySub}
+              </Text>
+            ) : null}
+          </View>
+
+          <TouchableOpacity
+            activeOpacity={0.75}
+            style={[styles.followBtn, isFollowed && styles.followBtnActive]}
+            onPress={e => {
+              e.stopPropagation();
+              toggleFollowTeam(team);
+            }}
+          >
+            {isFollowed ? (
+              <Check size={14} color="#FFFFFF" strokeWidth={2.5} />
+            ) : (
+              <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
+            )}
+            <Text style={styles.followBtnText}>{isFollowed ? 'Following' : 'Follow'}</Text>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      );
+    },
+    [isTeamFollowed, navigate, toggleFollowTeam]
   );
 
   return (
@@ -71,17 +149,26 @@ export const AllTeamsScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Teams List */}
-      <ScrollView
+      {/* Virtualized Teams List */}
+      <FlatList
+        data={filtered}
+        extraData={profile.followedTeamIds}
+        keyExtractor={keyExtractor}
+        renderItem={renderTeamItem}
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.resultsCount}>
-          {filtered.length} {filtered.length === 1 ? 'Team' : 'Teams'}
-        </Text>
-
-        {filtered.length === 0 ? (
+        initialNumToRender={10}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <Text style={styles.resultsCount}>
+            {filtered.length} {filtered.length === 1 ? 'Team' : 'Teams'}
+          </Text>
+        }
+        ListEmptyComponent={
           <AppEmptyState
             variant="search"
             title="No teams found"
@@ -94,73 +181,8 @@ export const AllTeamsScreen: React.FC = () => {
             ActionIcon={RotateCcw}
             onAction={searchQuery.trim() ? () => setSearchQuery('') : undefined}
           />
-        ) : (
-          filtered.map(team => {
-            const isFollowed = isTeamFollowed(team);
-            const primarySub = team.stadium
-              ? `${team.stadium} • ${team.country}`
-              : team.competitionName
-              ? `${team.competitionName} • ${team.country}`
-              : team.country;
-            const secondarySub = team.competitionName && team.stadium
-              ? team.competitionName
-              : team.domesticTitle;
-
-            return (
-              <TouchableOpacity
-                key={team.id}
-                activeOpacity={0.8}
-                style={styles.teamCard}
-                onPress={() => {
-                  navigate({
-                    name: 'TeamDetails',
-                    params: { team },
-                  });
-                }}
-              >
-                <TeamCrest
-                  uri={team.crestUrl}
-                  teamId={team.id}
-                  teamName={team.name}
-                  sport={team.sport}
-                  size={42}
-                  containerStyle={styles.crestFlatContainer}
-                />
-
-                <View style={styles.infoWrapper}>
-                  <Text style={styles.teamName} numberOfLines={1}>
-                    {team.name}
-                  </Text>
-                  <Text style={styles.teamStadium} numberOfLines={1}>
-                    {primarySub}
-                  </Text>
-                  {secondarySub ? (
-                    <Text style={styles.teamTitle} numberOfLines={1}>
-                      {secondarySub}
-                    </Text>
-                  ) : null}
-                </View>
-
-                <TouchableOpacity
-                  activeOpacity={0.75}
-                  style={[styles.followBtn, isFollowed && styles.followBtnActive]}
-                  onPress={e => {
-                    e.stopPropagation();
-                    toggleFollowTeam(team);
-                  }}
-                >
-                  {isFollowed ? (
-                    <Check size={14} color="#FFFFFF" strokeWidth={2.5} />
-                  ) : (
-                    <Plus size={14} color="#FFFFFF" strokeWidth={2.5} />
-                  )}
-                  <Text style={styles.followBtnText}>{isFollowed ? 'Following' : 'Follow'}</Text>
-                </TouchableOpacity>
-              </TouchableOpacity>
-            );
-          })
-        )}
-      </ScrollView>
+        }
+      />
     </View>
   );
 };
