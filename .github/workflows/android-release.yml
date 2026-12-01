@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag name (e.g. v2.8.15)'
+        description: 'Release tag name (e.g. v2.8.16)'
         required: false
-        default: 'v2.8.15'
+        default: 'v2.8.16'
   release:
     types: [published]
 
@@ -82,15 +82,14 @@ jobs:
       - name: 🚀 Publish BALLIVE.apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.15') }}
-          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.15' }} — Edge-to-Edge Window Fix, Single-Layer Header Dissolve & Performance Stabilization"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.16') }}
+          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.16' }} — Finished Match Score UI, Official League Assets & Competition Header Upgrade"
           body: |
-            ## 🚀 BALLIVE v2.8.15 — Root-Cause Edge-to-Edge Stabilization, Smooth Single-Layer Headers & Navigation/Cache Performance
+            ## 🚀 BALLIVE v2.8.16 — Finished Match Details Redesign, Official League Brand Assets & Competition Matches Header Upgrade
 
-            - 📱 **Single Deterministic Native Android Edge-to-Edge Configuration**: Replaced repeating layout/window-attribute inset loops and competing React Native Android `StatusBar` inset overrides with [`SystemBarsModule`](android/app/src/main/java/com/piustech/ballive/SystemBarsModule.kt) (`EdgeToEdgeHelper`) + a single `android.R.id.content` IME inset listener in `MainActivity.kt` so `SafeAreaProvider` preserves true status bar, display cutout, and navigation bar insets with crisp white system icons and clean landscape/portrait fullscreen transitions.
-            - 🌫️ **Single-Layer Continuous Header & Hero Rendering**: Eliminated duplicated/sliced blurred `Image` overlays and underlying purple fallback bleed across [`FrostedBottomFade`](src/components/common/FrostedBottomFade.tsx), `CurvedHeaderPlayerBackground`, `ExtendedHeroHeader`, and `MatchArtworkBackground` in favor of a single sharp image smoothly dissolving into `#0E0D14`.
-            - ⚽ **Home & Match Details Consistency Fixes**: Removed `Today` / `Tomorrow` date-selector pills from Home (`HomeScreen`, `LiveStreamsSection`) while keeping live & upcoming fixture retrieval and immediate `FT` eviction intact; removed the reintroduced `overviewCardPanel` box from Upcoming `MatchDetailsScreen`; prevented `DRAW`/`away` text collision in [`WinProbabilityBar`](src/components/match/WinProbabilityBar.tsx).
-            - ⚡ **Navigation & Data Performance Stabilization**: Removed blocking `.m3u8` stream probes from initial `getLiveMatches()`, deduplicated/pooled ESPN scoreboard & competition fixture requests, O(1) indexed finished-event checks, isolated `NavigationContext` actions from stack changes, paused offscreen tab animations & background polling, virtualized `CompetitionCategories` with `FlatList`, memoized match cards/crests, and deferred secondary detail fetches past navigation transitions.
+            - 🏆 **Finished Match Details Redesign**: Updated [`MatchDetailsScreen`](src/screens/MatchDetailsScreen.tsx) so finished matches share the approved edge-to-edge full-bleed hero and smooth [`FrostedBottomFade`](src/components/common/FrostedBottomFade.tsx) dissolve behind the transparent status bar, replacing the legacy top header/boxed cards/`Notify Kickoff` row with a solid-surface final-score scoreboard showing team crests, team names, prominent score, `FULL TIME · FT` / `FINAL · FT` status, tappable competition & date metadata, and match bookmarking.
+            - 🎨 **Official League Brand Asset Integration**: Copied and bundled downloaded competition brand imagery into [`assets/competitions/covers/`](assets/competitions/covers/) via [`competitionAssets.ts`](src/constants/competitionAssets.ts), unifying Home category tiles ([`CompetitionCategories`](src/features/home/CompetitionCategories.tsx)), competition matches headers, competition hero banners ([`teamHeroResolver`](src/utils/teamHeroResolver.ts)), and fallback match artwork ([`thumbnailBackgroundResolver`](src/utils/thumbnailBackgroundResolver.ts)) while keeping NBA strictly separate from other basketball leagues.
+            - 🧭 **Competition Matches Header & Date-Pill Cleanup**: Upgraded [`CategoryMatchesScreen`](src/screens/CategoryMatchesScreen.tsx) with edge-to-edge competition artwork behind the status bar, an integrated glassmorphic header filter dropdown (`All Matches`, `Live`, `Upcoming`, `Finished`), real finished-fixture retrieval (`FT`) from ESPN/Football-Data, score badges on cards, and removed remaining day-selector pill strips from both `CategoryMatchesScreen` and [`AllLiveStreamsScreen`](src/screens/AllLiveStreamsScreen.tsx).
 
             ### 📱 Download & Install
             1. Download `BALLIVE.apk` below directly to your Android device.
@@ -99,8 +98,8 @@ jobs:
             ### 🔍 Build Information
             - **Application Name**: BALLIVE
             - **Application ID**: `com.piustech.ballive`
-            - **Version**: 2.8.15
-            - **Version Code**: 70
+            - **Version**: 2.8.16
+            - **Version Code**: 71
             - **Target Android Version**: Android 14 (API 34)
             - **Compile SDK**: Android 15 (API 35)
             - **Architecture**: Universal (arm64-v8a, armeabi-v7a, x86, x86_64)

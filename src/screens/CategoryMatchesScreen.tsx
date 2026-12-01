@@ -3,38 +3,66 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   FlatList,
   TouchableOpacity,
   RefreshControl,
+  Modal,
+  TouchableWithoutFeedback,
+  Image,
   Platform,
   AppState,
   InteractionManager,
+  useWindowDimensions,
 } from 'react-native';
-import { Tv, Calendar, Radio, RotateCcw } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { ArrowLeft, ChevronDown, Check, RotateCcw } from 'lucide-react-native';
 import Colors from '../theme/colors';
-import { SecondaryScreenHeader } from '../components/common/SecondaryScreenHeader';
+import { FrostedBottomFade } from '../components/common/FrostedBottomFade';
 import { UniversalMatchCard } from '../components/common/UniversalMatchCard';
 import { MatchCardSkeleton } from '../components/common/SkeletonLoader';
 import { AppEmptyState } from '../components/common/AppEmptyState';
 import { DiscoverMatchup } from '../constants/discoverData';
+import { getCompetitionBrandAsset } from '../constants/competitionAssets';
 import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { navigateToMatch } from '../navigation/navHelpers';
 import { streamingApiService } from '../services/streamingApiService';
-import { sportsApiService } from '../services/sportsApiService';
+import { sportsApiService, resolveLeagueKey } from '../services/sportsApiService';
 import {
   deduplicateMatchups,
   sortMatchesWithLiveFirst,
+  sortUpcomingChronologically,
   hasMatchEnded,
-  isMatchOnEATDayOffset,
-  formatDayPillLabel,
 } from '../utils/matchStatus';
 import { isValidFixture } from '../utils/fixtureValidator';
 import { getCategoryHeaderMeta, matchesCategoryFilter } from '../utils/categoryFilter';
 
-type StatusTab = 'all' | 'live' | 'upcoming';
-type DaySelection = 'all' | 0 | 1 | 2;
-const DAY_OPTIONS: DaySelection[] = [0, 1, 2, 'all'];
+type MatchFilterOption = 'all' | 'live' | 'upcoming' | 'finished';
+
+interface FilterItem {
+  id: MatchFilterOption;
+  label: string;
+}
+
+const FILTER_OPTIONS: FilterItem[] = [
+  { id: 'all', label: 'All Matches' },
+  { id: 'live', label: 'Live' },
+  { id: 'upcoming', label: 'Upcoming' },
+  { id: 'finished', label: 'Finished' },
+];
+
+const FILTER_LABELS: Record<MatchFilterOption, string> = {
+  all: 'All Matches',
+  live: 'Live',
+  upcoming: 'Upcoming',
+  finished: 'Finished',
+};
+
+function isCompletedPlayedMatch(m: DiscoverMatchup): boolean {
+  if (m.status !== 'FT') return false;
+  const pt = (m.playTime || '').toUpperCase();
+  return !/POSTPON|CANCEL|SUSPEND|ABANDON/.test(pt);
+}
 
 interface CategoryMatchesScreenProps {
   categoryId: string;
@@ -47,14 +75,23 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
   title,
   sport,
 }) => {
-  const { navigate } = useAppNavigationActions();
+  const { navigate, goBack } = useAppNavigationActions();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+
   const headerMeta = useMemo(
     () => getCategoryHeaderMeta(categoryId, title),
     [categoryId, title]
   );
+  const brandAsset = useMemo(
+    () => getCompetitionBrandAsset(categoryId, sport || headerMeta.sport),
+    [categoryId, sport, headerMeta.sport]
+  );
 
-  const [selectedDay, setSelectedDay] = useState<DaySelection>(0);
-  const [isManualDay, setIsManualDay] = useState<boolean>(false);
+  const safeTop = Math.max(insets.top, 12);
+  const heroWidth = Math.max(windowWidth, 320);
+  const heroHeight = Math.min(254, Math.max(206, Math.round(heroWidth * 0.52 + safeTop * 0.44)));
+
   const [catalogMatches, setCatalogMatches] = useState<DiscoverMatchup[]>(() => {
     const combined = [
       ...streamingApiService.getCachedLiveMatches(),
@@ -63,9 +100,8 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
     if (combined.length > 0) {
       return deduplicateMatchups(
         combined
-          .filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT')
+          .filter(m => isValidFixture(m))
           .map(m => streamingApiService.convertLiveMatchToMatchup(m))
-          .filter(m => m.status !== 'FT')
       );
     }
     return [];
@@ -73,96 +109,58 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
   const [leagueFixtures, setLeagueFixtures] = useState<DiscoverMatchup[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [selectedTab, setSelectedTab] = useState<StatusTab>('all');
+  const [selectedFilter, setSelectedFilter] = useState<MatchFilterOption>('all');
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   const loadCategoryData = useCallback(
-    async (force = false, targetDay: DaySelection = selectedDay, manual = isManualDay) => {
+    async (force = false) => {
       try {
         const lowerCat = (categoryId || 'all').toLowerCase().trim();
-        const dayOffsetForScoreboard = typeof targetDay === 'number' ? targetDay : 0;
+        const resolvedKey = lowerCat === 'all' ? 'all' : resolveLeagueKey(lowerCat) || lowerCat;
 
-        const [dayRes, scoreboardDayRes, leagueRes] = await Promise.allSettled([
-          streamingApiService.getMatchesForDay(manual ? dayOffsetForScoreboard : 0, {
-            autoAdvance: !manual && lowerCat === 'all',
+        const [liveCatalogRes, day0Res, day1Res, fixturesRes] = await Promise.allSettled([
+          streamingApiService.getLiveMatches(force),
+          streamingApiService.getMatchesForDay(0, {
+            autoAdvance: true,
             forceRefresh: force,
-            leagueKey: lowerCat === 'all' ? undefined : lowerCat,
+            leagueKey: resolvedKey === 'all' ? undefined : resolvedKey,
           }),
-          sportsApiService
-            .getScoreboardMatchesForDate(
-              dayOffsetForScoreboard,
-              lowerCat === 'all' ? undefined : lowerCat,
-              false,
-              force
-            )
-            .then(items =>
-              (items || [])
-                .filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT')
-                .map(m => streamingApiService.convertLiveMatchToMatchup(m))
-                .filter(m => m.status !== 'FT')
-            ),
-          lowerCat === 'all'
-            ? Promise.resolve([] as DiscoverMatchup[])
-            : sportsApiService.getCompetitionFixtures(lowerCat, {
+          streamingApiService.getMatchesForDay(1, {
+            autoAdvance: false,
+            forceRefresh: force,
+            leagueKey: resolvedKey === 'all' ? undefined : resolvedKey,
+          }),
+          resolvedKey === 'all'
+            ? sportsApiService.getRecentFinishedFixtures(force)
+            : sportsApiService.getCompetitionFixtures(resolvedKey, {
                 name: headerMeta.title,
                 sport: sport || headerMeta.sport,
+                forceRefresh: force,
               }),
         ]);
 
-        const mergedPool = [
-          ...(dayRes.status === 'fulfilled' ? dayRes.value.matches : []),
+        const mergedActivePool = [
+          ...(liveCatalogRes.status === 'fulfilled' ? liveCatalogRes.value : []),
+          ...(day0Res.status === 'fulfilled' ? day0Res.value.matches : []),
+          ...(day1Res.status === 'fulfilled' ? day1Res.value.matches : []),
           ...streamingApiService.getCachedLiveMatches(),
           ...streamingApiService.getCachedUpcomingMatches(),
         ]
-          .filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT')
-          .map(m => streamingApiService.convertLiveMatchToMatchup(m))
-          .filter(m => m.status !== 'FT');
+          .filter(m => isValidFixture(m))
+          .map(m => streamingApiService.convertLiveMatchToMatchup(m));
 
-        const sbDayList = scoreboardDayRes.status === 'fulfilled' ? scoreboardDayRes.value : [];
-        const fullCatalog = deduplicateMatchups([...sbDayList, ...mergedPool]);
-        setCatalogMatches(fullCatalog);
+        setCatalogMatches(deduplicateMatchups(mergedActivePool));
 
-        const nextLeagueFixtures =
-          leagueRes.status === 'fulfilled' && Array.isArray(leagueRes.value)
-            ? leagueRes.value.filter(
-                m => isValidFixture(m) && m.status !== 'FT' && !hasMatchEnded(m)
-              )
-            : leagueFixtures;
-        if (leagueRes.status === 'fulfilled' && Array.isArray(leagueRes.value)) {
-          setLeagueFixtures(nextLeagueFixtures);
-        }
-
-        // Auto-advance from Today (0) when this category has 0 active matches on Day 0
-        if (!manual && targetDay === 0) {
-          const allCatMatches = deduplicateMatchups([...nextLeagueFixtures, ...fullCatalog]).filter(
-            m =>
-              isValidFixture(m) &&
-              matchesCategoryFilter(m, categoryId) &&
-              m.status !== 'FT' &&
-              !hasMatchEnded(m)
-          );
-          const day0Count = allCatMatches.filter(m => isMatchOnEATDayOffset(m, 0)).length;
-          if (day0Count === 0) {
-            if (lowerCat === 'all' && dayRes.status === 'fulfilled' && dayRes.value.resolvedDayOffset > 0) {
-              setSelectedDay(dayRes.value.resolvedDayOffset as DaySelection);
-            } else {
-              const nextMatchDay = ([1, 2] as const).find(
-                d => allCatMatches.some(m => isMatchOnEATDayOffset(m, d))
-              );
-              if (nextMatchDay) {
-                setSelectedDay(nextMatchDay);
-              } else if (allCatMatches.length > 0) {
-                setSelectedDay('all');
-              }
-            }
-          }
+        if (fixturesRes.status === 'fulfilled' && Array.isArray(fixturesRes.value)) {
+          setLeagueFixtures(fixturesRes.value.filter(m => isValidFixture(m)));
         }
       } catch {
-        // Retain current fixtures on transient error
+        // Retain current fixtures on transient network errors
       } finally {
         setIsLoading(false);
       }
     },
-    [categoryId, headerMeta.title, headerMeta.sport, sport, selectedDay, isManualDay, leagueFixtures]
+    [categoryId, headerMeta.title, headerMeta.sport, sport]
   );
 
   useEffect(() => {
@@ -171,10 +169,7 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
       if (pool.length > 0) {
         setCatalogMatches(
           deduplicateMatchups(
-            pool
-              .filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT')
-              .map(m => streamingApiService.convertLiveMatchToMatchup(m))
-              .filter(m => m.status !== 'FT')
+            pool.filter(isValidFixture).map(m => streamingApiService.convertLiveMatchToMatchup(m))
           )
         );
       }
@@ -188,76 +183,65 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
       if (AppState.currentState === 'active') {
         loadCategoryData(false);
       }
-    }, 25000);
+    }, 30000);
 
     return () => {
       unsubscribe();
       interactionTask.cancel();
       clearInterval(interval);
     };
-  }, [categoryId]); // initial load & poll scoped per category without re-triggering on day auto-advance
-
-  const handleSelectDay = useCallback(
-    (day: DaySelection) => {
-      setIsManualDay(true);
-      setSelectedDay(day);
-      if (typeof day === 'number') {
-        loadCategoryData(false, day, true);
-      }
-    },
-    [loadCategoryData]
-  );
+  }, [loadCategoryData]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await loadCategoryData(true, selectedDay, isManualDay);
+    await loadCategoryData(true);
     setIsRefreshing(false);
   };
 
-  const categoryAllActive = useMemo(() => {
-    const merged = deduplicateMatchups([...leagueFixtures, ...catalogMatches]);
-    return sortMatchesWithLiveFirst(
+  const { allCategoryMatches, liveMatches, upcomingMatches, finishedMatches } = useMemo(() => {
+    const merged = deduplicateMatchups([...leagueFixtures, ...catalogMatches]).filter(
+      m => isValidFixture(m) && matchesCategoryFilter(m, categoryId)
+    );
+
+    const live = merged.filter(m => m.status === 'LIVE' || Boolean(m.isLive));
+    const finished = merged
+      .filter(isCompletedPlayedMatch)
+      .sort((a, b) => (b.kickoffTimestamp || 0) - (a.kickoffTimestamp || 0));
+    const upcoming = sortUpcomingChronologically(
       merged.filter(
-        m =>
-          isValidFixture(m) &&
-          matchesCategoryFilter(m, categoryId) &&
-          m.status !== 'FT' &&
-          !hasMatchEnded(m)
+        m => m.status === 'UPCOMING' && !m.isLive && !hasMatchEnded(m)
       )
     );
-  }, [catalogMatches, leagueFixtures, categoryId]);
 
-  const categoryPool = useMemo(() => {
-    if (selectedDay === 'all') return categoryAllActive;
-    return categoryAllActive.filter(m => isMatchOnEATDayOffset(m, selectedDay));
-  }, [categoryAllActive, selectedDay]);
-
-  const liveCount = useMemo(
-    () => categoryPool.filter(m => m.status === 'LIVE' || Boolean(m.isLive)).length,
-    [categoryPool]
-  );
-  const upcomingCount = useMemo(
-    () => categoryPool.filter(m => m.status === 'UPCOMING' && !m.isLive).length,
-    [categoryPool]
-  );
+    return {
+      allCategoryMatches: sortMatchesWithLiveFirst([...live, ...upcoming, ...finished]),
+      liveMatches: live,
+      upcomingMatches: upcoming,
+      finishedMatches: finished,
+    };
+  }, [leagueFixtures, catalogMatches, categoryId]);
 
   const displayedMatches = useMemo(() => {
-    if (selectedTab === 'live') {
-      return categoryPool.filter(m => m.status === 'LIVE' || Boolean(m.isLive));
-    }
-    if (selectedTab === 'upcoming') {
-      return categoryPool.filter(m => m.status === 'UPCOMING' && !m.isLive);
-    }
-    return categoryPool;
-  }, [categoryPool, selectedTab]);
+    if (selectedFilter === 'live') return liveMatches;
+    if (selectedFilter === 'upcoming') return upcomingMatches;
+    if (selectedFilter === 'finished') return finishedMatches;
+    return allCategoryMatches;
+  }, [selectedFilter, allCategoryMatches, liveMatches, upcomingMatches, finishedMatches]);
 
-  const activeDayText = selectedDay === 'all' ? 'All Upcoming' : formatDayPillLabel(selectedDay);
+  const headerSubtitleText = useMemo(() => {
+    const parts: string[] = [];
+    if (liveMatches.length > 0) parts.push(`${liveMatches.length} Live`);
+    parts.push(`${upcomingMatches.length} Upcoming`);
+    if (finishedMatches.length > 0) parts.push(`${finishedMatches.length} Finished`);
+    return parts.join(' · ');
+  }, [liveMatches.length, upcomingMatches.length, finishedMatches.length]);
 
   const renderMatchItem = useCallback(
     ({ item }: { item: DiscoverMatchup }) => (
       <UniversalMatchCard
         match={item}
         layout="grid"
+        showScoreBadge={true}
         onPress={() => navigateToMatch(navigate, item)}
       />
     ),
@@ -268,85 +252,155 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
 
   return (
     <View style={styles.root}>
-      <SecondaryScreenHeader
-        title={headerMeta.title}
-        subtitle={`${liveCount} Live · ${upcomingCount} Upcoming · ${activeDayText}`}
-        sport={sport || headerMeta.sport}
-      />
+      {/* ── EDGE-TO-EDGE COMPETITION BRAND HEADER WITH INTEGRATED FILTER DROPDOWN ── */}
+      <View
+        style={[
+          styles.heroHeader,
+          { height: heroHeight },
+          brandAsset.surfaceColor ? { backgroundColor: brandAsset.surfaceColor } : null,
+        ]}
+      >
+        {brandAsset.cover ? (
+          <Image
+            source={brandAsset.cover}
+            style={StyleSheet.absoluteFillObject}
+            resizeMode="cover"
+            fadeDuration={0}
+          />
+        ) : brandAsset.logo ? (
+          <View
+            style={[
+              styles.logoOnlyCanvas,
+              { paddingTop: safeTop + 26, paddingBottom: 48 },
+            ]}
+          >
+            <Image
+              source={brandAsset.logo}
+              style={styles.logoOnlyImage}
+              resizeMode="contain"
+              fadeDuration={0}
+            />
+          </View>
+        ) : null}
 
-      {/* ── DAY + STATUS FILTER BARS ── */}
-      <View style={styles.filterHeaderGroup}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.dayStrip}
-        >
-          {DAY_OPTIONS.map(opt => {
-            const active = selectedDay === opt;
-            const label = opt === 'all' ? 'All Days' : formatDayPillLabel(opt);
-            return (
-              <TouchableOpacity
-                key={`cat-day-${opt}`}
-                activeOpacity={0.78}
-                style={[styles.dayChip, active && styles.dayChipActive]}
-                onPress={() => handleSelectDay(opt)}
-              >
-                <Text style={[styles.dayChipText, active && styles.dayChipTextActive]}>
-                  {label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        {/* Light top contrast feather behind transparent status bar & floating header controls */}
+        <LinearGradient
+          colors={['rgba(14, 13, 20, 0.56)', 'rgba(14, 13, 20, 0.14)', 'transparent']}
+          locations={[0, 0.48, 1]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={styles.topScrimGradient}
+          pointerEvents="none"
+        />
 
-        <View style={styles.filterBar}>
+        {/* Single smooth frosted bottom transition into page background */}
+        <FrostedBottomFade
+          fadeFraction={0.48}
+          destinationColor={Colors.background || '#0E0D14'}
+          strength="standard"
+        />
+
+        {/* Floating Top Navigation Bar: Back (Left) + Glassmorphic Filter Dropdown (Right) */}
+        <View style={[styles.topNavRow, { top: safeTop + 6 }]} pointerEvents="box-none">
           <TouchableOpacity
             activeOpacity={0.78}
-            style={[styles.filterChip, selectedTab === 'all' && styles.filterChipActive]}
-            onPress={() => setSelectedTab('all')}
+            style={styles.navIconBtn}
+            onPress={() => goBack()}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
           >
-            <Tv
-              size={13}
-              color={selectedTab === 'all' ? '#FFFFFF' : '#A098B5'}
-              strokeWidth={2.2}
-            />
-            <Text style={[styles.filterText, selectedTab === 'all' && styles.filterTextActive]}>
-              All ({categoryPool.length})
-            </Text>
+            <ArrowLeft size={19} color="#FFFFFF" strokeWidth={2.4} />
           </TouchableOpacity>
 
           <TouchableOpacity
-            activeOpacity={0.78}
-            style={[styles.filterChip, selectedTab === 'live' && styles.filterChipActive]}
-            onPress={() => setSelectedTab('live')}
+            activeOpacity={0.82}
+            style={styles.filterDropdownBtn}
+            onPress={() => setIsDropdownOpen(prev => !prev)}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Filter matches: ${FILTER_LABELS[selectedFilter]}`}
           >
-            <Radio
-              size={13}
-              color={selectedTab === 'live' ? '#FFFFFF' : '#EF4444'}
-              strokeWidth={2.2}
-            />
-            <Text style={[styles.filterText, selectedTab === 'live' && styles.filterTextActive]}>
-              Live ({liveCount})
+            {selectedFilter === 'live' && <View style={styles.liveDot} />}
+            <Text style={styles.filterDropdownLabel} numberOfLines={1}>
+              {FILTER_LABELS[selectedFilter]}
             </Text>
+            <ChevronDown size={14} color="#FFFFFF" strokeWidth={2.4} />
           </TouchableOpacity>
+        </View>
 
-          <TouchableOpacity
-            activeOpacity={0.78}
-            style={[styles.filterChip, selectedTab === 'upcoming' && styles.filterChipActive]}
-            onPress={() => setSelectedTab('upcoming')}
-          >
-            <Calendar
-              size={13}
-              color={selectedTab === 'upcoming' ? '#FFFFFF' : '#A098B5'}
-              strokeWidth={2.2}
-            />
-            <Text style={[styles.filterText, selectedTab === 'upcoming' && styles.filterTextActive]}>
-              Upcoming ({upcomingCount})
-            </Text>
-          </TouchableOpacity>
+        {/* Competition Identity anchored cleanly inside bottom frosted transition */}
+        <View style={styles.heroIdentityWrap} pointerEvents="none">
+          <Text style={styles.heroTitle} numberOfLines={1}>
+            {headerMeta.title}
+          </Text>
+          <Text style={styles.heroSubtitle} numberOfLines={1}>
+            {headerSubtitleText}
+          </Text>
         </View>
       </View>
 
+      {/* ── ANCHORED HEADER FILTER DROPDOWN MENU ── */}
+      <Modal
+        visible={isDropdownOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsDropdownOpen(false)}
+        statusBarTranslucent
+      >
+        <TouchableWithoutFeedback onPress={() => setIsDropdownOpen(false)}>
+          <View style={[styles.modalBackdrop, { paddingTop: safeTop + 48 }]}>
+            <TouchableWithoutFeedback onPress={e => e.stopPropagation()}>
+              <View style={styles.dropdownMenu}>
+                {FILTER_OPTIONS.map(opt => {
+                  const isSelected = selectedFilter === opt.id;
+                  const count =
+                    opt.id === 'all'
+                      ? allCategoryMatches.length
+                      : opt.id === 'live'
+                      ? liveMatches.length
+                      : opt.id === 'upcoming'
+                      ? upcomingMatches.length
+                      : finishedMatches.length;
+
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      activeOpacity={0.78}
+                      style={[
+                        styles.dropdownItem,
+                        isSelected && styles.dropdownItemActive,
+                      ]}
+                      onPress={() => {
+                        setSelectedFilter(opt.id);
+                        setIsDropdownOpen(false);
+                      }}
+                    >
+                      <View style={styles.dropdownItemLeft}>
+                        {opt.id === 'live' && <View style={styles.liveDot} />}
+                        <Text
+                          style={[
+                            styles.dropdownItemText,
+                            isSelected && styles.dropdownItemTextActive,
+                          ]}
+                        >
+                          {opt.label}
+                        </Text>
+                        <Text style={styles.dropdownItemCount}>{count}</Text>
+                      </View>
+                      {isSelected && (
+                        <Check size={15} color="#7952FC" strokeWidth={2.6} />
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
+
+      {/* ── MATCHES GRID BELOW COMPETITION HEADER (Zero date pills or extra chip bars) ── */}
       <FlatList
         data={displayedMatches}
         keyExtractor={keyExtractor}
@@ -368,7 +422,7 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
         }
         renderItem={renderMatchItem}
         ListEmptyComponent={
-          isLoading && categoryAllActive.length === 0 ? (
+          isLoading && allCategoryMatches.length === 0 ? (
             <View style={styles.skeletonGrid}>
               <View style={styles.skeletonCol}>
                 <MatchCardSkeleton />
@@ -384,27 +438,17 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
               variant="schedule"
               title="No Matches Found"
               subtitle={
-                selectedTab === 'live'
-                  ? `No ${headerMeta.title} matches are currently in play. Switch to All to see upcoming kickoffs.`
-                  : selectedDay !== 'all'
-                  ? `No ${headerMeta.title} fixtures scheduled for ${activeDayText}.`
-                  : `No upcoming or live ${headerMeta.title} fixtures scheduled right now.`
+                selectedFilter === 'live'
+                  ? `No ${headerMeta.title} matches are currently live.`
+                  : selectedFilter === 'upcoming'
+                  ? `No upcoming ${headerMeta.title} fixtures are currently scheduled.`
+                  : selectedFilter === 'finished'
+                  ? `No recent completed ${headerMeta.title} results are available.`
+                  : `No ${headerMeta.title} fixtures are currently available.`
               }
-              actionLabel={
-                selectedTab !== 'all'
-                  ? 'Show all fixtures'
-                  : selectedDay !== 'all'
-                  ? 'Show All Days'
-                  : undefined
-              }
+              actionLabel={selectedFilter !== 'all' ? 'Show All Matches' : undefined}
               ActionIcon={RotateCcw}
-              onAction={
-                selectedTab !== 'all'
-                  ? () => setSelectedTab('all')
-                  : selectedDay !== 'all'
-                  ? () => handleSelectDay('all')
-                  : undefined
-              }
+              onAction={selectedFilter !== 'all' ? () => setSelectedFilter('all') : undefined}
             />
           )
         }
@@ -418,67 +462,138 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  filterHeaderGroup: {
+  heroHeader: {
+    width: '100%',
     backgroundColor: '#161224',
-    paddingTop: 8,
-    paddingBottom: 10,
-    gap: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#241C38',
+    position: 'relative',
+    overflow: 'hidden',
   },
-  dayStrip: {
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  dayChip: {
-    height: 28,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: '#1E1730',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+  logoOnlyCanvas: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#1A152C',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayChipActive: {
-    backgroundColor: '#7952FC',
-    borderColor: '#9171FF',
+  logoOnlyImage: {
+    width: '48%',
+    height: '62%',
   },
-  dayChipText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#A098B5',
+  topScrimGradient: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '38%',
+    zIndex: 2,
   },
-  dayChipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  filterBar: {
+  topNavRow: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    zIndex: 25,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    gap: 8,
+    justifyContent: 'space-between',
   },
-  filterChip: {
+  navIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(18, 14, 32, 0.58)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterDropdownBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 32,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    backgroundColor: '#251D3A',
+    height: 36,
+    paddingHorizontal: 13,
+    borderRadius: 18,
+    backgroundColor: 'rgba(18, 14, 32, 0.62)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
     gap: 6,
   },
-  filterChipActive: {
-    backgroundColor: '#7952FC',
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#EF4444',
   },
-  filterText: {
+  filterDropdownLabel: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: -0.1,
+  },
+  heroIdentityWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    bottom: 12,
+    zIndex: 14,
+  },
+  heroTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    letterSpacing: -0.3,
+    textShadowColor: 'rgba(0, 0, 0, 0.72)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 5,
+  },
+  heroSubtitle: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#A098B5',
+    color: '#DCD6F0',
+    marginTop: 2,
+    textShadowColor: 'rgba(0, 0, 0, 0.68)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
-  filterTextActive: {
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(6, 5, 12, 0.45)',
+    alignItems: 'flex-end',
+    paddingRight: 16,
+  },
+  dropdownMenu: {
+    width: 196,
+    backgroundColor: '#161224',
+    borderRadius: 14,
+    padding: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  dropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
+  dropdownItemActive: {
+    backgroundColor: '#231C3A',
+  },
+  dropdownItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  dropdownItemText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#B5AECB',
+  },
+  dropdownItemTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+  dropdownItemCount: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#7E7697',
   },
   gridRow: {
     paddingHorizontal: 12,
@@ -486,36 +601,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   flatListContent: {
-    paddingTop: 10,
+    paddingTop: 8,
     paddingBottom: 24,
   },
   skeletonGrid: {
     flexDirection: 'row',
     paddingHorizontal: 12,
     gap: 10,
-    paddingTop: 10,
+    paddingTop: 8,
   },
   skeletonCol: {
     flex: 1,
     gap: 10,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-    paddingHorizontal: 32,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#ECE9FA',
-    marginBottom: 6,
-  },
-  emptySubtitle: {
-    fontSize: 12.5,
-    color: '#8E82A8',
-    textAlign: 'center',
-    lineHeight: 18,
   },
 });
 

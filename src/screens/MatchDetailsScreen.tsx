@@ -225,8 +225,8 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
         })
         .catch(() => {});
 
-      // 2. Resolve stream mirrors
-      if (activeMatchup.id) {
+      // 2. Resolve stream mirrors for live matches only (avoid wasted lookups on FT matches)
+      if (!entryNormalized.isFinished && activeMatchup.status !== 'FT' && activeMatchup.id) {
         streamingApiService
           .resolveStreamMirrors(
             activeMatchup.id,
@@ -513,11 +513,33 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
     activeMatchup.awayTeam.name,
   ]);
 
+  const resolvedSport = normalizeSport(activeMatchup.sport, activeMatchup.competition);
+  const useUnifiedHero = isUpcoming || isFinished;
+  const playTimeUpper = (activeMatchup.playTime || '').trim().toUpperCase();
+  const isVoidedFixture = isFinished && /POSTPON|CANCEL|SUSPEND|ABANDON/.test(playTimeUpper);
+  const homeWon = isFinished && !isVoidedFixture && homeScore > awayScore;
+  const awayWon = isFinished && !isVoidedFixture && awayScore > homeScore;
+  const finishedStatusBadge = isVoidedFixture
+    ? playTimeUpper
+    : playTimeUpper.includes('AET')
+    ? 'FULL TIME · AET'
+    : playTimeUpper.includes('PEN') || playTimeUpper.includes('PK')
+    ? 'FULL TIME · PEN'
+    : playTimeUpper.includes('OT')
+    ? 'FINAL · OT'
+    : resolvedSport === 'basketball' || resolvedSport === 'hockey' || resolvedSport === 'nfl'
+    ? 'FINAL · FT'
+    : 'FULL TIME · FT';
+
   const handleShare = async () => {
     try {
+      const headline =
+        isFinished && !isVoidedFixture && !isCombat
+          ? `${activeMatchup.homeTeam.name} ${homeScore} - ${awayScore} ${activeMatchup.awayTeam.name}`
+          : `${activeMatchup.homeTeam.name} vs ${activeMatchup.awayTeam.name}`;
       await Share.share({
-        message: `${activeMatchup.homeTeam.name} vs ${activeMatchup.awayTeam.name} — ${activeMatchup.competition} on BALLIVE`,
-        title: `${activeMatchup.homeTeam.name} vs ${activeMatchup.awayTeam.name}`,
+        message: `${headline} — ${activeMatchup.competition} on BALLIVE`,
+        title: headline,
       });
     } catch {
       // User cancelled
@@ -666,7 +688,7 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
 
   return (
     <View style={styles.container}>
-      {isUpcoming ? (
+      {useUnifiedHero ? (
         /* Floating Back & Share Navigation Controls over Continuous Top Match Hero */
         <View style={[styles.upcomingNavOverlay, { top: safeTop + 6 }]} pointerEvents="box-none">
           <TouchableOpacity
@@ -692,7 +714,7 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
           </TouchableOpacity>
         </View>
       ) : (
-        /* Non-upcoming / Completed Header Preserved */
+        /* Live Streamless Match Header Preserved */
         <SecondaryScreenHeader
           title={activeMatchup.competition}
           subtitle={`${activeMatchup.homeTeam.name} vs ${activeMatchup.awayTeam.name}`}
@@ -709,10 +731,10 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        bounces={!isUpcoming}
-        overScrollMode={isUpcoming ? 'never' : 'auto'}
+        bounces={!useUnifiedHero}
+        overScrollMode={useUnifiedHero ? 'never' : 'auto'}
       >
-        {isUpcoming ? (
+        {useUnifiedHero ? (
           <>
             {/* ── 1. CONTINUOUS FULL-BLEED FROSTED MATCH HERO WITH EMBEDDED SHORT CODES ── */}
             <View style={[styles.upcomingHeroContainer, { height: heroHeight }]}>
@@ -773,74 +795,257 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
               </View>
             </View>
 
-            {/* ── 2. MINIMAL WIN PROBABILITY BAR (Unboxed directly beneath frosted hero dissolve) ── */}
-            <View style={{ marginTop: 6 }}>
-              <WinProbabilityBar
-                homeTeamId={activeMatchup.homeTeam.id}
-                awayTeamId={activeMatchup.awayTeam.id}
-                homeTeamName={activeMatchup.homeTeam.name}
-                awayTeamName={activeMatchup.awayTeam.name}
-                homeCrest={homeCrest}
-                awayCrest={awayCrest}
-                sport={activeMatchup.sport}
-                probabilityData={winProb}
-                isLoading={isLoadingProb}
-                minimal={true}
-                onHomePress={() => handleOpenTeam(activeMatchup.homeTeam, homeCrest)}
-                onAwayPress={() => handleOpenTeam(activeMatchup.awayTeam, awayCrest)}
-              />
-            </View>
-
-            {/* ── 4. UPCOMING ACTION ROW (Notify Kickoff + Save Match Bookmark) ── */}
-            <View style={styles.actionsContainer}>
-              <View style={styles.actionsRow}>
-                {/* Primary Action Button: Notify Kickoff */}
-                <TouchableOpacity
-                  style={[
-                    styles.primaryActionButton,
-                    isReminderSet && styles.primaryActionActive,
-                  ]}
-                  activeOpacity={0.85}
-                  onPress={() => {
-                    toggleMatchReminder(activeMatchup).catch(() => {});
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={isReminderSet ? 'Kickoff reminder set' : 'Notify at kickoff'}
-                >
-                  {isReminderSet ? (
-                    <>
-                      <BellRing size={16} color="#7952FC" strokeWidth={2.4} />
-                      <Text style={[styles.primaryActionText, { color: '#A58BFC' }]}>
-                        Kickoff Alert Active
-                      </Text>
-                    </>
-                  ) : (
-                    <>
-                      <Bell size={16} color="#FFFFFF" strokeWidth={2.2} />
-                      <Text style={styles.primaryActionText}>Notify Kickoff</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-
-                {/* Bookmark Action */}
-                <TouchableOpacity
-                  style={[styles.iconButton, isSaved && styles.iconButtonActive]}
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    toggleSave(activeMatchup).catch(() => {});
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={isSaved ? 'Remove from saved' : 'Save match'}
-                >
-                  <Bookmark
-                    size={18}
-                    color={isSaved ? '#7952FC' : '#A098B5'}
-                    fill={isSaved ? '#7952FC' : 'transparent'}
-                    strokeWidth={2}
+            {isUpcoming ? (
+              <>
+                {/* ── 2. MINIMAL WIN PROBABILITY BAR (Unboxed directly beneath frosted hero dissolve) ── */}
+                <View style={{ marginTop: 6 }}>
+                  <WinProbabilityBar
+                    homeTeamId={activeMatchup.homeTeam.id}
+                    awayTeamId={activeMatchup.awayTeam.id}
+                    homeTeamName={activeMatchup.homeTeam.name}
+                    awayTeamName={activeMatchup.awayTeam.name}
+                    homeCrest={homeCrest}
+                    awayCrest={awayCrest}
+                    sport={activeMatchup.sport}
+                    probabilityData={winProb}
+                    isLoading={isLoadingProb}
+                    minimal={true}
+                    onHomePress={() => handleOpenTeam(activeMatchup.homeTeam, homeCrest)}
+                    onAwayPress={() => handleOpenTeam(activeMatchup.awayTeam, awayCrest)}
                   />
-                </TouchableOpacity>
+                </View>
+
+                {/* ── 3. UPCOMING ACTION ROW (Notify Kickoff + Save Match Bookmark) ── */}
+                <View style={styles.actionsContainer}>
+                  <View style={styles.actionsRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.primaryActionButton,
+                        isReminderSet && styles.primaryActionActive,
+                      ]}
+                      activeOpacity={0.85}
+                      onPress={() => {
+                        toggleMatchReminder(activeMatchup).catch(() => {});
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={isReminderSet ? 'Kickoff reminder set' : 'Notify at kickoff'}
+                    >
+                      {isReminderSet ? (
+                        <>
+                          <BellRing size={16} color="#7952FC" strokeWidth={2.4} />
+                          <Text style={[styles.primaryActionText, { color: '#A58BFC' }]}>
+                            Kickoff Alert Active
+                          </Text>
+                        </>
+                      ) : (
+                        <>
+                          <Bell size={16} color="#FFFFFF" strokeWidth={2.2} />
+                          <Text style={styles.primaryActionText}>Notify Kickoff</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.iconButton, isSaved && styles.iconButtonActive]}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        toggleSave(activeMatchup).catch(() => {});
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={isSaved ? 'Remove from saved' : 'Save match'}
+                    >
+                      <Bookmark
+                        size={18}
+                        color={isSaved ? '#7952FC' : '#A098B5'}
+                        fill={isSaved ? '#7952FC' : 'transparent'}
+                        strokeWidth={2}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </>
+            ) : (
+              /* ── 2B. FINISHED MATCH COMPACT FINAL SCORE PRESENTATION (Solid surface, no Notify Kickoff) ── */
+              <View style={styles.finalScoreCard}>
+                {isCombat && isPlaceholderAway ? (
+                  <View style={styles.finalSingleEventRow}>
+                    <View style={styles.finalSingleEventTextCol}>
+                      <Text style={styles.finalSingleEventTitle} numberOfLines={2}>
+                        {activeMatchup.homeTeam.name}
+                      </Text>
+                      <Text style={styles.finalSingleEventComp} numberOfLines={1}>
+                        {activeMatchup.competition}
+                      </Text>
+                    </View>
+                    <View style={styles.finalStatusBadge}>
+                      <Text style={styles.finalStatusBadgeText}>{finishedStatusBadge}</Text>
+                    </View>
+                  </View>
+                ) : isCombat ? (
+                  <View style={styles.finalScoreboardRow}>
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      style={styles.finalTeamCol}
+                      onPress={() => handleOpenTeam(activeMatchup.homeTeam, homeCrest)}
+                    >
+                      <TeamCrest
+                        uri={homeCrest}
+                        teamId={activeMatchup.homeTeam.id}
+                        teamName={activeMatchup.homeTeam.name}
+                        sport={activeMatchup.sport}
+                        size={44}
+                        containerStyle={styles.crestFlatContainer}
+                      />
+                      <Text style={styles.finalTeamName} numberOfLines={2}>
+                        {activeMatchup.homeTeam.name}
+                      </Text>
+                      <Text style={styles.cornerSubLabelRed}>RED CORNER</Text>
+                    </TouchableOpacity>
+
+                    <View style={styles.finalScoreCenterCol}>
+                      <View style={styles.finalStatusBadge}>
+                        <Text style={styles.finalStatusBadgeText}>{finishedStatusBadge}</Text>
+                      </View>
+                      <Text style={styles.finalCombatVsText}>VS</Text>
+                    </View>
+
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      style={styles.finalTeamCol}
+                      onPress={() => handleOpenTeam(activeMatchup.awayTeam, awayCrest)}
+                    >
+                      <TeamCrest
+                        uri={awayCrest}
+                        teamId={activeMatchup.awayTeam.id}
+                        teamName={activeMatchup.awayTeam.name}
+                        sport={activeMatchup.sport}
+                        size={44}
+                        containerStyle={styles.crestFlatContainer}
+                      />
+                      <Text style={styles.finalTeamName} numberOfLines={2}>
+                        {activeMatchup.awayTeam.name}
+                      </Text>
+                      <Text style={styles.cornerSubLabelBlue}>BLUE CORNER</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={styles.finalScoreboardRow}>
+                    {/* Home Team */}
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      style={styles.finalTeamCol}
+                      onPress={() => handleOpenTeam(activeMatchup.homeTeam, homeCrest)}
+                    >
+                      <TeamCrest
+                        uri={homeCrest}
+                        teamId={activeMatchup.homeTeam.id}
+                        teamName={activeMatchup.homeTeam.name}
+                        sport={activeMatchup.sport}
+                        size={44}
+                        containerStyle={styles.crestFlatContainer}
+                      />
+                      <Text style={styles.finalTeamName} numberOfLines={2}>
+                        {activeMatchup.homeTeam.name}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {/* Center Prominent Final Score + FULL TIME / FT Indicator */}
+                    <View style={styles.finalScoreCenterCol}>
+                      <View style={styles.finalStatusBadge}>
+                        <Text style={styles.finalStatusBadgeText}>{finishedStatusBadge}</Text>
+                      </View>
+
+                      {isVoidedFixture ? (
+                        <Text style={styles.finalVoidText} numberOfLines={1}>
+                          {playTimeUpper}
+                        </Text>
+                      ) : (
+                        <Text
+                          style={styles.finalScoreLine}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.68}
+                          accessibilityLabel={`Final score ${activeMatchup.homeTeam.name} ${homeScore}, ${activeMatchup.awayTeam.name} ${awayScore}`}
+                        >
+                          <Text style={!homeWon && awayWon ? styles.finalScoreMuted : styles.finalScoreWinner}>
+                            {homeScore}
+                          </Text>
+                          <Text style={styles.finalScoreSep}> - </Text>
+                          <Text style={!awayWon && homeWon ? styles.finalScoreMuted : styles.finalScoreWinner}>
+                            {awayScore}
+                          </Text>
+                        </Text>
+                      )}
+                    </View>
+
+                    {/* Away Team */}
+                    <TouchableOpacity
+                      activeOpacity={0.75}
+                      style={styles.finalTeamCol}
+                      onPress={() => handleOpenTeam(activeMatchup.awayTeam, awayCrest)}
+                    >
+                      <TeamCrest
+                        uri={awayCrest}
+                        teamId={activeMatchup.awayTeam.id}
+                        teamName={activeMatchup.awayTeam.name}
+                        sport={activeMatchup.sport}
+                        size={44}
+                        containerStyle={styles.crestFlatContainer}
+                      />
+                      <Text style={styles.finalTeamName} numberOfLines={2}>
+                        {activeMatchup.awayTeam.name}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {/* Quiet Footer Bar: Tappable Competition + Date/Venue + Save Toggle */}
+                <View style={styles.finalScoreFooter}>
+                  <View style={styles.finalFooterMetaWrap}>
+                    {activeMatchup.competition ? (
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        onPress={handleOpenCompetition}
+                        hitSlop={{ top: 6, bottom: 6, left: 4, right: 6 }}
+                      >
+                        <Text style={styles.finalFooterComp} numberOfLines={1}>
+                          {activeMatchup.competition}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+
+                    <Text style={styles.finalFooterMetaText} numberOfLines={1}>
+                      {[
+                        activeMatchup.competition ? '·' : '',
+                        kickoffDateClean || 'Final',
+                        activeMatchup.venue && !/^stadium$/i.test(activeMatchup.venue.trim())
+                          ? `· ${activeMatchup.venue.trim()}`
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    </Text>
+                  </View>
+
+                  <TouchableOpacity
+                    style={[styles.finalBookmarkBtn, isSaved && styles.finalBookmarkBtnActive]}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      toggleSave(activeMatchup).catch(() => {});
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={isSaved ? 'Remove from saved' : 'Save match'}
+                  >
+                    <Bookmark
+                      size={16}
+                      color={isSaved ? '#A58BFC' : '#9C94B3'}
+                      fill={isSaved ? '#A58BFC' : 'transparent'}
+                      strokeWidth={2}
+                    />
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
+            )}
           </>
         ) : (
           <>
@@ -1221,7 +1426,149 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
   },
 
-  // ── Static Match Hero (Non-upcoming) ──
+  // ── Redesigned Finished Match Final Score Presentation (Solid surface, no borders/gradients) ──
+  finalScoreCard: {
+    backgroundColor: '#161224',
+    borderRadius: 16,
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 14,
+    paddingHorizontal: 14,
+    paddingTop: 14,
+    paddingBottom: 12,
+  },
+  finalScoreboardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  finalTeamCol: {
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  finalTeamName: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.textPrimary,
+    textAlign: 'center',
+    lineHeight: 16.5,
+  },
+  finalScoreCenterCol: {
+    minWidth: 96,
+    maxWidth: 132,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+  },
+  finalStatusBadge: {
+    backgroundColor: '#221B36',
+    borderRadius: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    marginBottom: 8,
+  },
+  finalStatusBadgeText: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    color: '#D4CEF2',
+    letterSpacing: 0.6,
+  },
+  finalScoreLine: {
+    fontSize: 30,
+    fontWeight: '900',
+    color: '#FFFFFF',
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 0.5,
+  },
+  finalScoreWinner: {
+    color: '#FFFFFF',
+  },
+  finalScoreMuted: {
+    color: 'rgba(255, 255, 255, 0.62)',
+  },
+  finalScoreSep: {
+    fontWeight: '700',
+    color: '#9C94B3',
+  },
+  finalVoidText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#D4CEF2',
+    letterSpacing: 0.5,
+    marginTop: 2,
+  },
+  finalCombatVsText: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#A58BFC',
+    letterSpacing: 1,
+  },
+  finalSingleEventRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  finalSingleEventTextCol: {
+    flex: 1,
+  },
+  finalSingleEventTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    lineHeight: 20,
+  },
+  finalSingleEventComp: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#A58BFC',
+    marginTop: 3,
+  },
+  finalScoreFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    marginTop: 12,
+    paddingTop: 10,
+    gap: 10,
+  },
+  finalFooterMetaWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'nowrap',
+    overflow: 'hidden',
+    gap: 5,
+  },
+  finalFooterComp: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#A58BFC',
+    maxWidth: 155,
+  },
+  finalFooterMetaText: {
+    flexShrink: 1,
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#9C94B3',
+  },
+  finalBookmarkBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: '#201A33',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  finalBookmarkBtnActive: {
+    backgroundColor: '#2B204A',
+  },
+
+  // ── Static Match Hero (Live fallback) ──
   heroContainer: {
     marginHorizontal: 16,
     marginTop: 8,

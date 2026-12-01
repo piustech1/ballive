@@ -8,328 +8,13 @@ import {
   Platform,
   StyleSheet,
   Image,
-  ImageSourcePropType,
   useWindowDimensions,
 } from 'react-native';
 import Colors from '../../theme/colors';
-
-interface CategoryTile {
-  id: string;
-  label: string;
-  name: string;
-  sport?: string;
-  image?: ImageSourcePropType;
-  logo?: ImageSourcePropType;
-}
-
-/**
- * Ordered hierarchy:
- * 1. All Sports
- * 2. Major Football (top domestic & UEFA competitions)
- * 3. Other Football (European, Middle East, Americas, Asia & Tier-2 backed by ESPN/Football-Data/DAG)
- * 4. Major Basketball (strictly separated leagues)
- * 5. Other Sports
- *
- * Uses verified official league covers (`assets/competitions/covers/`) where available,
- * and clean official-logo-only tiles (`assets/competitions/logos/`) on restrained dark
- * surfaces where no wide official cover artwork exists.
- */
-const CATEGORY_TILES: CategoryTile[] = [
-  {
-    id: 'all',
-    label: 'All',
-    name: 'All Sports',
-    image: require('../../../assets/competitions/covers/all.png'),
-  },
-
-  // ── MAJOR FOOTBALL ──
-  {
-    id: 'pl',
-    label: 'Premier League',
-    name: 'Premier League',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/premier_league.png'),
-  },
-  {
-    id: 'ucl',
-    label: 'Champions League',
-    name: 'UEFA Champions League',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/champions_league.png'),
-  },
-  {
-    id: 'laliga',
-    label: 'LaLiga',
-    name: 'LaLiga EA Sports',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/laliga.png'),
-  },
-  {
-    id: 'seriea',
-    label: 'Serie A',
-    name: 'Serie A',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/seriea.png'),
-  },
-  {
-    id: 'bundesliga',
-    label: 'Bundesliga',
-    name: 'Bundesliga',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/bundesliga.png'),
-  },
-  {
-    id: 'ligue1',
-    label: 'Ligue 1',
-    name: 'Ligue 1',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/ligue1.jpg'),
-  },
-  {
-    id: 'uel',
-    label: 'Europa League',
-    name: 'UEFA Europa League',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/uel.jpg'),
-  },
-  {
-    id: 'uecl',
-    label: 'Conference League',
-    name: 'UEFA Conference League',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/uecl.jpg'),
-  },
-
-  // ── OTHER FOOTBALL ──
-  {
-    id: 'efl_championship',
-    label: 'Championship',
-    name: 'EFL Championship',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/efl_championship.png'),
-  },
-  {
-    id: 'eredivisie',
-    label: 'Eredivisie',
-    name: 'Eredivisie',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/eredivisie.jpg'),
-  },
-  {
-    id: 'primeira_liga',
-    label: 'Primeira Liga',
-    name: 'Primeira Liga',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/primeira_liga.png'),
-  },
-  {
-    id: 'super_lig',
-    label: 'Süper Lig',
-    name: 'Turkish Süper Lig',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/super_lig.jpg'),
-  },
-  {
-    id: 'scottish_premiership',
-    label: 'Scottish PL',
-    name: 'Scottish Premiership',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/scottish_premiership.png'),
-  },
-  {
-    id: 'belgian_pro_league',
-    label: 'Belgian Pro',
-    name: 'Belgian Pro League',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/belgian_pro_league.png'),
-  },
-  {
-    id: 'austrian_bundesliga',
-    label: 'Austrian BL',
-    name: 'Austrian Bundesliga',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/austrian_bundesliga.png'),
-  },
-  {
-    id: 'saudi_pro',
-    label: 'Saudi Pro',
-    name: 'Saudi Pro League',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/saudi_pro.jpg'),
-  },
-  {
-    id: 'mls',
-    label: 'MLS',
-    name: 'Major League Soccer',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/mls.jpg'),
-  },
-  {
-    id: 'brasileirao',
-    label: 'Brasileirão',
-    name: 'Brasileirão Série A',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/brasileirao.jpg'),
-  },
-  {
-    id: 'argentina_primera',
-    label: 'Argentina LPF',
-    name: 'Argentina Liga Profesional',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/argentina_primera.jpg'),
-  },
-  {
-    id: 'liga_mx',
-    label: 'Liga MX',
-    name: 'Liga MX',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/liga_mx.jpg'),
-  },
-  {
-    id: 'j1_league',
-    label: 'J1 League',
-    name: 'Meiji Yasuda J1 League',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/j1_league.jpg'),
-  },
-  {
-    id: 'csl',
-    label: 'CSL',
-    name: 'Chinese Super League',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/csl.jpg'),
-  },
-  {
-    id: 'isl',
-    label: 'ISL',
-    name: 'Indian Super League',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/isl.jpg'),
-  },
-  {
-    id: 'a_league',
-    label: 'A-League',
-    name: 'Australian A-League Men',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/a_league.png'),
-  },
-  {
-    id: 'afc_champions_league',
-    label: 'AFC CL',
-    name: 'AFC Champions League Elite',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/afc_champions_league.png'),
-  },
-  {
-    id: 'caf_champions_league',
-    label: 'CAF CL',
-    name: 'CAF Champions League',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/caf_champions_league.jpg'),
-  },
-  {
-    id: 'libertadores',
-    label: 'Libertadores',
-    name: 'CONMEBOL Libertadores',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/libertadores.png'),
-  },
-  {
-    id: 'laliga2',
-    label: 'LaLiga 2',
-    name: 'LaLiga Hypermotion',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/laliga2.png'),
-  },
-  {
-    id: 'bundesliga2',
-    label: '2. Bundesliga',
-    name: '2. Bundesliga',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/bundesliga2.jpg'),
-  },
-  {
-    id: 'serie_b',
-    label: 'Serie B',
-    name: 'Italian Serie B',
-    sport: 'soccer',
-    image: require('../../../assets/competitions/covers/serie_b.jpg'),
-  },
-  {
-    id: 'ligue2',
-    label: 'Ligue 2',
-    name: 'French Ligue 2',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/ligue2.png'),
-  },
-  {
-    id: 'efl_league_one',
-    label: 'League One',
-    name: 'English League One',
-    sport: 'soccer',
-    logo: require('../../../assets/competitions/logos/efl_league_one.png'),
-  },
-
-  // ── MAJOR BASKETBALL ──
-  {
-    id: 'nba',
-    label: 'NBA',
-    name: 'NBA Basketball',
-    sport: 'basketball',
-    image: require('../../../assets/competitions/covers/nba.png'),
-  },
-  {
-    id: 'euroleague',
-    label: 'EuroLeague',
-    name: 'EuroLeague Basketball',
-    sport: 'basketball',
-    image: require('../../../assets/competitions/covers/euroleague.jpg'),
-  },
-  {
-    id: 'fiba_world_cup',
-    label: 'FIBA',
-    name: 'FIBA Basketball World Cup',
-    sport: 'basketball',
-    image: require('../../../assets/competitions/covers/fiba_world_cup.jpg'),
-  },
-  {
-    id: 'wnba',
-    label: 'WNBA',
-    name: 'WNBA Basketball',
-    sport: 'basketball',
-    image: require('../../../assets/competitions/covers/wnba.jpg'),
-  },
-  {
-    id: 'nbl',
-    label: 'NBL',
-    name: 'NBL Australia Basketball',
-    sport: 'basketball',
-    image: require('../../../assets/competitions/covers/nbl.jpg'),
-  },
-
-  // ── OTHER SPORTS ──
-  {
-    id: 'nhl',
-    label: 'NHL',
-    name: 'NHL Hockey',
-    sport: 'hockey',
-    image: require('../../../assets/competitions/covers/nhl.png'),
-  },
-  {
-    id: 'nfl',
-    label: 'NFL',
-    name: 'NFL Football',
-    sport: 'american_football',
-    image: require('../../../assets/competitions/covers/nfl.png'),
-  },
-  {
-    id: 'top_14',
-    label: 'Top 14',
-    name: 'Top 14 Rugby',
-    sport: 'rugby',
-    image: require('../../../assets/competitions/covers/top_14.webp'),
-  },
-];
+import {
+  COMPETITION_BRAND_ASSETS,
+  CompetitionBrandAsset,
+} from '../../constants/competitionAssets';
 
 interface CompetitionCategoriesProps {
   selectedCategoryId: string | null;
@@ -337,7 +22,7 @@ interface CompetitionCategoriesProps {
 }
 
 const CategoryTileItem: React.FC<{
-  cat: CategoryTile;
+  cat: CompetitionBrandAsset;
   cardWidth: number;
   cardHeight: number;
   isSelected: boolean;
@@ -348,6 +33,7 @@ const CategoryTileItem: React.FC<{
     style={[
       styles.tileWrapper,
       { width: cardWidth, height: cardHeight },
+      cat.surfaceColor ? { backgroundColor: cat.surfaceColor } : null,
       isSelected && styles.tileWrapperSelected,
       isDimmed && styles.tileWrapperDimmed,
     ]}
@@ -356,9 +42,9 @@ const CategoryTileItem: React.FC<{
     accessibilityLabel={`${cat.name} category`}
     accessibilityRole="button"
   >
-    {cat.image ? (
+    {cat.cover ? (
       <Image
-        source={cat.image}
+        source={cat.cover}
         style={styles.bannerImage}
         resizeMode="cover"
         fadeDuration={0}
@@ -369,8 +55,8 @@ const CategoryTileItem: React.FC<{
           <Image
             source={cat.logo}
             style={{
-              width: Math.round(cardWidth * 0.6),
-              height: Math.max(22, Math.round((cardHeight - 16) * 0.78)),
+              width: Math.round(cardWidth * 0.62),
+              height: Math.max(24, Math.round((cardHeight - 18) * 0.78)),
             }}
             resizeMode="contain"
             fadeDuration={0}
@@ -397,11 +83,10 @@ export const CompetitionCategories: React.FC<CompetitionCategoriesProps> = React
   onSelectCategory,
 }) => {
   const { width: windowWidth } = useWindowDimensions();
-  // 75% scaled category tiles (both width and height scaled cleanly by 0.75)
-  const baseWidth = Math.round(windowWidth * 0.42);
-  const baseHeight = Math.round(baseWidth / 2.1);
-  const cardWidth = Math.round(baseWidth * 0.75);
-  const cardHeight = Math.round(baseHeight * 0.75);
+  // Balanced ~1.6:1 landscape proportions so downloaded 16:9 / 3:2 / 4:3 brand artwork
+  // displays cleanly without slicing heads or stretching crests.
+  const cardWidth = Math.round(windowWidth * 0.34);
+  const cardHeight = Math.round(cardWidth / 1.6);
   const itemStride = cardWidth + 10;
 
   const handleCategoryPress = useCallback(
@@ -416,10 +101,10 @@ export const CompetitionCategories: React.FC<CompetitionCategoriesProps> = React
     [onSelectCategory, selectedCategoryId]
   );
 
-  const keyExtractor = useCallback((item: CategoryTile) => item.id, []);
+  const keyExtractor = useCallback((item: CompetitionBrandAsset) => item.id, []);
 
   const getItemLayout = useCallback(
-    (_: ArrayLike<CategoryTile> | null | undefined, index: number) => ({
+    (_: ArrayLike<CompetitionBrandAsset> | null | undefined, index: number) => ({
       length: itemStride,
       offset: itemStride * index,
       index,
@@ -427,7 +112,7 @@ export const CompetitionCategories: React.FC<CompetitionCategoriesProps> = React
     [itemStride]
   );
 
-  const renderItem: ListRenderItem<CategoryTile> = useCallback(
+  const renderItem: ListRenderItem<CompetitionBrandAsset> = useCallback(
     ({ item: cat }) => {
       const isSelected =
         selectedCategoryId === cat.id || (!selectedCategoryId && cat.id === 'all');
@@ -453,7 +138,7 @@ export const CompetitionCategories: React.FC<CompetitionCategoriesProps> = React
 
       {/* ── VIRTUALIZED HORIZONTAL LANDSCAPE TILES ── */}
       <FlatList
-        data={CATEGORY_TILES}
+        data={COMPETITION_BRAND_ASSETS}
         horizontal
         keyExtractor={keyExtractor}
         renderItem={renderItem}
@@ -491,7 +176,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginRight: 10,
     overflow: 'hidden',
-    backgroundColor: '#1E1730',
+    backgroundColor: '#19142A',
     position: 'relative',
     elevation: 4,
     shadowColor: '#000000',
@@ -519,7 +204,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#19142A',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingBottom: 16,
+    paddingBottom: 18,
   },
   activeSelectionBorder: {
     ...StyleSheet.absoluteFillObject,
@@ -532,7 +217,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.68)',
+    backgroundColor: 'rgba(10, 9, 16, 0.74)',
     paddingVertical: 3.5,
     paddingHorizontal: 6,
     alignItems: 'center',

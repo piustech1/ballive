@@ -9,16 +9,19 @@ import { ImageSourcePropType } from 'react-native';
  */
 
 export const LEAGUE_THUMBNAILS: Record<string, ImageSourcePropType> = {
-  premier_league: require('../../assets/images/thumbnails/premier_league.jpg'),
-  laliga: require('../../assets/images/thumbnails/laliga.png'),
-  serie_a: require('../../assets/images/thumbnails/serie_a.png'),
-  bundesliga: require('../../assets/images/thumbnails/bundesliga.png'),
-  champions_league: require('../../assets/images/thumbnails/champions_league.jpg'),
-  caf_champions_league: require('../../assets/images/thumbnails/caf_champions_league.jpg'),
-  europa_league: require('../../assets/images/thumbnails/europa_league.jpg'),
-  conference_league: require('../../assets/images/thumbnails/conference_league.jpg'),
-  afc_champions_league: require('../../assets/images/thumbnails/afc_champions_league.jpg'),
-  argentina_primera: require('../../assets/images/thumbnails/argentina_primera.jpg'),
+  premier_league: require('../../assets/competitions/covers/premier_league.jpg'),
+  laliga: require('../../assets/competitions/covers/laliga.webp'),
+  laliga2: require('../../assets/competitions/covers/laliga2.jpg'),
+  serie_a: require('../../assets/competitions/covers/seriea.jpg'),
+  serie_b: require('../../assets/competitions/covers/serie_b.png'),
+  bundesliga: require('../../assets/competitions/covers/bundesliga.jpg'),
+  bundesliga2: require('../../assets/competitions/covers/bundesliga2.png'),
+  champions_league: require('../../assets/competitions/covers/champions_league.webp'),
+  caf_champions_league: require('../../assets/competitions/covers/caf_champions_league.jpg'),
+  europa_league: require('../../assets/competitions/covers/uel.jpg'),
+  conference_league: require('../../assets/competitions/covers/uecl.jpg'),
+  afc_champions_league: require('../../assets/competitions/covers/afc_champions_league.jpg'),
+  argentina_primera: require('../../assets/competitions/covers/argentina_primera.jpg'),
   ukrainian_premier: require('../../assets/images/thumbnails/ukrainian_premier.jpg'),
   ugandan_premier: require('../../assets/images/heroes/competitions/ugandan_premier.jpg'),
   egyptian_premier: require('../../assets/images/heroes/competitions/egyptian_premier.jpg'),
@@ -26,29 +29,41 @@ export const LEAGUE_THUMBNAILS: Record<string, ImageSourcePropType> = {
   israeli_premier: require('../../assets/images/thumbnails/israeli_premier.png'),
   malaysia_super_league: require('../../assets/images/thumbnails/malaysia_super_league.png'),
   k_league: require('../../assets/images/thumbnails/k_league.jpg'),
-  isl: require('../../assets/images/thumbnails/isl.jpg'),
-  liga_mx: require('../../assets/images/thumbnails/liga_mx.jpg'),
+  isl: require('../../assets/competitions/covers/isl.jpg'),
+  liga_mx: require('../../assets/competitions/covers/liga_mx.jpg'),
   football_general: require('../../assets/images/thumbnails/football_general.jpg'),
-  ligue1: require('../../assets/images/thumbnails/ligue1.jpg'),
-  saudi_pro: require('../../assets/images/thumbnails/saudi_pro.webp'),
+  ligue1: require('../../assets/competitions/covers/ligue1.webp'),
+  ligue2: require('../../assets/competitions/covers/ligue2.jpg'),
+  saudi_pro: require('../../assets/competitions/covers/saudi_pro.webp'),
   saudi_first_division: require('../../assets/images/heroes/competitions/saudi_first_division.jpg'),
-  efl: require('../../assets/images/thumbnails/efl.png'),
-  mls: require('../../assets/images/thumbnails/mls.jpg'),
-  eredivisie: require('../../assets/images/thumbnails/eredivisie.jpg'),
-  super_lig: require('../../assets/images/thumbnails/super_lig.jpg'),
-  brasileirao: require('../../assets/images/thumbnails/brasileirao.jpg'),
+  efl: require('../../assets/competitions/covers/efl_championship.jpg'),
+  efl_league_one: require('../../assets/competitions/covers/efl_league_one.jpg'),
+  primeira_liga: require('../../assets/competitions/covers/primeira_liga.jpg'),
+  scottish_premiership: require('../../assets/competitions/covers/scottish_premiership.jpg'),
+  belgian_pro_league: require('../../assets/competitions/covers/belgian_pro_league.jpg'),
+  a_league: require('../../assets/competitions/covers/a_league.jpg'),
+  libertadores: require('../../assets/competitions/covers/libertadores.webp'),
+  mls: require('../../assets/competitions/covers/mls.webp'),
+  eredivisie: require('../../assets/competitions/covers/eredivisie.webp'),
+  super_lig: require('../../assets/competitions/covers/super_lig.jpg'),
+  brasileirao: require('../../assets/competitions/covers/brasileirao.webp'),
   copa_paraguay: require('../../assets/images/heroes/competitions/copa_paraguay.jpg'),
   premier_liga: require('../../assets/images/heroes/competitions/premier_liga.jpg'),
   champions_super_league: require('../../assets/images/heroes/competitions/champions_super_league.jpg'),
-  nba: require('../../assets/images/thumbnails/nba.webp'),
-  euroleague: require('../../assets/images/thumbnails/euroleague.jpg'),
-  fiba_world_cup: require('../../assets/images/thumbnails/fiba_world_cup.jpg'),
+  nba: require('../../assets/competitions/covers/nba.webp'),
+  wnba: require('../../assets/competitions/covers/wnba.jpg'),
+  nbl: require('../../assets/competitions/covers/nbl.jpg'),
+  euroleague: require('../../assets/competitions/covers/euroleague.jpg'),
+  fiba_world_cup: require('../../assets/competitions/covers/fiba_world_cup.jpg'),
+  basketball_general: require('../../assets/images/heroes/competitions/wnba.jpg'),
   nz_basketball: require('../../assets/images/thumbnails/nz_basketball.jpg'),
   womens_rapid_league: require('../../assets/images/thumbnails/womens_rapid_league.jpg'),
   ncaaw: require('../../assets/images/thumbnails/ncaaw.jpg'),
   liga_femenina: require('../../assets/images/thumbnails/liga_femenina.jpg'),
   wnbl: require('../../assets/images/thumbnails/wnbl.jpg'),
   slovak_basketball: require('../../assets/images/thumbnails/slovak_basketball.png'),
+  nhl: require('../../assets/competitions/covers/nhl.jpg'),
+  nfl: require('../../assets/competitions/covers/nfl.jpg'),
   hockey: require('../../assets/images/thumbnails/hockey.jpg'),
   norway_elitehockey: require('../../assets/images/thumbnails/norway_elitehockey.jpg'),
   del: require('../../assets/images/thumbnails/del.jpg'),
@@ -56,9 +71,9 @@ export const LEAGUE_THUMBNAILS: Record<string, ImageSourcePropType> = {
   russia_mhl: require('../../assets/images/thumbnails/russia_mhl.jpg'),
   aihl: require('../../assets/images/heroes/competitions/aihl.jpg'),
   hockey_allsvenskan: require('../../assets/images/thumbnails/hockey_allsvenskan.jpg'),
-  top_14: require('../../assets/images/thumbnails/top_14.webp'),
-  csl: require('../../assets/images/thumbnails/csl.jpg'),
-  j1: require('../../assets/images/thumbnails/j1.jpg'),
+  top_14: require('../../assets/competitions/covers/top_14.jpg'),
+  csl: require('../../assets/competitions/covers/csl.jpg'),
+  j1: require('../../assets/competitions/covers/j1_league.jpg'),
   fifa_u17: require('../../assets/images/thumbnails/fifa_u17.jpg'),
 };
 
@@ -89,7 +104,15 @@ export function getLeagueThumbnailKey(
   const comp = (competition || '').toLowerCase().trim();
   const sp = (sport || '').toLowerCase().trim();
 
-  // ── 0. RESCUE MIS-TAGGED FOOTBALL LEAGUES (e.g. Malaysia Super League tagged RUGBY, K League OTHER) ──
+  // ── 0. RESCUE MIS-TAGGED FOOTBALL LEAGUES & CHECK AMERICAN FOOTBALL / RUGBY ──
+  if (
+    sp === 'american_football' ||
+    hasWordToken(comp, 'nfl') ||
+    comp.includes('national football league') ||
+    comp.includes('american football')
+  ) {
+    return 'nfl';
+  }
   if (
     comp.includes('malaysia super') ||
     comp.includes('malaysian super') ||
@@ -153,6 +176,21 @@ export function getLeagueThumbnailKey(
     return 'wnbl';
   }
   if (
+    hasWordToken(comp, 'wnba') ||
+    comp.includes("women's national basketball association") ||
+    comp.includes('womens national basketball association')
+  ) {
+    return 'wnba';
+  }
+  if (
+    !comp.includes('nz nbl') &&
+    !comp.includes('new zealand') &&
+    !comp.includes('wnbl') &&
+    (hasWordToken(comp, 'nbl') || comp.includes('nbl australia') || comp.includes('national basketball league'))
+  ) {
+    return 'nbl';
+  }
+  if (
     comp.includes('slovak') ||
     comp.includes('slovakia basketball') ||
     comp.includes('tipos sbl') ||
@@ -171,14 +209,18 @@ export function getLeagueThumbnailKey(
     comp.includes('euro league') ||
     comp.includes('new zealand') ||
     comp.includes('nz nbl') ||
+    hasWordToken(comp, 'wnba') ||
     hasWordToken(comp, 'wnbl') ||
     hasWordToken(comp, 'ncaaw');
 
   if (comp.includes('fiba') || comp.includes('fiba_world_cup') || (isBasketball && (comp.includes('world cup') || comp.includes('qualif')))) {
     return 'fiba_world_cup';
   }
-  if (comp === 'nba' || comp.includes('nba') || comp.includes('national basketball association') || isBasketball) {
+  if (hasWordToken(comp, 'nba') || comp.includes('national basketball association')) {
     return 'nba';
+  }
+  if (isBasketball) {
+    return 'basketball_general';
   }
 
   // ── 2. SPECIFIC ICE HOCKEY LEAGUES (Must precede generic NHL / Hockey!) ──
@@ -227,7 +269,10 @@ export function getLeagueThumbnailKey(
   ) {
     return 'hockey_allsvenskan';
   }
-  if (comp.includes('nhl') || comp.includes('stanley cup') || sp === 'hockey' || sp === 'ice_hockey' || comp.includes('hockey') || comp.includes('khl') || comp.includes('shl')) {
+  if (hasWordToken(comp, 'nhl') || comp.includes('stanley cup') || comp.includes('national hockey league')) {
+    return 'nhl';
+  }
+  if (sp === 'hockey' || sp === 'ice_hockey' || comp.includes('hockey') || comp.includes('khl') || comp.includes('shl')) {
     return 'hockey';
   }
 
@@ -391,6 +436,38 @@ export function getLeagueThumbnailKey(
   }
   if (comp.includes('europa league') || comp === 'europa_league' || comp.includes('uel') || comp.includes('uefa.europa') || comp === 'europa') {
     return 'europa_league';
+  }
+
+  // Second divisions & regional leagues covered by downloaded official assets
+  if (comp.includes('libertadores') || comp.includes('conmebol.libertadores')) {
+    return 'libertadores';
+  }
+  if (comp.includes('primeira liga') || comp.includes('liga portugal') || comp.includes('por.1')) {
+    return 'primeira_liga';
+  }
+  if (comp.includes('scottish') || comp.includes('spfl') || comp.includes('sco.1')) {
+    return 'scottish_premiership';
+  }
+  if (comp.includes('belgian pro') || comp.includes('jupiler') || comp.includes('bel.1')) {
+    return 'belgian_pro_league';
+  }
+  if (comp.includes('a-league') || comp.includes('a league') || comp.includes('aus.1')) {
+    return 'a_league';
+  }
+  if (comp.includes('laliga 2') || comp.includes('la liga 2') || comp.includes('laliga2') || comp.includes('hypermotion') || comp.includes('segunda') || comp.includes('esp.2')) {
+    return 'laliga2';
+  }
+  if (comp.includes('serie b') || comp.includes('serie_b') || comp.includes('ita.2')) {
+    return 'serie_b';
+  }
+  if (comp.includes('2. bundesliga') || comp.includes('2 bundesliga') || comp.includes('bundesliga 2') || comp.includes('bundesliga2') || comp.includes('zweite') || comp.includes('ger.2')) {
+    return 'bundesliga2';
+  }
+  if (comp.includes('ligue 2') || comp.includes('ligue2') || comp.includes('fra.2')) {
+    return 'ligue2';
+  }
+  if (comp.includes('league one') || comp.includes('efl_league_one') || comp.includes('eng.3')) {
+    return 'efl_league_one';
   }
 
   // English Premier League (Strictly guarded against non-English PLs)

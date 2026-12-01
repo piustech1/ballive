@@ -1633,6 +1633,42 @@ class SportsApiService {
   }
 
   /**
+   * Fetches recently completed fixtures with final scores across flagship leagues
+   * for competition browsing and the Finished filter when viewing All Sports.
+   */
+  async getRecentFinishedFixtures(forceRefresh = false): Promise<DiscoverMatchup[]> {
+    const cacheKey = '__all_recent_finished__';
+    const cached = this.competitionFixturesCache.get(cacheKey);
+    if (!forceRefresh && cached && Date.now() - cached.timestamp < 60000) {
+      return cached.data;
+    }
+
+    const coreLeagues = ['pl', 'ucl', 'uel', 'laliga', 'seriea', 'bundesliga', 'ligue1', 'nba', 'nhl', 'nfl'];
+    const results = await Promise.allSettled(
+      coreLeagues.map(key => this.getCompetitionFixtures(key, { forceRefresh }))
+    );
+
+    const out: DiscoverMatchup[] = [];
+    const seen = new Set<string>();
+    results.forEach(res => {
+      if (res.status !== 'fulfilled' || !Array.isArray(res.value)) return;
+      res.value.forEach(m => {
+        if (m.status !== 'FT') return;
+        const pt = (m.playTime || '').toUpperCase();
+        if (/POSTPON|CANCEL|SUSPEND|ABANDON/.test(pt)) return;
+        if (!seen.has(m.id)) {
+          seen.add(m.id);
+          out.push(m);
+        }
+      });
+    });
+
+    out.sort((a, b) => (b.kickoffTimestamp || 0) - (a.kickoffTimestamp || 0));
+    this.competitionFixturesCache.set(cacheKey, { data: out, timestamp: Date.now() });
+    return out;
+  }
+
+  /**
    * Fetches real live, upcoming, and recent completed fixtures for any competition
    * from Football-Data.org and/or ESPN.
    */

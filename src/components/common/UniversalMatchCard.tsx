@@ -37,6 +37,7 @@ export interface UniversalMatchCardProps {
   style?: StyleProp<ViewStyle>;
   rightAction?: React.ReactNode;
   showBookmark?: boolean;
+  showScoreBadge?: boolean;
   isSaved?: boolean;
   onToggleSave?: () => void;
 }
@@ -194,6 +195,7 @@ const UniversalMatchCardComponent: React.FC<UniversalMatchCardProps> = ({
   style,
   rightAction,
   showBookmark = true,
+  showScoreBadge = false,
   isSaved: isSavedProp,
   onToggleSave,
 }) => {
@@ -259,6 +261,14 @@ const UniversalMatchCardComponent: React.FC<UniversalMatchCardProps> = ({
       ? styles.fullContainer
       : styles.carouselContainer;
 
+  const liveBadgeLabel = m.playTime
+    ? (m.playTime.toUpperCase().includes('LIVE') ? m.playTime.toUpperCase() : `${m.playTime} LIVE`)
+    : m.minute > 0
+    ? `${m.minute}' LIVE`
+    : 'LIVE';
+  const showCardScore = showScoreBadge && !m.isCombat;
+  const ftBadgeLabel = showCardScore ? `${m.homeScore}-${m.awayScore} · FT` : 'FT';
+
   const cardInnerContent = (
     <View style={styles.topRow}>
       <View style={[styles.compBadge, layout === 'grid' && styles.compBadgeGrid]}>
@@ -276,19 +286,27 @@ const UniversalMatchCardComponent: React.FC<UniversalMatchCardProps> = ({
 
       <View style={styles.topRightGroup}>
         {m.isLive ? (
-          <View style={styles.liveBadge}>
+          <View style={[styles.liveBadge, layout === 'grid' && styles.upcomingBadgeGrid]}>
             <View style={styles.livePulseDot} />
-            <Text style={styles.liveBadgeText}>
-              {m.playTime
-                ? (m.playTime.toUpperCase().includes('LIVE') ? m.playTime.toUpperCase() : `${m.playTime} LIVE`)
-                : m.minute > 0
-                ? `${m.minute}' LIVE`
-                : 'LIVE'}
+            <Text
+              style={[styles.liveBadgeText, showCardScore && layout === 'grid' && styles.upcomingBadgeTextGrid]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.76}
+            >
+              {showCardScore ? `${m.homeScore}-${m.awayScore} · LIVE` : liveBadgeLabel}
             </Text>
           </View>
         ) : m.isFinished ? (
-          <View style={styles.ftBadge}>
-            <Text style={styles.ftBadgeText}>FT</Text>
+          <View style={[styles.ftBadge, layout === 'grid' && styles.upcomingBadgeGrid]}>
+            <Text
+              style={[styles.ftBadgeText, showCardScore && layout === 'grid' && styles.upcomingBadgeTextGrid]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.76}
+            >
+              {ftBadgeLabel}
+            </Text>
           </View>
         ) : (
           <View style={[styles.upcomingBadge, layout === 'grid' && styles.upcomingBadgeGrid]}>
