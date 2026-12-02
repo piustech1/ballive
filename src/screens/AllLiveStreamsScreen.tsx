@@ -20,6 +20,7 @@ import {
   Trophy,
   Activity,
   Shield,
+  RotateCcw,
   LucideIcon,
 } from 'lucide-react-native';
 import Colors from '../theme/colors';
@@ -29,7 +30,10 @@ import { DiscoverMatchup } from '../constants/discoverData';
 import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { navigateToMatch } from '../navigation/navHelpers';
 import { streamingApiService } from '../services/streamingApiService';
-import { MatchCardSkeleton } from '../components/common/SkeletonLoader';
+import {
+  MatchCardSkeleton,
+  SkeletonPulseGroup,
+} from '../components/common/SkeletonLoader';
 import { AppEmptyState } from '../components/common/AppEmptyState';
 import {
   deduplicateMatchups,
@@ -106,6 +110,7 @@ export const AllLiveStreamsScreen: React.FC<AllLiveStreamsScreenProps> = ({ init
     return [];
   });
   const [isLoading, setIsLoading] = useState(() => allStreamMatches.length === 0);
+  const [hasLoadError, setHasLoadError] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [hasUserPickedFilter, setHasUserPickedFilter] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<StreamFilter>(() =>
@@ -132,6 +137,7 @@ export const AllLiveStreamsScreen: React.FC<AllLiveStreamsScreenProps> = ({ init
             .filter(m => m.status !== 'FT')
         );
 
+        setHasLoadError(false);
         setAllStreamMatches(converted);
         if (!hasUserPickedFilter) {
           const hasLive = converted.some(m => m.status === 'LIVE');
@@ -140,7 +146,7 @@ export const AllLiveStreamsScreen: React.FC<AllLiveStreamsScreenProps> = ({ init
           }
         }
       } catch {
-        // Keep existing matches on error
+        setHasLoadError(true);
       } finally {
         setIsLoading(false);
       }
@@ -374,16 +380,30 @@ export const AllLiveStreamsScreen: React.FC<AllLiveStreamsScreenProps> = ({ init
         renderItem={renderMatchItem}
         ListEmptyComponent={
           isLoading && allStreamMatches.length === 0 ? (
-            <View style={styles.skeletonGrid}>
-              <View style={styles.skeletonCol}>
-                <MatchCardSkeleton />
-                <MatchCardSkeleton />
+            <SkeletonPulseGroup>
+              <View style={styles.skeletonGrid}>
+                <View style={styles.skeletonCol}>
+                  <MatchCardSkeleton variant="grid" />
+                  <MatchCardSkeleton variant="grid" />
+                </View>
+                <View style={styles.skeletonCol}>
+                  <MatchCardSkeleton variant="grid" />
+                  <MatchCardSkeleton variant="grid" />
+                </View>
               </View>
-              <View style={styles.skeletonCol}>
-                <MatchCardSkeleton />
-                <MatchCardSkeleton />
-              </View>
-            </View>
+            </SkeletonPulseGroup>
+          ) : hasLoadError && allStreamMatches.length === 0 ? (
+            <AppEmptyState
+              variant="streams"
+              title="Unable to Load Streams"
+              subtitle="Check your connection and retry loading live & upcoming streams."
+              actionLabel="Retry"
+              ActionIcon={RotateCcw}
+              onAction={() => {
+                setIsLoading(true);
+                loadMatches(true);
+              }}
+            />
           ) : (
             <AppEmptyState
               variant="streams"

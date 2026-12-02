@@ -31,6 +31,8 @@ import { imageCacheService } from './src/services/imageCacheService';
 import { streamingApiService } from './src/services/streamingApiService';
 import { popularTeamsService } from './src/services/popularTeamsService';
 import { BrandedSplashScreen } from './src/components/common/BrandedSplashScreen';
+import { OnboardingScreen } from './src/screens/OnboardingScreen';
+import { OnboardingStorage } from './src/services/onboardingStorage';
 
 interface PersistentTabsLayerProps {
   activeTab: TabDestination;
@@ -135,6 +137,13 @@ const AppContent: React.FC = () => {
   const [startupProgress, setStartupProgress] = React.useState(0.12);
   const [isStartupReady, setIsStartupReady] = React.useState(false);
   const [showSplash, setShowSplash] = React.useState(true);
+  const [onboardingGate, setOnboardingGate] = React.useState<'checking' | 'required' | 'completed'>(
+    () => (OnboardingStorage.isInitialized()
+      ? OnboardingStorage.hasCompletedOnboarding()
+        ? 'completed'
+        : 'required'
+      : 'checking')
+  );
 
   React.useEffect(() => {
     let isMounted = true;
@@ -147,7 +156,20 @@ const AppContent: React.FC = () => {
 
     startupPreloader.warmCoreAssetsOnStartup();
 
+    const onboardingTask = OnboardingStorage.init()
+      .then(done => {
+        if (isMounted) {
+          setOnboardingGate(done ? 'completed' : 'required');
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          setOnboardingGate('completed');
+        }
+      });
+
     const tasks: Array<Promise<unknown>> = [
+      onboardingTask,
       ProfileStorage.init(),
       savedMatchesService.init(),
       imageCacheService.init(),
@@ -174,18 +196,32 @@ const AppContent: React.FC = () => {
       setIsStartupReady(true);
     });
 
-    // Guarantee launch never stalls past ~1.8s on sluggish local storage
+    // Guarantee launch never stalls past ~2.1s on sluggish local storage
     const readyFailsafe = setTimeout(() => {
       if (!isMounted) return;
+      setOnboardingGate(prev =>
+        prev === 'checking'
+          ? OnboardingStorage.hasCompletedOnboarding()
+            ? 'completed'
+            : 'required'
+          : prev
+      );
       setStartupProgress(1);
       setIsStartupReady(true);
-    }, 1800);
+    }, 2100);
 
-    // Ultimate safety guard so splash never stays mounted past 3.4s
+    // Ultimate safety guard so splash never stays mounted past 3.6s
     const unmountFailsafe = setTimeout(() => {
       if (!isMounted) return;
+      setOnboardingGate(prev =>
+        prev === 'checking'
+          ? OnboardingStorage.hasCompletedOnboarding()
+            ? 'completed'
+            : 'required'
+          : prev
+      );
       setShowSplash(false);
-    }, 3400);
+    }, 3600);
 
     return () => {
       isMounted = false;
@@ -212,39 +248,52 @@ const AppContent: React.FC = () => {
     switchTab('Discover');
   }, [switchTab]);
 
+  const handleCompleteOnboarding = React.useCallback(() => {
+    OnboardingStorage.markCompleted().catch(() => {});
+    switchTab('Home');
+    setOnboardingGate('completed');
+  }, [switchTab]);
+
   const isMainRoute = currentRoute.name === 'Main';
+  const showMainApp = onboardingGate === 'completed';
 
   return (
-    <View style={isFullscreen ? styles.fullscreenRootContainer : styles.rootContainer}>
-      {/* Screen View */}
-      <View style={isFullscreen ? styles.fullscreenScreenContainer : styles.screenContainer}>
-        {/* Persistent Bottom Tab Screens */}
-        <PersistentTabsLayer
-          activeTab={activeTab}
-          isMainRoute={isMainRoute}
-          visitedTabs={visitedTabs}
-          onNavigateToDiscover={handleNavigateToDiscover}
-        />
+    <View style={isFullscreen && showMainApp ? styles.fullscreenRootContainer : styles.rootContainer}>
+      {onboardingGate === 'required' ? (
+        <OnboardingScreen onComplete={handleCompleteOnboarding} />
+      ) : showMainApp ? (
+        <>
+          {/* Screen View */}
+          <View style={isFullscreen ? styles.fullscreenScreenContainer : styles.screenContainer}>
+            {/* Persistent Bottom Tab Screens */}
+            <PersistentTabsLayer
+              activeTab={activeTab}
+              isMainRoute={isMainRoute}
+              visitedTabs={visitedTabs}
+              onNavigateToDiscover={handleNavigateToDiscover}
+            />
 
-        {/* Stack Detail Screen */}
-        {!isMainRoute && (
-          <DetailScreenHost currentRoute={currentRoute} stackLength={stack.length} />
-        )}
-      </View>
+            {/* Stack Detail Screen */}
+            {!isMainRoute && (
+              <DetailScreenHost currentRoute={currentRoute} stackLength={stack.length} />
+            )}
+          </View>
 
-      {/* Anchored Bottom Navigation Bar */}
-      {!isFullscreen && (
-        <BottomNavigation
-          activeTab={activeTab}
-          onTabChange={switchTab}
-        />
-      )}
+          {/* Anchored Bottom Navigation Bar */}
+          {!isFullscreen && (
+            <BottomNavigation
+              activeTab={activeTab}
+              onTabChange={switchTab}
+            />
+          )}
+        </>
+      ) : null}
 
       {/* Animated BALLIVE Launch Splash driven by real startup milestones */}
       {showSplash && (
         <BrandedSplashScreen
           progress={startupProgress}
-          isReady={isStartupReady}
+          isReady={isStartupReady && onboardingGate !== 'checking'}
           onComplete={() => setShowSplash(false)}
         />
       )}

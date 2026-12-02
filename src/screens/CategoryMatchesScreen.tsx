@@ -20,7 +20,10 @@ import { ArrowLeft, ChevronDown, Check, RotateCcw } from 'lucide-react-native';
 import Colors from '../theme/colors';
 import { FrostedBottomFade } from '../components/common/FrostedBottomFade';
 import { UniversalMatchCard } from '../components/common/UniversalMatchCard';
-import { MatchCardSkeleton } from '../components/common/SkeletonLoader';
+import {
+  MatchCardSkeleton,
+  SkeletonPulseGroup,
+} from '../components/common/SkeletonLoader';
 import { AppEmptyState } from '../components/common/AppEmptyState';
 import { DiscoverMatchup } from '../constants/discoverData';
 import { getCompetitionBrandAsset } from '../constants/competitionAssets';
@@ -108,7 +111,10 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
     return [];
   });
   const [leagueFixtures, setLeagueFixtures] = useState<DiscoverMatchup[]>([]);
-  const [isLoading, setIsLoading] = useState(() => catalogMatches.length === 0);
+  const [isLoading, setIsLoading] = useState(() =>
+    !catalogMatches.some(m => matchesCategoryFilter(m, categoryId))
+  );
+  const [hasLoadError, setHasLoadError] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<MatchFilterOption>('all');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -164,13 +170,14 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
           streamingApiService.convertLiveMatchToMatchup(m)
         );
 
+        setHasLoadError(false);
         setCatalogMatches(deduplicateMatchups(mergedActivePool));
 
         if (fixturesRes.status === 'fulfilled' && Array.isArray(fixturesRes.value)) {
           setLeagueFixtures(fixturesRes.value.filter(m => isValidFixture(m)));
         }
       } catch {
-        // Retain current fixtures on transient network errors
+        setHasLoadError(true);
       } finally {
         setIsLoading(false);
       }
@@ -508,16 +515,30 @@ export const CategoryMatchesScreen: React.FC<CategoryMatchesScreenProps> = ({
         renderItem={renderMatchItem}
         ListEmptyComponent={
           isLoading && allCategoryMatches.length === 0 ? (
-            <View style={styles.skeletonGrid}>
-              <View style={styles.skeletonCol}>
-                <MatchCardSkeleton />
-                <MatchCardSkeleton />
+            <SkeletonPulseGroup>
+              <View style={styles.skeletonGrid}>
+                <View style={styles.skeletonCol}>
+                  <MatchCardSkeleton variant="grid" />
+                  <MatchCardSkeleton variant="grid" />
+                </View>
+                <View style={styles.skeletonCol}>
+                  <MatchCardSkeleton variant="grid" />
+                  <MatchCardSkeleton variant="grid" />
+                </View>
               </View>
-              <View style={styles.skeletonCol}>
-                <MatchCardSkeleton />
-                <MatchCardSkeleton />
-              </View>
-            </View>
+            </SkeletonPulseGroup>
+          ) : hasLoadError && allCategoryMatches.length === 0 ? (
+            <AppEmptyState
+              variant="schedule"
+              title="Unable to Load Matches"
+              subtitle={`We couldn't fetch ${headerMeta.title} fixtures right now.`}
+              actionLabel="Retry"
+              ActionIcon={RotateCcw}
+              onAction={() => {
+                setIsLoading(true);
+                loadCategoryData(true);
+              }}
+            />
           ) : (
             <AppEmptyState
               variant="schedule"

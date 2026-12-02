@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  ActivityIndicator,
   Animated,
   InteractionManager,
   ImageSourcePropType,
@@ -18,6 +17,7 @@ import {
   Globe,
   Activity,
   Dribbble,
+  RotateCcw,
 } from 'lucide-react-native';
 import { ExtendedHeroHeader, HeroStickyTopBar } from '../components/common/ExtendedHeroHeader';
 import { SegmentedControl } from '../components/common/SegmentedControl';
@@ -26,6 +26,10 @@ import { InfoRowCard, InfoRowItem } from '../components/common/InfoRowCard';
 import { CompetitionLogo } from '../components/common/CompetitionLogo';
 import { TeamCrest } from '../components/common/TeamCrest';
 import { AppEmptyState } from '../components/common/AppEmptyState';
+import {
+  CompetitionOverviewSkeleton,
+  FixturesListSkeleton,
+} from '../components/common/SkeletonLoader';
 import {
   DiscoverCompetition,
   PopularLeague,
@@ -43,6 +47,12 @@ import { teamEmblemService } from '../services/teamEmblemService';
 import { getCompetitionBrandHero, resolveCompetitionHeroSource } from '../utils/teamHeroResolver';
 import { isValidFixture } from '../utils/fixtureValidator';
 import { formatMatchSchedule } from '../utils/matchStatus';
+
+const COMPETITION_FIXTURES_CACHE = new Map<
+  string,
+  { fixtures: DiscoverMatchup[]; timestamp: number }
+>();
+const COMP_CACHE_TTL_MS = 2 * 60 * 1000;
 
 interface CompetitionDetailsScreenProps {
   competition: DiscoverCompetition | PopularLeague;
@@ -75,9 +85,24 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
   const { navigate } = useAppNavigationActions();
   const { isLeagueFollowed, toggleFollowLeague } = useProfile();
   const { isSaved, toggleSave } = useSavedMatches();
+  const cacheKey = useMemo(
+    () => `${competition.id}_${competition.name.toLowerCase().trim()}`,
+    [competition.id, competition.name]
+  );
+  const initialCachedFixtures = useMemo(() => {
+    const entry = COMPETITION_FIXTURES_CACHE.get(cacheKey);
+    if (entry && Date.now() - entry.timestamp < COMP_CACHE_TTL_MS) {
+      return entry.fixtures;
+    }
+    return [];
+  }, [cacheKey]);
+
   const [activeTab, setActiveTab] = useState<CompTab>('overview');
-  const [fixtures, setFixtures] = useState<DiscoverMatchup[]>([]);
-  const [isLoadingFixtures, setIsLoadingFixtures] = useState(true);
+  const [fixtures, setFixtures] = useState<DiscoverMatchup[]>(initialCachedFixtures);
+  const [isLoadingFixtures, setIsLoadingFixtures] = useState(
+    () => initialCachedFixtures.length === 0
+  );
+  const [hasFixturesError, setHasFixturesError] = useState(false);
   const scrollY = useRef(new Animated.Value(0)).current;
 
   const compSport = useMemo(() => {
@@ -147,98 +172,123 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
     [competition.id, competition.name, compSport]
   );
 
-  useEffect(() => {
-    let isMounted = true;
-    setIsLoadingFixtures(true);
+  const loadCompetitionFixtures = useCallback(
+    (forceRefresh = false) => {
+      let isMounted = true;
+      const existingCache = COMPETITION_FIXTURES_CACHE.get(cacheKey);
+      if (!forceRefresh && existingCache && Date.now() - existingCache.timestamp < COMP_CACHE_TTL_MS) {
+        setFixtures(existingCache.fixtures);
+        setIsLoadingFixtures(false);
+      } else if (fixtures.length === 0) {
+        setIsLoadingFixtures(true);
+      }
 
-    const loadAllMatches = async () => {
-      try {
-        const leagueKey = resolveLeagueKey(competition.id) || resolveLeagueKey(competition.name) || competition.id;
-        const [apiRows, liveCatalog] = await Promise.all([
-          sportsApiService
-            .getCompetitionFixtures(leagueKey, {
+      const loadAllMatches = async () => {
+        try {
+          const leagueKey = resolveLeagueKey(competition.id) || resolveLeagueKey(competition.name) || competition.id;
+          const [apiRes, liveRes] = await Promise.allSettled([
+            sportsApiService.getCompetitionFixtures(leagueKey, {
               name: competition.name,
               sport: compSport,
+              forceRefresh,
               espnLeague: 'espnLeague' in competition ? (competition as any).espnLeague : undefined,
-            })
-            .catch(() => [] as DiscoverMatchup[]),
-          Promise.resolve(streamingApiService.getCachedLiveMatches()).then(cached =>
-            cached.length > 0 ? cached : streamingApiService.getLiveMatches().catch(() => [])
-          ),
-        ]);
+            }),
+            (forceRefresh || streamingApiService.getCachedLiveMatches().length === 0)
+              ? streamingApiService.getLiveMatches(forceRefresh)
+              : Promise.resolve(streamingApiService.getCachedLiveMatches()),
+          ]);
 
-        const merged: DiscoverMatchup[] = [];
-        const seen = new Set<string>();
+          const apiRows = apiRes.status === 'fulfilled' && Array.isArray(apiRes.value) ? apiRes.value : [];
+          const liveCatalog = liveRes.status === 'fulfilled' && Array.isArray(liveRes.value) ? liveRes.value : [];
+          const bothFailed = apiRes.status === 'rejected' && liveRes.status === 'rejected';
 
-        const addUnique = (m: DiscoverMatchup) => {
-          if (!isValidFixture(m)) return;
-          const datePart = (m.rawDate || m.kickoffDate || '').slice(0, 10);
-          const k1 = `${m.homeTeam.name.toLowerCase().trim()}_${m.awayTeam.name.toLowerCase().trim()}_${datePart}`;
-          const k2 = `${m.awayTeam.name.toLowerCase().trim()}_${m.homeTeam.name.toLowerCase().trim()}_${datePart}`;
-          if (seen.has(m.id) || seen.has(k1) || seen.has(k2)) return;
-          seen.add(m.id);
-          seen.add(k1);
-          seen.add(k2);
-          merged.push(m);
-        };
+          const merged: DiscoverMatchup[] = [];
+          const seen = new Set<string>();
 
-        (liveCatalog || []).forEach(lm => {
-          if (!isValidFixture(lm)) return;
-          const matchCompCanon = normalizeCompForMatchCheck(lm.competition || lm.id, lm.sport);
-          const normMatchLeague = normalizeLeagueId(lm.competition || '');
-          const normTargetLeague = normalizeLeagueId(competition.id);
-          const nameLower = (lm.competition || '').toLowerCase().trim();
-          const compLower = competition.name.toLowerCase().trim();
-          const isMatch =
-            matchCompCanon === targetCanonId ||
-            (normMatchLeague && normTargetLeague && normMatchLeague === normTargetLeague) ||
-            (targetCanonId === 'football' && lm.sport === 'soccer') ||
-            targetCanonId === 'all' ||
-            (Boolean(nameLower) && Boolean(compLower) && nameLower === compLower);
+          const addUnique = (m: DiscoverMatchup) => {
+            if (!isValidFixture(m)) return;
+            const datePart = (m.rawDate || m.kickoffDate || '').slice(0, 10);
+            const k1 = `${m.homeTeam.name.toLowerCase().trim()}_${m.awayTeam.name.toLowerCase().trim()}_${datePart}`;
+            const k2 = `${m.awayTeam.name.toLowerCase().trim()}_${m.homeTeam.name.toLowerCase().trim()}_${datePart}`;
+            if (seen.has(m.id) || seen.has(k1) || seen.has(k2)) return;
+            seen.add(m.id);
+            seen.add(k1);
+            seen.add(k2);
+            merged.push(m);
+          };
 
-          if (isMatch) {
-            addUnique(streamingApiService.convertLiveMatchToMatchup(lm));
-          }
-        });
+          liveCatalog.forEach(lm => {
+            if (!isValidFixture(lm)) return;
+            const matchCompCanon = normalizeCompForMatchCheck(lm.competition || lm.id, lm.sport);
+            const normMatchLeague = normalizeLeagueId(lm.competition || '');
+            const normTargetLeague = normalizeLeagueId(competition.id);
+            const nameLower = (lm.competition || '').toLowerCase().trim();
+            const compLower = competition.name.toLowerCase().trim();
+            const isMatch =
+              matchCompCanon === targetCanonId ||
+              (normMatchLeague && normTargetLeague && normMatchLeague === normTargetLeague) ||
+              (targetCanonId === 'football' && lm.sport === 'soccer') ||
+              targetCanonId === 'all' ||
+              (Boolean(nameLower) && Boolean(compLower) && nameLower === compLower);
 
-        (apiRows || []).forEach(addUnique);
-
-        if (isMounted) {
-          setFixtures(merged);
-          const crestItems: Array<{ teamId?: string; teamName?: string; crestUrl?: string; priority?: 1 }> = [];
-          merged.slice(0, 10).forEach(fx => {
-            crestItems.push({
-              teamId: fx.homeTeam.id,
-              teamName: fx.homeTeam.name,
-              crestUrl: fx.homeTeam.crestUrl,
-              priority: 1,
-            });
-            crestItems.push({
-              teamId: fx.awayTeam.id,
-              teamName: fx.awayTeam.name,
-              crestUrl: fx.awayTeam.crestUrl,
-              priority: 1,
-            });
+            if (isMatch) {
+              addUnique(streamingApiService.convertLiveMatchToMatchup(lm));
+            }
           });
-          teamEmblemService.preloadEmblems(crestItems);
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoadingFixtures(false);
-        }
-      }
-    };
 
-    const task = InteractionManager.runAfterInteractions(() => {
-      if (isMounted) {
-        loadAllMatches();
-      }
-    });
-    return () => {
-      isMounted = false;
-      task.cancel();
-    };
-  }, [competition.id, competition.name, compSport, targetCanonId]);
+          apiRows.forEach(addUnique);
+
+          if (isMounted) {
+            if (bothFailed && merged.length === 0) {
+              setHasFixturesError(true);
+            } else {
+              setHasFixturesError(false);
+              setFixtures(merged);
+              COMPETITION_FIXTURES_CACHE.set(cacheKey, {
+                fixtures: merged,
+                timestamp: Date.now(),
+              });
+              const crestItems: Array<{ teamId?: string; teamName?: string; crestUrl?: string; priority?: 1 }> = [];
+              merged.slice(0, 10).forEach(fx => {
+                crestItems.push({
+                  teamId: fx.homeTeam.id,
+                  teamName: fx.homeTeam.name,
+                  crestUrl: fx.homeTeam.crestUrl,
+                  priority: 1,
+                });
+                crestItems.push({
+                  teamId: fx.awayTeam.id,
+                  teamName: fx.awayTeam.name,
+                  crestUrl: fx.awayTeam.crestUrl,
+                  priority: 1,
+                });
+              });
+              teamEmblemService.preloadEmblems(crestItems);
+            }
+          }
+        } catch {
+          if (isMounted) setHasFixturesError(true);
+        } finally {
+          if (isMounted) {
+            setIsLoadingFixtures(false);
+          }
+        }
+      };
+
+      const task = InteractionManager.runAfterInteractions(() => {
+        if (isMounted) {
+          loadAllMatches();
+        }
+      });
+      return () => {
+        isMounted = false;
+        task.cancel();
+      };
+    },
+    [cacheKey, competition, compSport, targetCanonId]
+  );
+
+  useEffect(() => loadCompetitionFixtures(false), [loadCompetitionFixtures]);
 
   const { liveAndUpcoming, recentResults, featuredMatch } = useMemo(() => {
     const liveUp = fixtures
@@ -598,10 +648,7 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
         {activeTab === 'overview' && (
           <View style={styles.tabSection}>
             {isLoadingFixtures && fixtures.length === 0 ? (
-              <View style={styles.loadingCard}>
-                <ActivityIndicator size="small" color="#7650F6" />
-                <Text style={styles.loadingText}>Loading competition schedule...</Text>
-              </View>
+              <CompetitionOverviewSkeleton />
             ) : featuredMatch ? (
               renderFeaturedMatchCard(featuredMatch)
             ) : null}
@@ -676,10 +723,19 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
         {activeTab === 'matches' && (
           <View style={styles.tabSection}>
             {isLoadingFixtures && fixtures.length === 0 ? (
-              <View style={styles.loadingCard}>
-                <ActivityIndicator size="small" color="#7952FC" />
-                <Text style={styles.loadingText}>Fetching competition matches...</Text>
-              </View>
+              <FixturesListSkeleton count={4} />
+            ) : hasFixturesError && fixtures.length === 0 ? (
+              <AppEmptyState
+                variant="schedule"
+                compact
+                title="Unable to load matches"
+                subtitle={`We couldn't fetch fixtures for ${competition.name} right now.`}
+                actionLabel="Retry"
+                ActionIcon={RotateCcw}
+                onAction={() => {
+                  loadCompetitionFixtures(true);
+                }}
+              />
             ) : fixtures.length === 0 ? (
               <AppEmptyState
                 variant="schedule"
@@ -923,20 +979,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#8E86A8',
     fontWeight: '500',
-  },
-  loadingCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#161224',
-    borderRadius: 16,
-    paddingVertical: 22,
-    gap: 10,
-  },
-  loadingText: {
-    fontSize: 13,
-    color: '#A098B5',
-    fontWeight: '600',
   },
 });
 

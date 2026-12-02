@@ -18,6 +18,9 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#1E1730"
       }
-    }
+    },
+    "plugins": [
+      "expo-video"
+    ]
   }
 }

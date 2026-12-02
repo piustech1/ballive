@@ -1,26 +1,35 @@
 import React, { createContext, useContext, useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, ViewStyle } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  Animated,
+  Easing,
+  ViewStyle,
+  StyleProp,
+} from 'react-native';
 
 const SkeletonPulseContext = createContext<Animated.Value | null>(null);
 
 /**
  * Shared single-driver pulse container: drives an entire skeleton layout with ONE
- * Animated.loop instead of allocating 25+ concurrent Animated timers per screen.
+ * Animated.loop instead of allocating dozens of concurrent timers per screen.
  */
 export const SkeletonPulseGroup: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const pulseAnim = useRef(new Animated.Value(0.32)).current;
+  const pulseAnim = useRef(new Animated.Value(0.35)).current;
 
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulseAnim, {
-          toValue: 0.72,
-          duration: 750,
+          toValue: 0.78,
+          duration: 850,
+          easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
         Animated.timing(pulseAnim, {
-          toValue: 0.32,
-          duration: 750,
+          toValue: 0.35,
+          duration: 850,
+          easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
       ])
@@ -40,30 +49,32 @@ interface SkeletonProps {
   width?: number | string;
   height?: number;
   borderRadius?: number;
-  style?: ViewStyle | ViewStyle[];
+  style?: StyleProp<ViewStyle>;
 }
 
 export const SkeletonBox: React.FC<SkeletonProps> = ({
   width = '100%',
   height = 20,
-  borderRadius = 6,
+  borderRadius = 10,
   style,
 }) => {
   const sharedPulse = useContext(SkeletonPulseContext);
-  const localPulse = useRef(new Animated.Value(0.32)).current;
+  const localPulse = useRef(new Animated.Value(0.35)).current;
 
   useEffect(() => {
     if (sharedPulse) return;
     const pulse = Animated.loop(
       Animated.sequence([
         Animated.timing(localPulse, {
-          toValue: 0.72,
-          duration: 750,
+          toValue: 0.78,
+          duration: 850,
+          easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
         Animated.timing(localPulse, {
-          toValue: 0.32,
-          duration: 750,
+          toValue: 0.35,
+          duration: 850,
+          easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
       ])
@@ -90,7 +101,7 @@ export const SkeletonBox: React.FC<SkeletonProps> = ({
   );
 };
 
-export const SkeletonCircle: React.FC<{ size?: number; style?: ViewStyle }> = ({
+export const SkeletonCircle: React.FC<{ size?: number; style?: StyleProp<ViewStyle> }> = ({
   size = 40,
   style,
 }) => (
@@ -102,319 +113,300 @@ export const SkeletonCircle: React.FC<{ size?: number; style?: ViewStyle }> = ({
   />
 );
 
-export const MatchCardSkeleton: React.FC = () => (
-  <View style={styles.cardContainer}>
-    <View style={styles.cardHeader}>
-      <SkeletonBox width={105} height={13} borderRadius={4} />
-      <SkeletonBox width={56} height={18} borderRadius={9} />
-    </View>
+/**
+ * Restrained outer-container silhouette for horizontal/grid/full match cards.
+ * Avoids visual noise (no scattered circles, mini score boxes, or nested dividers).
+ */
+export const MatchCardSkeleton: React.FC<{
+  variant?: 'carousel' | 'grid' | 'full';
+  style?: StyleProp<ViewStyle>;
+}> = ({ variant = 'full', style }) => {
+  const containerStyle =
+    variant === 'carousel'
+      ? styles.matchCarouselShell
+      : variant === 'grid'
+      ? styles.matchGridShell
+      : styles.matchFullShell;
 
-    <View style={styles.teamsRow}>
-      <View style={styles.teamCol}>
-        <SkeletonCircle size={42} />
-        <SkeletonBox width={72} height={13} style={{ marginTop: 8 }} />
+  return (
+    <View style={[styles.outerCardShell, containerStyle, style]}>
+      <SkeletonBox
+        width="100%"
+        height={variant === 'grid' ? 165 : 160}
+        borderRadius={18}
+        style={styles.outerSurfaceFill}
+      />
+      {/* Single restrained bottom bar hint mimicking match card bottom metadata */}
+      <View style={styles.subtleBottomHintWrap}>
+        <SkeletonBox width="42%" height={10} borderRadius={5} style={styles.subtleHintBar} />
       </View>
-
-      <View style={styles.scoreCol}>
-        <SkeletonBox width={54} height={26} borderRadius={8} />
-        <SkeletonBox width={38} height={11} style={{ marginTop: 6 }} />
-      </View>
-
-      <View style={styles.teamCol}>
-        <SkeletonCircle size={42} />
-        <SkeletonBox width={72} height={13} style={{ marginTop: 8 }} />
-      </View>
     </View>
+  );
+};
 
-    <View style={styles.cardFooter}>
-      <SkeletonBox width={120} height={11} />
-      <SkeletonBox width={76} height={24} borderRadius={12} />
-    </View>
+export const CategoryTileSkeleton: React.FC<{
+  width?: number;
+  height?: number;
+  style?: StyleProp<ViewStyle>;
+}> = ({ width = 128, height = 80, style }) => (
+  <View style={[styles.outerCardShell, { width, height, borderRadius: 12 }, style]}>
+    <SkeletonBox width="100%" height={height} borderRadius={12} style={styles.outerSurfaceFill} />
   </View>
 );
 
 export const MatchDetailsSkeleton: React.FC = () => (
   <SkeletonPulseGroup>
     <View style={styles.detailsContainer}>
-      <View style={styles.headerBlock}>
-        <SkeletonBox width={140} height={16} style={{ marginBottom: 12 }} />
-        <View style={styles.teamsRow}>
-          <View style={styles.teamCol}>
-            <SkeletonCircle size={60} />
-            <SkeletonBox width={90} height={16} style={{ marginTop: 8 }} />
-          </View>
-          <SkeletonBox width={64} height={36} borderRadius={8} />
-          <View style={styles.teamCol}>
-            <SkeletonCircle size={60} />
-            <SkeletonBox width={90} height={16} style={{ marginTop: 8 }} />
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.tabsRow}>
-        <SkeletonBox width={70} height={32} borderRadius={16} />
-        <SkeletonBox width={70} height={32} borderRadius={16} />
-        <SkeletonBox width={70} height={32} borderRadius={16} />
-        <SkeletonBox width={70} height={32} borderRadius={16} />
-      </View>
-
-      <View style={styles.pitchSkeleton}>
-        <SkeletonBox width="100%" height={260} borderRadius={16} />
-      </View>
+      <SkeletonBox width="100%" height={224} borderRadius={0} style={styles.outerSurfaceFill} />
+      <SkeletonBox
+        width="100%"
+        height={54}
+        borderRadius={999}
+        style={styles.detailsCapsuleShell}
+      />
+      <SkeletonBox
+        width="100%"
+        height={146}
+        borderRadius={14}
+        style={styles.detailsOverviewShell}
+      />
     </View>
   </SkeletonPulseGroup>
 );
 
-/**
- * Matches the actual Discover layout structurally:
- * 1. Explore competitions horizontal 156x120 cards
- * 2. Sports schedule wide hero card + 2 compact side-by-side cards
- * 3. Popular teams 120x136 horizontal cards
- * 4. Upcoming highlights vertical match cards
- */
 export const DiscoverSkeleton: React.FC = () => (
   <SkeletonPulseGroup>
-    <View style={styles.discoverSkeletonContainer}>
-      {/* 1. Explore Competitions */}
-      <View style={styles.sectionHeaderSkeleton}>
-        <SkeletonBox width={160} height={18} borderRadius={5} />
-        <SkeletonBox width={46} height={14} borderRadius={4} />
+    <View style={styles.discoverContainer}>
+      {/* 1. Explore Competitions row silhouette */}
+      <View style={styles.sectionHeaderRow}>
+        <SkeletonBox width={152} height={16} borderRadius={8} />
+        <SkeletonBox width={44} height={12} borderRadius={6} />
       </View>
-      <View style={styles.horizontalRowSkeleton}>
-        {[1, 2, 3].map(idx => (
-          <View key={idx} style={styles.exploreCardSkeleton}>
-            <View style={styles.exploreTopRow}>
-              <SkeletonCircle size={36} />
-              <SkeletonBox width={54} height={18} borderRadius={8} />
-            </View>
-            <View>
-              <SkeletonBox width={110} height={13} borderRadius={4} />
-              <SkeletonBox width={70} height={11} borderRadius={4} style={{ marginTop: 5 }} />
+      <View style={styles.horizontalRow}>
+        {[0, 1, 2].map(idx => (
+          <View key={idx} style={styles.exploreOuterShell}>
+            <SkeletonBox width="100%" height={120} borderRadius={18} style={styles.outerSurfaceFill} />
+            <View style={styles.subtleBottomHintCompactWrap}>
+              <SkeletonBox width="58%" height={10} borderRadius={5} style={styles.subtleHintBar} />
             </View>
           </View>
         ))}
       </View>
 
-      {/* 2. Sports Schedule Timeline */}
-      <View style={[styles.sectionHeaderSkeleton, { marginTop: 26 }]}>
-        <SkeletonBox width={140} height={18} borderRadius={5} />
-        <SkeletonBox width={82} height={22} borderRadius={10} />
+      {/* 2. Sports Schedule section silhouette */}
+      <View style={[styles.sectionHeaderRow, { marginTop: 26 }]}>
+        <SkeletonBox width={136} height={16} borderRadius={8} />
+        <SkeletonBox width={74} height={14} borderRadius={7} />
       </View>
-      <SkeletonBox width="100%" height={118} borderRadius={18} />
-      <View style={styles.sideBySideSkeletonRow}>
-        <View style={styles.halfCardSkeleton}>
-          <SkeletonBox width={54} height={11} borderRadius={4} />
-          <SkeletonBox width="85%" height={14} borderRadius={4} style={{ marginTop: 12 }} />
-          <SkeletonBox width="75%" height={14} borderRadius={4} style={{ marginTop: 8 }} />
-          <SkeletonBox width={65} height={10} borderRadius={4} style={{ marginTop: 14 }} />
-        </View>
-        <View style={styles.halfCardSkeleton}>
-          <SkeletonBox width={54} height={11} borderRadius={4} />
-          <SkeletonBox width="85%" height={14} borderRadius={4} style={{ marginTop: 12 }} />
-          <SkeletonBox width="75%" height={14} borderRadius={4} style={{ marginTop: 8 }} />
-          <SkeletonBox width={65} height={10} borderRadius={4} style={{ marginTop: 14 }} />
-        </View>
+      <View style={styles.scheduleTopShell}>
+        <SkeletonBox width="100%" height={132} borderRadius={18} style={styles.outerSurfaceFill} />
+      </View>
+      <View style={styles.scheduleTwoUpRow}>
+        <SkeletonBox width="48.5%" height={134} borderRadius={16} style={styles.outerSurfaceFill} />
+        <SkeletonBox width="48.5%" height={134} borderRadius={16} style={styles.outerSurfaceFill} />
       </View>
 
-      {/* 3. Popular Teams */}
-      <View style={[styles.sectionHeaderSkeleton, { marginTop: 26 }]}>
-        <SkeletonBox width={125} height={18} borderRadius={5} />
-        <SkeletonBox width={52} height={14} borderRadius={4} />
+      {/* 3. Popular Teams row silhouette */}
+      <View style={[styles.sectionHeaderRow, { marginTop: 26 }]}>
+        <SkeletonBox width={130} height={16} borderRadius={8} />
+        <SkeletonBox width={46} height={12} borderRadius={6} />
       </View>
-      <View style={styles.horizontalRowSkeleton}>
-        {[1, 2, 3, 4].map(idx => (
-          <View key={idx} style={styles.popularTeamCardSkeleton}>
-            <SkeletonCircle size={52} />
-            <View style={{ width: '100%', alignItems: 'center' }}>
-              <SkeletonBox width={84} height={12} borderRadius={4} />
-              <SkeletonBox width={56} height={10} borderRadius={4} style={{ marginTop: 5 }} />
+      <View style={styles.horizontalRow}>
+        {[0, 1, 2].map(idx => (
+          <View key={idx} style={styles.popularTeamOuterShell}>
+            <SkeletonBox width="100%" height={136} borderRadius={20} style={styles.outerSurfaceFill} />
+            <View style={styles.subtleBottomHintCompactWrap}>
+              <SkeletonBox width="64%" height={10} borderRadius={5} style={styles.subtleHintBar} />
             </View>
           </View>
         ))}
       </View>
-
-      {/* 4. Upcoming Highlights */}
-      <View style={[styles.sectionHeaderSkeleton, { marginTop: 26 }]}>
-        <SkeletonBox width={165} height={18} borderRadius={5} />
-        <SkeletonBox width={52} height={14} borderRadius={4} />
-      </View>
-      <MatchCardSkeleton />
-      <MatchCardSkeleton />
     </View>
   </SkeletonPulseGroup>
 );
 
-/**
- * Lightweight targeted skeleton for the live schedule/highlights tail when competitions & teams
- * are already visible immediately.
- */
 export const ScheduleSectionSkeleton: React.FC = () => (
   <SkeletonPulseGroup>
-    <View style={styles.sectionTailContainer}>
-      <View style={[styles.sectionHeaderSkeleton, { marginTop: 24 }]}>
-        <SkeletonBox width={140} height={18} borderRadius={5} />
-        <SkeletonBox width={82} height={22} borderRadius={10} />
+    <View style={styles.scheduleSectionContainer}>
+      <View style={styles.sectionHeaderRow}>
+        <SkeletonBox width={136} height={16} borderRadius={8} />
+        <SkeletonBox width={74} height={14} borderRadius={7} />
       </View>
-      <SkeletonBox width="100%" height={112} borderRadius={18} />
+      <SkeletonBox width="100%" height={132} borderRadius={18} style={styles.outerSurfaceFill} />
+      <View style={styles.scheduleTwoUpRow}>
+        <SkeletonBox width="48.5%" height={134} borderRadius={16} style={styles.outerSurfaceFill} />
+        <SkeletonBox width="48.5%" height={134} borderRadius={16} style={styles.outerSurfaceFill} />
+      </View>
+      <SkeletonBox
+        width="100%"
+        height={110}
+        borderRadius={16}
+        style={[styles.outerSurfaceFill, { marginTop: 10 }]}
+      />
     </View>
   </SkeletonPulseGroup>
 );
 
-/**
- * Tab-aware Saved screen skeleton matching match cards or saved entity rows cleanly.
- */
-export const SavedSkeleton: React.FC<{ tab: 'matches' | 'teams' | 'competitions' }> = ({
-  tab,
-}) => (
+export const SavedSkeleton: React.FC<{ tab: 'matches' | 'teams' | 'competitions' }> = ({ tab }) => (
   <SkeletonPulseGroup>
-    <View style={styles.savedSkeletonContainer}>
+    <View style={styles.savedContainer}>
       {tab === 'matches' ? (
-        <>
-          <MatchCardSkeleton />
-          <MatchCardSkeleton />
-          <MatchCardSkeleton />
-        </>
+        [0, 1, 2].map(idx => <MatchCardSkeleton key={idx} variant="full" />)
       ) : (
-        [1, 2, 3, 4].map(idx => (
-          <View key={idx} style={styles.savedRowSkeleton}>
-            <SkeletonCircle size={44} />
-            <View style={styles.savedRowInfo}>
-              <SkeletonBox width="62%" height={14} borderRadius={4} />
-              <SkeletonBox width="45%" height={11} borderRadius={4} style={{ marginTop: 6 }} />
-              <SkeletonBox width="35%" height={10} borderRadius={4} style={{ marginTop: 5 }} />
-            </View>
-            <SkeletonBox width={76} height={28} borderRadius={10} />
-          </View>
+        [0, 1, 2, 3].map(idx => (
+          <SkeletonBox
+            key={idx}
+            width="100%"
+            height={70}
+            borderRadius={18}
+            style={[styles.outerSurfaceFill, { marginBottom: 10 }]}
+          />
         ))
       )}
     </View>
   </SkeletonPulseGroup>
 );
 
+export const CompetitionOverviewSkeleton: React.FC = () => (
+  <SkeletonPulseGroup>
+    <MatchCardSkeleton variant="full" style={{ marginBottom: 0 }} />
+  </SkeletonPulseGroup>
+);
+
+export const TeamOverviewSkeleton: React.FC = () => (
+  <SkeletonPulseGroup>
+    <View style={styles.stackGap}>
+      <SkeletonBox width="100%" height={92} borderRadius={16} style={styles.outerSurfaceFill} />
+      <SkeletonBox width="100%" height={124} borderRadius={16} style={styles.outerSurfaceFill} />
+    </View>
+  </SkeletonPulseGroup>
+);
+
+export const FixturesListSkeleton: React.FC<{ count?: number }> = ({ count = 4 }) => (
+  <SkeletonPulseGroup>
+    <View style={styles.stackGap}>
+      {Array.from({ length: count }).map((_, idx) => (
+        <SkeletonBox
+          key={idx}
+          width="100%"
+          height={68}
+          borderRadius={14}
+          style={styles.outerSurfaceFill}
+        />
+      ))}
+    </View>
+  </SkeletonPulseGroup>
+);
+
 const styles = StyleSheet.create({
   skeletonBase: {
-    backgroundColor: 'rgba(255, 255, 255, 0.11)',
+    backgroundColor: '#211B36',
   },
-  cardContainer: {
-    backgroundColor: '#161522',
-    borderRadius: 16,
-    padding: 16,
+  outerSurfaceFill: {
+    backgroundColor: '#1B162E',
+  },
+  outerCardShell: {
+    backgroundColor: '#151123',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  matchCarouselShell: {
+    width: 250,
+    height: 160,
+    borderRadius: 18,
+    marginRight: 14,
+  },
+  matchGridShell: {
+    width: '100%',
+    height: 165,
+    borderRadius: 18,
+  },
+  matchFullShell: {
+    width: '100%',
+    height: 160,
+    borderRadius: 18,
     marginBottom: 12,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
+  subtleBottomHintWrap: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    bottom: 14,
   },
-  teamsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
+  subtleBottomHintCompactWrap: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 12,
   },
-  teamCol: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  scoreCol: {
-    alignItems: 'center',
-    paddingHorizontal: 12,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 14,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+  subtleHintBar: {
+    backgroundColor: '#2A2246',
   },
   detailsContainer: {
-    padding: 16,
+    paddingBottom: 24,
   },
-  headerBlock: {
-    backgroundColor: '#161522',
-    borderRadius: 20,
-    padding: 20,
-    alignItems: 'center',
-    marginBottom: 16,
+  detailsCapsuleShell: {
+    backgroundColor: '#1B162E',
+    marginTop: 10,
+    alignSelf: 'center',
+    width: '92%',
   },
-  tabsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 16,
+  detailsOverviewShell: {
+    backgroundColor: '#1B162E',
+    marginTop: 14,
+    alignSelf: 'center',
+    width: '92%',
   },
-  pitchSkeleton: {
-    marginTop: 8,
-  },
-  discoverSkeletonContainer: {
+  discoverContainer: {
     paddingHorizontal: 20,
     paddingTop: 22,
     paddingBottom: 24,
   },
-  sectionTailContainer: {
+  scheduleSectionContainer: {
     paddingHorizontal: 20,
+    marginTop: 26,
   },
-  sectionHeaderSkeleton: {
+  sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 14,
   },
-  horizontalRowSkeleton: {
+  horizontalRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     overflow: 'hidden',
   },
-  exploreCardSkeleton: {
+  exploreOuterShell: {
     width: 156,
     height: 120,
-    backgroundColor: '#161522',
     borderRadius: 18,
-    padding: 12,
-    justifyContent: 'space-between',
+    backgroundColor: '#151123',
+    overflow: 'hidden',
+    position: 'relative',
   },
-  exploreTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sideBySideSkeletonRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 12,
-  },
-  halfCardSkeleton: {
-    flex: 1,
-    height: 112,
-    backgroundColor: '#161522',
-    borderRadius: 16,
-    padding: 14,
-  },
-  popularTeamCardSkeleton: {
+  popularTeamOuterShell: {
     width: 120,
     height: 136,
-    backgroundColor: '#161522',
     borderRadius: 20,
-    padding: 12,
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    backgroundColor: '#151123',
+    overflow: 'hidden',
+    position: 'relative',
   },
-  savedSkeletonContainer: {
+  scheduleTopShell: {
+    width: '100%',
+    height: 132,
+  },
+  scheduleTwoUpRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 10,
+  },
+  savedContainer: {
     gap: 4,
   },
-  savedRowSkeleton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#161522',
-    borderRadius: 18,
-    padding: 14,
-    marginBottom: 10,
-  },
-  savedRowInfo: {
-    flex: 1,
-    marginHorizontal: 14,
+  stackGap: {
+    gap: 10,
   },
 });

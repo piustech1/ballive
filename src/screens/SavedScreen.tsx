@@ -121,7 +121,9 @@ export const SavedScreen: React.FC<SavedScreenProps> = React.memo(({
   }, [onNavigateToDiscover, switchTab]);
 
   const isMatchesLoading = activeTab === 'matches' && !isSavedReady && savedMatches.length === 0;
-  const isFollowsLoading = activeTab !== 'matches' && !isProfileReady;
+  const isFollowsLoading =
+    (activeTab === 'teams' && !isProfileReady && followedTeams.length === 0) ||
+    (activeTab === 'competitions' && !isProfileReady && followedCompetitions.length === 0);
 
   const renderSavedMatch: ListRenderItem<DiscoverMatchup> = useCallback(
     ({ item: matchup }) => (

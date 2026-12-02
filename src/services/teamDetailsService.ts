@@ -208,6 +208,15 @@ class TeamDetailsService {
     }
   }
 
+  public getCachedTeamDetails(team: PopularTeam): TeamDetailsPayload | null {
+    const cacheKey = `${team.id}_${team.name.toLowerCase().trim()}`;
+    const cached = this.detailsCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < this.CACHE_TTL) {
+      return cached.data;
+    }
+    return null;
+  }
+
   public async getTeamDetails(team: PopularTeam, forceRefresh = false): Promise<TeamDetailsPayload> {
     const cacheKey = `${team.id}_${team.name.toLowerCase().trim()}`;
     const cached = this.detailsCache.get(cacheKey);

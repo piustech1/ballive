@@ -13,12 +13,17 @@ import Colors from '../../theme/colors';
 import { LiveMatch } from '../../constants/mockData';
 import { LiveMatchCard } from './LiveMatchCard';
 
-import { MatchCardSkeleton } from '../../components/common/SkeletonLoader';
+import {
+  MatchCardSkeleton,
+  SkeletonPulseGroup,
+} from '../../components/common/SkeletonLoader';
 import { AppEmptyState } from '../../components/common/AppEmptyState';
 
 interface LiveStreamsSectionProps {
   matches: LiveMatch[];
   isLoading?: boolean;
+  hasError?: boolean;
+  onRetry?: () => void;
   title?: string;
   hasActiveFilter?: boolean;
   onResetFilters?: () => void;
@@ -29,6 +34,8 @@ interface LiveStreamsSectionProps {
 export const LiveStreamsSection: React.FC<LiveStreamsSectionProps> = React.memo(({
   matches,
   isLoading = false,
+  hasError = false,
+  onRetry,
   title = 'Live & Upcoming streams',
   hasActiveFilter = false,
   onResetFilters,
@@ -69,7 +76,24 @@ export const LiveStreamsSection: React.FC<LiveStreamsSectionProps> = React.memo(
       </View>
 
       {/* ── VIRTUALIZED HORIZONTAL LIVE & UPCOMING CAROUSEL ── */}
-      {!isLoading && carouselMatches.length === 0 ? (
+      {isLoading && carouselMatches.length === 0 ? (
+        <SkeletonPulseGroup>
+          <View style={[styles.scrollContent, styles.skeletonRow]}>
+            <MatchCardSkeleton variant="carousel" />
+            <MatchCardSkeleton variant="carousel" />
+          </View>
+        </SkeletonPulseGroup>
+      ) : hasError && carouselMatches.length === 0 ? (
+        <AppEmptyState
+          variant="streams"
+          compact
+          title="Unable to load matches"
+          subtitle="Check your connection and try refreshing the live feed."
+          actionLabel={onRetry ? 'Try again' : undefined}
+          ActionIcon={onRetry ? RotateCcw : undefined}
+          onAction={onRetry}
+        />
+      ) : !isLoading && carouselMatches.length === 0 ? (
         <AppEmptyState
           variant={hasActiveFilter ? 'search' : 'streams'}
           compact
@@ -83,15 +107,6 @@ export const LiveStreamsSection: React.FC<LiveStreamsSectionProps> = React.memo(
           ActionIcon={hasActiveFilter ? RotateCcw : undefined}
           onAction={hasActiveFilter && onResetFilters ? onResetFilters : undefined}
         />
-      ) : isLoading && carouselMatches.length === 0 ? (
-        <View style={[styles.scrollContent, styles.skeletonRow]}>
-          <View style={{ width: 280, marginRight: 12 }}>
-            <MatchCardSkeleton />
-          </View>
-          <View style={{ width: 280, marginRight: 12 }}>
-            <MatchCardSkeleton />
-          </View>
-        </View>
       ) : (
         <FlatList
           horizontal

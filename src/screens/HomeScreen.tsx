@@ -42,6 +42,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = React.memo(({ isFocused = t
       .filter(m => !hasMatchEnded(m) && streamingApiService.isActiveNonEndedMatch(m))
   );
   const [isLoading, setIsLoading] = useState(() => streamingApiService.getCachedLiveMatches().length === 0);
+  const [hasLoadError, setHasLoadError] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const loadRealMatches = useCallback(async (forceRefresh = false) => {
@@ -50,12 +51,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = React.memo(({ isFocused = t
       const active = fresh.filter(
         m => !hasMatchEnded(m) && streamingApiService.isActiveNonEndedMatch(m)
       );
+      setHasLoadError(false);
       setLiveMatches(active);
       if (active.length > 0) {
         startupPreloader.preloadMatches(active);
       }
     } catch {
-      // Keep existing matches on network error
+      setHasLoadError(true);
     } finally {
       setIsLoading(false);
     }
@@ -261,6 +263,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = React.memo(({ isFocused = t
         <LiveStreamsSection
           matches={displayedMatches}
           isLoading={isLoading}
+          hasError={hasLoadError}
+          onRetry={() => {
+            loadRealMatches(true);
+          }}
           hasActiveFilter={isFilterApplied}
           onResetFilters={handleResetFilters}
           onViewAllPress={handleViewAllLiveStreams}

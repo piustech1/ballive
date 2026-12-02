@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  ActivityIndicator,
   Animated,
   InteractionManager,
   ImageSourcePropType,
@@ -18,6 +17,7 @@ import {
   Hash,
   Award,
   Activity,
+  RotateCcw,
 } from 'lucide-react-native';
 import { ExtendedHeroHeader, HeroStickyTopBar } from '../components/common/ExtendedHeroHeader';
 import { SegmentedControl } from '../components/common/SegmentedControl';
@@ -26,6 +26,10 @@ import { InfoRowCard, InfoRowItem } from '../components/common/InfoRowCard';
 import { PopularTeam } from '../constants/discoverData';
 import { TeamCrest } from '../components/common/TeamCrest';
 import { AppEmptyState } from '../components/common/AppEmptyState';
+import {
+  TeamOverviewSkeleton,
+  FixturesListSkeleton,
+} from '../components/common/SkeletonLoader';
 import { useProfile } from '../hooks/useProfile';
 import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { findCompetitionById, navigateToMatch } from '../navigation/navHelpers';
@@ -41,41 +45,60 @@ export const TeamDetailsScreen: React.FC<TeamDetailsScreenProps> = ({ team }) =>
   const { navigate } = useAppNavigationActions();
   const { isTeamFollowed, toggleFollowTeam } = useProfile();
   const [activeTab, setActiveTab] = useState<'overview' | 'fixtures'>('overview');
-  const [details, setDetails] = useState<TeamDetailsPayload | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [details, setDetails] = useState<TeamDetailsPayload | null>(() =>
+    teamDetailsService.getCachedTeamDetails(team)
+  );
+  const [isLoading, setIsLoading] = useState(() => !teamDetailsService.getCachedTeamDetails(team));
+  const [hasError, setHasError] = useState(false);
   const scrollY = useRef(new Animated.Value(0)).current;
 
-  useEffect(() => {
-    let mounted = true;
-    setIsLoading(true);
-    const task = InteractionManager.runAfterInteractions(() => {
-      if (!mounted) return;
-      teamDetailsService
-        .getTeamDetails(team)
-        .then(res => {
-          if (mounted) {
-            setDetails(res);
-            const allFixtures = [...(res.liveAndUpcoming || []), ...(res.recentResults || [])];
-            teamEmblemService.preloadEmblems(
-              allFixtures.slice(0, 12).map(f => ({
-                teamId: f.opponentId,
-                teamName: f.opponentName,
-                crestUrl: f.opponentCrest,
-                priority: 1,
-              }))
-            );
-          }
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (mounted) setIsLoading(false);
-        });
-    });
-    return () => {
-      mounted = false;
-      task.cancel();
-    };
-  }, [team.id, team.name]);
+  const loadTeamDetails = useCallback(
+    (forceRefresh = false) => {
+      let mounted = true;
+      const cached = !forceRefresh ? teamDetailsService.getCachedTeamDetails(team) : null;
+      if (cached) {
+        setDetails(cached);
+        setIsLoading(false);
+      } else {
+        setIsLoading(true);
+      }
+
+      const task = InteractionManager.runAfterInteractions(() => {
+        if (!mounted) return;
+        teamDetailsService
+          .getTeamDetails(team, forceRefresh)
+          .then(res => {
+            if (mounted) {
+              setHasError(false);
+              setDetails(res);
+              const allFixtures = [...(res.liveAndUpcoming || []), ...(res.recentResults || [])];
+              teamEmblemService.preloadEmblems(
+                allFixtures.slice(0, 12).map(f => ({
+                  teamId: f.opponentId,
+                  teamName: f.opponentName,
+                  crestUrl: f.opponentCrest,
+                  priority: 1,
+                }))
+              );
+            }
+          })
+          .catch(() => {
+            if (mounted) setHasError(true);
+          })
+          .finally(() => {
+            if (mounted) setIsLoading(false);
+          });
+      });
+
+      return () => {
+        mounted = false;
+        task.cancel();
+      };
+    },
+    [team]
+  );
+
+  useEffect(() => loadTeamDetails(false), [loadTeamDetails]);
 
   const resolvedTeam = details?.resolvedTeam || team;
   const isFollowed = isTeamFollowed(resolvedTeam);
@@ -320,10 +343,7 @@ export const TeamDetailsScreen: React.FC<TeamDetailsScreenProps> = ({ team }) =>
         {activeTab === 'overview' && (
           <View style={styles.tabSection}>
             {isLoading && recentForm.length === 0 && totalFixtures === 0 ? (
-              <View style={styles.loadingCard}>
-                <ActivityIndicator size="small" color="#7650F6" />
-                <Text style={styles.loadingText}>Loading live team profile & schedule...</Text>
-              </View>
+              <TeamOverviewSkeleton />
             ) : null}
 
             {/* Recent Form (Solid Opaque State Badges) */}
@@ -462,10 +482,19 @@ export const TeamDetailsScreen: React.FC<TeamDetailsScreenProps> = ({ team }) =>
         {activeTab === 'fixtures' && (
           <View style={styles.tabSection}>
             {isLoading && totalFixtures === 0 ? (
-              <View style={styles.loadingCard}>
-                <ActivityIndicator size="small" color="#7952FC" />
-                <Text style={styles.loadingText}>Fetching fixtures & results...</Text>
-              </View>
+              <FixturesListSkeleton count={4} />
+            ) : hasError && totalFixtures === 0 ? (
+              <AppEmptyState
+                variant="schedule"
+                compact
+                title="Unable to load fixtures"
+                subtitle={`Could not load schedule entries for ${resolvedTeam.name} right now.`}
+                actionLabel="Retry"
+                ActionIcon={RotateCcw}
+                onAction={() => {
+                  loadTeamDetails(true);
+                }}
+              />
             ) : totalFixtures === 0 ? (
               <AppEmptyState
                 variant="schedule"
@@ -692,20 +721,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#B8B0CF',
-  },
-  loadingCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#161224',
-    borderRadius: 16,
-    paddingVertical: 22,
-    gap: 10,
-  },
-  loadingText: {
-    fontSize: 13,
-    color: '#A098B5',
-    fontWeight: '600',
   },
 });
 

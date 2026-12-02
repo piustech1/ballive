@@ -1,7 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, Platform, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import { BarChart3 } from 'lucide-react-native';
 import { TeamCrest } from '../common/TeamCrest';
+import { SkeletonBox } from '../common/SkeletonLoader';
 import { getMatchupColors } from '../../utils/teamColorResolver';
 import { getTeamAbbreviation } from '../../utils/teamAbbreviationResolver';
 import { WinProbabilityResult } from '../../services/winProbabilityService';
@@ -76,10 +77,12 @@ export const WinProbabilityBar: React.FC<WinProbabilityBarProps> = React.memo(({
       )}
 
       {isLoading ? (
-        <View style={[styles.loadingContainer, minimal && styles.minimalBarHeight]}>
-          <ActivityIndicator size="small" color="#A58BFC" />
-          <Text style={styles.loadingText}>Calculating match probability...</Text>
-        </View>
+        <SkeletonBox
+          width="100%"
+          height={minimal ? 42 : 44}
+          borderRadius={minimal ? 10 : 8}
+          style={{ backgroundColor: '#1B162E' }}
+        />
       ) : isAvailable ? (
         <View style={minimal ? undefined : styles.barOuterWrapper}>
           <View style={[styles.barContainer, minimal && styles.barContainerMinimal]}>
@@ -244,10 +247,6 @@ const styles = StyleSheet.create({
     height: 42,
     borderRadius: 10,
   },
-  minimalBarHeight: {
-    height: 42,
-    borderRadius: 10,
-  },
   segment: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -291,20 +290,6 @@ const styles = StyleSheet.create({
   },
   awaySegmentText: {
     textAlign: 'right',
-  },
-  loadingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 44,
-    backgroundColor: '#181424',
-    borderRadius: 8,
-    gap: 8,
-  },
-  loadingText: {
-    fontSize: 12,
-    color: '#A098B5',
-    fontWeight: '500',
   },
   unavailableContainer: {
     height: 44,
