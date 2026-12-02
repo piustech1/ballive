@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag name (e.g. v2.8.17)'
+        description: 'Release tag name (e.g. v2.8.18)'
         required: false
-        default: 'v2.8.17'
+        default: 'v2.8.18'
   release:
     types: [published]
 
@@ -83,14 +83,15 @@ jobs:
       - name: 🚀 Publish BALLIVE.apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.17') }}
-          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.17' }} — Asset Separation, Competition Header Fix & Performance Upgrade"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.8.18') }}
+          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.8.18' }} — Splash Screen, Looping Video Onboarding, Finished Score Capsule & Skeleton Redesign"
           body: |
-            ## 🚀 BALLIVE v2.8.17 — Asset Separation Restoration, Category Header Framing Fix & Application Responsiveness
+            ## 🚀 BALLIVE v2.8.18 — Branded Splash, Video Onboarding, Finished Match Score Capsule & Skeleton Loader Redesign
 
-            - 🖼️ **Match Fallback & League Asset Separation**: Restored original league-specific match fallback thumbnails ([`matchFallbackAssets.ts`](src/constants/matchFallbackAssets.ts) & [`thumbnailBackgroundResolver.ts`](src/utils/thumbnailBackgroundResolver.ts), including `scottish_premiership.jpg`) while restricting official League Assets strictly to Home Category tiles and Competition pages ([`competitionAssets.ts`](src/constants/competitionAssets.ts), [`teamHeroResolver.ts`](src/utils/teamHeroResolver.ts)).
-            - 🎨 **Competition Header Aspect-Ratio Fix**: Fixed missing image container dimensions causing ~4x corner/face zoom on [`CategoryMatchesScreen`](src/screens/CategoryMatchesScreen.tsx) and [`ExtendedHeroHeader`](src/components/common/ExtendedHeroHeader.tsx), preserving full brand composition and proportional aspect ratios across all 40 categories.
-            - ⚡ **Application-Wide Responsiveness**: Isolated persistent tab trees in [`App.tsx`](App.tsx), memoized [`convertLiveMatchToMatchup`](src/services/streamingApiService.ts), replaced global 27-league ESPN scans with targeted/cached lookup in [`sportsApiService.ts`](src/services/sportsApiService.ts), deferred heavy mount work, added duplicate-tap guards, and virtualized remaining list screens with `FlatList` + `resizeMethod="resize"`.
+            - 🎨 **Branded Splash Screen ([`BrandedSplashScreen.tsx`](src/components/common/BrandedSplashScreen.tsx))**: Full-bleed edge-to-edge athletic background photography behind the transparent Android status bar, cropped genuine `ballive` PNG wordmark ([`BalliveWordmark.tsx`](src/components/common/BalliveWordmark.tsx)), minimal horizontal football-on-track loading bar, and ~2-second launch beat.
+            - 🎬 **Two-Step Looping Video Onboarding ([`OnboardingScreen.tsx`](src/screens/OnboardingScreen.tsx))**: Seamless muted autoplay MP4 background video via `expo-video` (`cover`, zero native controls), Step 1 (*Watch Every Match Live*) & Step 2 (*Never Miss a Kickoff*), top-bar `Skip` / Back navigation, 2-step progress indicator, Android `BackHandler` integration, and persistent first-launch gating ([`OnboardingStorage`](src/services/onboardingStorage.ts) in [`App.tsx`](App.tsx)).
+            - 🏆 **Finished Match Score Capsule ([`MatchDetailsScreen.tsx`](src/screens/MatchDetailsScreen.tsx))**: Replaced the stacked finished-match box and redundant footer row with a single-line dark glassmorphic pill capsule showing team crests, team names, score, and subtle `FT`/`FINAL` tag, alongside top-right bookmarking.
+            - ⚡ **Outer-Container Skeleton Loader Redesign ([`SkeletonLoader.tsx`](src/components/common/SkeletonLoader.tsx))**: Replaced noisy nested skeletons and `ActivityIndicator` spinners across Home, Discover, Saved, Category Matches, All Live Streams, Team Details, Competition Details, and Win Probability with restrained outer card silhouettes, cache-aware display, and retryable error states.
 
             ### 📱 Download & Install
             1. Download `BALLIVE.apk` below directly to your Android device.
@@ -99,8 +100,8 @@ jobs:
             ### 🔍 Build Information
             - **Application Name**: BALLIVE
             - **Application ID**: `com.piustech.ballive`
-            - **Version**: 2.8.17
-            - **Version Code**: 72
+            - **Version**: 2.8.18
+            - **Version Code**: 73
             - **Target Android Version**: Android 14 (API 34)
             - **Compile SDK**: Android 15 (API 35)
             - **Architecture**: Universal (arm64-v8a, armeabi-v7a, x86, x86_64)
