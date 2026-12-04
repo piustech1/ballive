@@ -33,6 +33,8 @@ import { popularTeamsService } from './src/services/popularTeamsService';
 import { BrandedSplashScreen } from './src/components/common/BrandedSplashScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { OnboardingStorage } from './src/services/onboardingStorage';
+import { AuthScreen } from './src/screens/AuthScreen';
+import { subscribeToAuthState } from './src/services/authService';
 
 interface PersistentTabsLayerProps {
   activeTab: TabDestination;
@@ -144,6 +146,7 @@ const AppContent: React.FC = () => {
         : 'required'
       : 'checking')
   );
+  const [authGate, setAuthGate] = React.useState<'checking' | 'required' | 'authenticated'>('checking');
 
   React.useEffect(() => {
     let isMounted = true;
@@ -167,6 +170,14 @@ const AppContent: React.FC = () => {
           setOnboardingGate('completed');
         }
       });
+
+    // Session restoration: separate from onboarding completion so a returning
+    // logged-out user lands on Login, not back through onboarding.
+    const unsubscribeAuth = subscribeToAuthState(user => {
+      if (isMounted) {
+        setAuthGate(user ? 'authenticated' : 'required');
+      }
+    });
 
     const tasks: Array<Promise<unknown>> = [
       onboardingTask,
@@ -206,6 +217,7 @@ const AppContent: React.FC = () => {
             : 'required'
           : prev
       );
+      setAuthGate(prev => (prev === 'checking' ? 'required' : prev));
       setStartupProgress(1);
       setIsStartupReady(true);
     }, 2100);
@@ -220,11 +232,13 @@ const AppContent: React.FC = () => {
             : 'required'
           : prev
       );
+      setAuthGate(prev => (prev === 'checking' ? 'required' : prev));
       setShowSplash(false);
     }, 3600);
 
     return () => {
       isMounted = false;
+      unsubscribeAuth();
       clearTimeout(readyFailsafe);
       clearTimeout(unmountFailsafe);
     };
@@ -255,12 +269,15 @@ const AppContent: React.FC = () => {
   }, [switchTab]);
 
   const isMainRoute = currentRoute.name === 'Main';
-  const showMainApp = onboardingGate === 'completed';
+  const showMainApp = onboardingGate === 'completed' && authGate === 'authenticated';
+  const showAuthScreen = onboardingGate === 'completed' && authGate === 'required';
 
   return (
     <View style={isFullscreen && showMainApp ? styles.fullscreenRootContainer : styles.rootContainer}>
       {onboardingGate === 'required' ? (
         <OnboardingScreen onComplete={handleCompleteOnboarding} />
+      ) : showAuthScreen ? (
+        <AuthScreen />
       ) : showMainApp ? (
         <>
           {/* Screen View */}
@@ -293,7 +310,7 @@ const AppContent: React.FC = () => {
       {showSplash && (
         <BrandedSplashScreen
           progress={startupProgress}
-          isReady={isStartupReady && onboardingGate !== 'checking'}
+          isReady={isStartupReady && onboardingGate !== 'checking' && authGate !== 'checking'}
           onComplete={() => setShowSplash(false)}
         />
       )}

@@ -32,6 +32,8 @@ import { AvatarPickerModal } from '../features/profile/modals/AvatarPickerModal'
 import { FollowedTeamsModal } from '../features/profile/modals/FollowedTeamsModal';
 import { FollowedLeaguesModal } from '../features/profile/modals/FollowedLeaguesModal';
 import { MatchRemindersModal } from '../features/profile/modals/MatchRemindersModal';
+import { LogOut } from 'lucide-react-native';
+import { logout } from '../services/authService';
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -237,6 +239,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = React.memo(({ isFocus
                   onPress={() => navigate({ name: 'Notifications' })}
                 />
               </View>
+            </View>
+
+            {/* ── ACCOUNT SECTION ── */}
+            <View style={{ gap: layout.labelGap }}>
+              <Text style={styles.sectionHeader}>ACCOUNT</Text>
+              <ProfileSectionRow
+                renderIcon={() => <LogOut size={19} color="#FF8A8A" strokeWidth={2} />}
+                label="Log Out"
+                paddingVertical={layout.rowPaddingV}
+                standalone
+                onPress={() => logout().catch(() => {})}
+              />
             </View>
 
             {/* ── JOIN OUR COMMUNITY SECTION ── */}
