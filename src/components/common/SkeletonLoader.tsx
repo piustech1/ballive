@@ -247,22 +247,33 @@ export const ScheduleSectionSkeleton: React.FC = () => (
   </SkeletonPulseGroup>
 );
 
-export const SavedSkeleton: React.FC<{ tab: 'matches' | 'teams' | 'competitions' }> = ({ tab }) => (
+/**
+ * News screen skeleton: a large outer featured-image shell, compact category-pill
+ * shells, and a handful of square-thumb + two-line rows — outer structure only,
+ * no per-word text placeholders.
+ */
+export const NewsSkeleton: React.FC = () => (
   <SkeletonPulseGroup>
-    <View style={styles.savedContainer}>
-      {tab === 'matches' ? (
-        [0, 1, 2].map(idx => <MatchCardSkeleton key={idx} variant="full" />)
-      ) : (
-        [0, 1, 2, 3].map(idx => (
-          <SkeletonBox
-            key={idx}
-            width="100%"
-            height={70}
-            borderRadius={18}
-            style={[styles.outerSurfaceFill, { marginBottom: 10 }]}
-          />
-        ))
-      )}
+    <View>
+      <SkeletonBox width="100%" height={380} borderRadius={0} />
+
+      <View style={styles.newsCategoryRow}>
+        {[72, 92, 84, 68, 78].map((w, idx) => (
+          <SkeletonBox key={idx} width={w} height={32} borderRadius={10} />
+        ))}
+      </View>
+
+      <View style={styles.newsFeedList}>
+        {[0, 1, 2, 3, 4].map(idx => (
+          <View key={idx} style={styles.newsRowShell}>
+            <SkeletonBox width={64} height={64} borderRadius={12} />
+            <View style={styles.newsRowTextColumn}>
+              <SkeletonBox width="88%" height={13} borderRadius={6} />
+              <SkeletonBox width="60%" height={11} borderRadius={6} />
+            </View>
+          </View>
+        ))}
+      </View>
     </View>
   </SkeletonPulseGroup>
 );
@@ -403,8 +414,25 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 10,
   },
-  savedContainer: {
-    gap: 4,
+  newsCategoryRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+  },
+  newsRowShell: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+  },
+  newsRowTextColumn: {
+    flex: 1,
+    justifyContent: 'center',
+    gap: 7,
+  },
+  newsFeedList: {
+    paddingBottom: 8,
   },
   stackGap: {
     gap: 10,

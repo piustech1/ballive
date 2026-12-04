@@ -91,8 +91,8 @@ android {
         applicationId 'com.piustech.ballive'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 74
-        versionName "2.9.0"
+        versionCode 75
+        versionName "2.10.0"
     }
     signingConfigs {
         debug {

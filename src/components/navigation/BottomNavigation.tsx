@@ -10,12 +10,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Home,
   Compass,
-  Heart,
+  Newspaper,
   User,
 } from 'lucide-react-native';
 import Colors from '../../theme/colors';
 
-export type TabDestination = 'Home' | 'Discover' | 'Saved' | 'Profile';
+export type TabDestination = 'Home' | 'Discover' | 'News' | 'Profile';
 
 interface BottomNavigationProps {
   activeTab: TabDestination;
@@ -31,7 +31,7 @@ interface NavItemConfig {
 const NAV_ITEMS: NavItemConfig[] = [
   { key: 'Home', label: 'Home', icon: Home },
   { key: 'Discover', label: 'Discover', icon: Compass },
-  { key: 'Saved', label: 'Saved', icon: Heart },
+  { key: 'News', label: 'News', icon: Newspaper },
   { key: 'Profile', label: 'Profile', icon: User },
 ];
 

@@ -15,7 +15,7 @@ import {
   Trophy,
   Globe,
   Shield,
-  Bookmark,
+  Newspaper,
   BellRing,
   Bell,
 } from 'lucide-react-native';
@@ -78,11 +78,11 @@ export const QuickAccessLauncher: React.FC<QuickAccessLauncherProps> = ({
       action: () => navigate({ name: 'AllTeams' }),
     },
     {
-      id: 'saved',
-      label: 'Saved',
-      icon: Bookmark,
+      id: 'news',
+      label: 'News',
+      icon: Newspaper,
       color: '#10B981',
-      action: () => switchTab('Saved'),
+      action: () => switchTab('News'),
     },
     {
       id: 'reminders',

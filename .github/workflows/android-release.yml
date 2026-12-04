@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag name (e.g. v2.9.0)'
+        description: 'Release tag name (e.g. v2.10.0)'
         required: false
-        default: 'v2.9.0'
+        default: 'v2.10.0'
   release:
     types: [published]
 
@@ -83,14 +83,14 @@ jobs:
       - name: 🚀 Publish BALLIVE.apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.9.0') }}
-          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.9.0' }} — Firebase Login & Sign Up"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.10.0') }}
+          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.10.0' }} — News & Highlights Tab"
           body: |
-            ## 🚀 BALLIVE v2.9.0 — Premium Login & Sign Up, Backed by Real Firebase Authentication
+            ## 🚀 BALLIVE v2.10.0 — News Replaces Saved, New Premium News Feed
 
-            - 🔐 **Real Email/Password Authentication ([`authService.ts`](src/services/authService.ts), [`firebase.ts`](src/config/firebase.ts))**: Firebase Auth with persisted sessions, Login by username *or* email (resolved via Realtime Database), duplicate-safe Sign Up (username + email), password reset, and friendly error handling — no mocked or simulated auth.
-            - 🎬 **Immersive Auth Screens ([`AuthScreen.tsx`](src/screens/AuthScreen.tsx), [`AuthVideoBackdrop.tsx`](src/components/common/AuthVideoBackdrop.tsx))**: Login and Sign Up share the exact same looping onboarding stadium video as a single mounted player (never reloaded switching between them), glass-inspired inputs with password visibility toggle, and a premium accent CTA with loading/disabled states.
-            - 🧭 **Complete Navigation Gate ([`App.tsx`](App.tsx))**: New `authGate`, mirroring the existing onboarding gate — first-time users see Splash → Onboarding → Login; returning logged-out users go straight to Login; authenticated users restore straight to Home. Logging out (new row in [`ProfileScreen.tsx`](src/screens/ProfileScreen.tsx)) returns cleanly to Login.
+            - 📰 **New News Tab ([`NewsScreen.tsx`](src/screens/NewsScreen.tsx))**: The Saved tab is retired and replaced by News in the same bottom-navigation position. Full-bleed dynamic featured story extending behind the status bar ([`NewsFeaturedHeader.tsx`](src/components/common/NewsFeaturedHeader.tsx), reusing the existing `FrostedBottomFade`), solid-color sport category filters ([`NewsCategoryFilterRow.tsx`](src/components/common/NewsCategoryFilterRow.tsx)), and a compact vertical "Latest" feed with no detail-page navigation — the full update reads directly from the list ([`NewsFeedRow.tsx`](src/components/common/NewsFeedRow.tsx)).
+            - 🗂️ **API-Ready Data Layer ([`newsService.ts`](src/services/newsService.ts), [`useNews.ts`](src/hooks/useNews.ts))**: Cursor-based pagination, per-category caching, and stale-request cancellation on filter change — currently backed by mock fixtures ([`newsData.ts`](src/constants/newsData.ts)) since no news/highlights backend exists yet, shaped so a real API swaps in without touching the UI.
+            - 🧹 **Clean Removal**: The Saved tab's screen and UI are fully retired; match bookmarking elsewhere in the app (Home/Discover/Match Details) is untouched since it never depended on the Saved tab itself.
 
             ### 📱 Download & Install
             1. Download `BALLIVE.apk` below directly to your Android device.
@@ -99,8 +99,8 @@ jobs:
             ### 🔍 Build Information
             - **Application Name**: BALLIVE
             - **Application ID**: `com.piustech.ballive`
-            - **Version**: 2.9.0
-            - **Version Code**: 74
+            - **Version**: 2.10.0
+            - **Version Code**: 75
             - **Target Android Version**: Android 14 (API 34)
             - **Compile SDK**: Android 15 (API 35)
             - **Architecture**: Universal (arm64-v8a, armeabi-v7a, x86, x86_64)

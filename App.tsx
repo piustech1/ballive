@@ -5,7 +5,7 @@ import Colors from './src/theme/colors';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { DiscoverScreen } from './src/screens/DiscoverScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
-import { SavedScreen } from './src/screens/SavedScreen';
+import { NewsScreen } from './src/screens/NewsScreen';
 import { MatchDetailsScreen } from './src/screens/MatchDetailsScreen';
 import { TeamDetailsScreen } from './src/screens/TeamDetailsScreen';
 import { CompetitionDetailsScreen } from './src/screens/CompetitionDetailsScreen';
@@ -40,11 +40,10 @@ interface PersistentTabsLayerProps {
   activeTab: TabDestination;
   isMainRoute: boolean;
   visitedTabs: Record<TabDestination, boolean>;
-  onNavigateToDiscover: () => void;
 }
 
 const PersistentTabsLayer: React.FC<PersistentTabsLayerProps> = React.memo(
-  ({ activeTab, isMainRoute, visitedTabs, onNavigateToDiscover }) => {
+  ({ activeTab, isMainRoute, visitedTabs }) => {
     const shouldRenderTab = (tab: TabDestination) => visitedTabs[tab] || activeTab === tab;
 
     return (
@@ -59,12 +58,9 @@ const PersistentTabsLayer: React.FC<PersistentTabsLayerProps> = React.memo(
             <DiscoverScreen isFocused={isMainRoute && activeTab === 'Discover'} />
           )}
         </View>
-        <View style={[styles.tabPane, activeTab === 'Saved' ? styles.visiblePane : styles.hiddenPane]}>
-          {shouldRenderTab('Saved') && (
-            <SavedScreen
-              isFocused={isMainRoute && activeTab === 'Saved'}
-              onNavigateToDiscover={onNavigateToDiscover}
-            />
+        <View style={[styles.tabPane, activeTab === 'News' ? styles.visiblePane : styles.hiddenPane]}>
+          {shouldRenderTab('News') && (
+            <NewsScreen isFocused={isMainRoute && activeTab === 'News'} />
           )}
         </View>
         <View style={[styles.tabPane, activeTab === 'Profile' ? styles.visiblePane : styles.hiddenPane]}>
@@ -248,7 +244,7 @@ const AppContent: React.FC = () => {
   const [visitedTabs, setVisitedTabs] = React.useState<Record<TabDestination, boolean>>({
     Home: true,
     Discover: false,
-    Saved: false,
+    News: false,
     Profile: false,
   });
 
@@ -257,10 +253,6 @@ const AppContent: React.FC = () => {
       setVisitedTabs(prev => ({ ...prev, [activeTab]: true }));
     }
   }, [activeTab, visitedTabs]);
-
-  const handleNavigateToDiscover = React.useCallback(() => {
-    switchTab('Discover');
-  }, [switchTab]);
 
   const handleCompleteOnboarding = React.useCallback(() => {
     OnboardingStorage.markCompleted().catch(() => {});
@@ -287,7 +279,6 @@ const AppContent: React.FC = () => {
               activeTab={activeTab}
               isMainRoute={isMainRoute}
               visitedTabs={visitedTabs}
-              onNavigateToDiscover={handleNavigateToDiscover}
             />
 
             {/* Stack Detail Screen */}

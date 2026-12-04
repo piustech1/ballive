@@ -9,7 +9,8 @@ export type EmptyIllustrationVariant =
   | 'search'
   | 'schedule'
   | 'notifications'
-  | 'offline';
+  | 'offline'
+  | 'news';
 
 interface EmptyStateIllustrationProps {
   variant: EmptyIllustrationVariant;
@@ -132,6 +133,25 @@ export const EmptyStateIllustration: React.FC<EmptyStateIllustrationProps> = ({
             <Path d="M9 17v1a3 3 0 0 0 6 0v-1" />
             <Path d="M3 3l18 18" stroke="#7952FC" />
           </G>
+        </Svg>
+      );
+
+    case 'news':
+      return (
+        <Svg width={width} height={height} viewBox="0 0 132 98" fill="none">
+          <Rect x="20" y="16" width="92" height="66" rx="16" fill="#181426" />
+          <Rect x="34" y="28" width="64" height="42" rx="8" fill="#231B38" />
+          {/* Recolored Tabler newspaper vector */}
+          <G transform="translate(44, 36) scale(1.1)" stroke="#A58BFC" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+            <Path d="M16 6h3a1 1 0 0 1 1 1v11a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-15a1 1 0 0 1 1 -1h11z" />
+            <Path d="M8 8h4" stroke="#7952FC" />
+            <Path d="M8 12h4" />
+            <Path d="M8 16h4" />
+            <Path d="M16 8h.01" stroke="#7952FC" />
+            <Path d="M16 12h.01" />
+            <Path d="M16 16h.01" />
+          </G>
+          <Line x1="44" y1="78" x2="88" y2="78" stroke="#2F254A" strokeWidth="3.5" strokeLinecap="round" />
         </Svg>
       );
 
