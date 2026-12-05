@@ -20,6 +20,10 @@ export const API_CONFIG = {
   FOOTBALL_DATA_API_KEY: 'db6d452d5dce48c88a43efdd50756687',
   FOOTBALL_DATA_BASE_URL: 'https://api.football-data.org/v4',
 
+  // NewsAPI.org — real sports headlines for the News tab (Developer/free-tier key)
+  NEWS_API_KEY: 'dd185634ad5049a9a623deec25d6d563',
+  NEWS_API_BASE_URL: 'https://newsapi.org/v2',
+
   // CDN Live Events
   CDNLIVE_API: 'https://api.cdnlivetv.tv/api/v1/events/sports/?user=cdnlivetv&plan=free',
 

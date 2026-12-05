@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag name (e.g. v2.10.0)'
+        description: 'Release tag name (e.g. v2.11.0)'
         required: false
-        default: 'v2.10.0'
+        default: 'v2.11.0'
   release:
     types: [published]
 
@@ -83,14 +83,14 @@ jobs:
       - name: 🚀 Publish BALLIVE.apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.10.0') }}
-          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.10.0' }} — News & Highlights Tab"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.11.0') }}
+          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.11.0' }} — Real News Data (NewsAPI.org)"
           body: |
-            ## 🚀 BALLIVE v2.10.0 — News Replaces Saved, New Premium News Feed
+            ## 🚀 BALLIVE v2.11.0 — News Tab Now Backed by Real Headlines
 
-            - 📰 **New News Tab ([`NewsScreen.tsx`](src/screens/NewsScreen.tsx))**: The Saved tab is retired and replaced by News in the same bottom-navigation position. Full-bleed dynamic featured story extending behind the status bar ([`NewsFeaturedHeader.tsx`](src/components/common/NewsFeaturedHeader.tsx), reusing the existing `FrostedBottomFade`), solid-color sport category filters ([`NewsCategoryFilterRow.tsx`](src/components/common/NewsCategoryFilterRow.tsx)), and a compact vertical "Latest" feed with no detail-page navigation — the full update reads directly from the list ([`NewsFeedRow.tsx`](src/components/common/NewsFeedRow.tsx)).
-            - 🗂️ **API-Ready Data Layer ([`newsService.ts`](src/services/newsService.ts), [`useNews.ts`](src/hooks/useNews.ts))**: Cursor-based pagination, per-category caching, and stale-request cancellation on filter change — currently backed by mock fixtures ([`newsData.ts`](src/constants/newsData.ts)) since no news/highlights backend exists yet, shaped so a real API swaps in without touching the UI.
-            - 🧹 **Clean Removal**: The Saved tab's screen and UI are fully retired; match bookmarking elsewhere in the app (Home/Discover/Match Details) is untouched since it never depended on the Saved tab itself.
+            - 📡 **Live NewsAPI.org Integration ([`newsService.ts`](src/services/newsService.ts))**: The News tab's mock fixtures are replaced with real, current sports headlines. "All" and the featured story pull from NewsAPI's editorially-ranked `/v2/top-headlines`; the other 7 category filters (basketball, tennis, UFC, Formula 1, NFL, NHL, WWE) use tuned `/v2/everything` search queries since NewsAPI has no built-in per-sport categories. Real headline, image, source attribution and publish time per article.
+            - 🗃️ **Quota-Aware Caching**: A 5-minute in-memory cache per query protects the free-tier daily request quota, and the featured story reuses the same cached "All" page instead of issuing a second request every time the tab opens.
+            - 🧩 **Zero UI Changes Required**: `useNews.ts` and `NewsScreen.tsx` are untouched — only `newsService.ts`'s internals changed, exactly per the API-ready contract shipped in v2.10.0.
 
             ### 📱 Download & Install
             1. Download `BALLIVE.apk` below directly to your Android device.
@@ -99,8 +99,8 @@ jobs:
             ### 🔍 Build Information
             - **Application Name**: BALLIVE
             - **Application ID**: `com.piustech.ballive`
-            - **Version**: 2.10.0
-            - **Version Code**: 75
+            - **Version**: 2.11.0
+            - **Version Code**: 76
             - **Target Android Version**: Android 14 (API 34)
             - **Compile SDK**: Android 15 (API 35)
             - **Architecture**: Universal (arm64-v8a, armeabi-v7a, x86, x86_64)
