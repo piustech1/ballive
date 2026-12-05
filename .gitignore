@@ -5,6 +5,9 @@ dist/
 dist-ssr/
 *.local
 
+# Claude Code local permission overrides (personal, not project config)
+.claude/
+
 # Android build outputs & caches
 android/app/build/
 android/.gradle/

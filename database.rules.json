@@ -1,0 +1,36 @@
+{
+  "rules": {
+    "usernames": {
+      "$username": {
+        ".read": true,
+        ".write": "!data.exists() && auth != null && newData.child('uid').val() === auth.uid"
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "deviceTokens": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "notifications": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$notificationId": {
+          "read": {
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      }
+    },
+    "matchStatusCache": {
+      ".read": false,
+      ".write": false
+    }
+  }
+}

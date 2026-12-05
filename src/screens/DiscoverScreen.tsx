@@ -54,7 +54,7 @@ interface DiscoverScreenProps {
 
 export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(({ isFocused = true }) => {
   const { navigate } = useAppNavigationActions();
-  const { toggleMatchReminder } = useProfile();
+  const { profile, toggleMatchReminder, isTeamFollowed, isLeagueFollowed } = useProfile();
   const [searchQuery, setSearchQuery] = useState('');
 
   const [dynamicPopularTeams, setDynamicPopularTeams] = useState<PopularTeam[]>(() =>
@@ -234,8 +234,11 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(({ isFoc
       }
     });
 
-    return combined;
-  }, [query, globalSearchResults]);
+    // Personalisation: followed competitions surface first without hiding the rest
+    const followed = combined.filter(c => isLeagueFollowed(c));
+    const rest = combined.filter(c => !isLeagueFollowed(c));
+    return [...followed, ...rest];
+  }, [query, globalSearchResults, profile.followedLeagueIds]);
 
   const filteredTeams = useMemo(() => {
     const pool = dynamicPopularTeams.length > 0 ? dynamicPopularTeams : POPULAR_TEAMS;
@@ -272,21 +275,37 @@ export const DiscoverScreen: React.FC<DiscoverScreenProps> = React.memo(({ isFoc
       }
     });
 
-    return combined;
-  }, [dynamicPopularTeams, query, globalSearchResults]);
+    // Personalisation: followed teams surface first without hiding the rest
+    const followed = combined.filter(t => isTeamFollowed(t));
+    const rest = combined.filter(t => !isTeamFollowed(t));
+    return [...followed, ...rest];
+  }, [dynamicPopularTeams, query, globalSearchResults, profile.followedTeamIds]);
 
   const filteredMatchups = useMemo(() => {
     const list = (liveHighlights.length > 0 ? liveHighlights : UPCOMING_HIGHLIGHTS).filter(isValidFixture);
-    if (!query) return sortMatchesWithLiveFirst(list);
-    const filtered = list.filter(
-      m =>
-        m.competition.toLowerCase().includes(query) ||
-        m.homeTeam.name.toLowerCase().includes(query) ||
-        m.awayTeam.name.toLowerCase().includes(query) ||
-        m.venue.toLowerCase().includes(query)
-    );
-    return sortMatchesWithLiveFirst(filtered);
-  }, [liveHighlights, query]);
+    const base = !query
+      ? list
+      : list.filter(
+          m =>
+            m.competition.toLowerCase().includes(query) ||
+            m.homeTeam.name.toLowerCase().includes(query) ||
+            m.awayTeam.name.toLowerCase().includes(query) ||
+            m.venue.toLowerCase().includes(query)
+        );
+
+    // Personalisation: followed teams/competitions surface first without hiding the rest
+    const followed: typeof base = [];
+    const rest: typeof base = [];
+    base.forEach(m => {
+      const isFollowed =
+        isTeamFollowed(m.homeTeam.name) ||
+        isTeamFollowed(m.awayTeam.name) ||
+        isLeagueFollowed(m.competition);
+      (isFollowed ? followed : rest).push(m);
+    });
+
+    return [...sortMatchesWithLiveFirst(followed), ...sortMatchesWithLiveFirst(rest)];
+  }, [liveHighlights, query, profile.followedTeamIds, profile.followedLeagueIds]);
 
   const isSearchActive = query.length > 0;
   const hasNoResults =

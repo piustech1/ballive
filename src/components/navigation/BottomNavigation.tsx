@@ -79,6 +79,8 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = React.memo(({
                   styles.navLabel,
                   { color: iconColor, fontWeight: isActive ? '700' : '500' },
                 ]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.25}
               >
                 {item.label}
               </Text>

@@ -89,6 +89,7 @@ export function resolveLeagueKey(rawKey?: string | null): string {
     clean === 'league-two' ||
     clean === 'league two' ||
     clean === 'english league two' ||
+    clean === 'sky bet league two' ||
     clean === 'eng.4'
   ) {
     return 'efl_league_two';
@@ -99,6 +100,7 @@ export function resolveLeagueKey(rawKey?: string | null): string {
     clean === 'league-one' ||
     clean === 'league one' ||
     clean === 'english league one' ||
+    clean === 'sky bet league one' ||
     clean === 'eng.3'
   ) {
     return 'efl_league_one';

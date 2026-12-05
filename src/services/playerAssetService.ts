@@ -96,7 +96,7 @@ const FOOTBALL_KEYS: AthleteKey[] = [
 ];
 
 export interface PlayerSelectionContext {
-  screen?: 'home' | 'discover' | 'saved' | 'profile' | 'details';
+  screen?: 'home' | 'discover' | 'news' | 'profile' | 'details';
   sport?: string;
   competition?: string;
   teamName?: string;
@@ -121,7 +121,7 @@ export class PlayerAssetService {
     let baseKeys: AthleteKey[] = [];
     if (context.screen === 'discover') {
       baseKeys = ['nico_paz', 'michael_olise', 'leon_goretzka', 'raphinha', 'erling_haaland'];
-    } else if (context.screen === 'saved') {
+    } else if (context.screen === 'news') {
       baseKeys = ['cristiano_ronaldo', 'mohamed_salah', 'erling_haaland', 'raphinha'];
     } else if (context.screen === 'profile') {
       baseKeys = ['cristiano_ronaldo', 'raphinha', 'erling_haaland', 'mohamed_salah', 'michael_olise'];
@@ -194,9 +194,9 @@ export class PlayerAssetService {
       return LOCAL_ATHLETE_ASSETS[key];
     }
 
-    if (context.screen === 'saved') {
-      const savedPool: AthleteKey[] = ['cristiano_ronaldo', 'mohamed_salah', 'erling_haaland'];
-      const key = savedPool[(dayOfMonth + offset) % savedPool.length];
+    if (context.screen === 'news') {
+      const newsPool: AthleteKey[] = ['cristiano_ronaldo', 'mohamed_salah', 'erling_haaland'];
+      const key = newsPool[(dayOfMonth + offset) % newsPool.length];
       return LOCAL_ATHLETE_ASSETS[key];
     }
 

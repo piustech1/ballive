@@ -15,7 +15,6 @@ import {
   Tv,
   Bell,
   BellRing,
-  Bookmark,
   Share2,
   MapPin,
   Calendar,
@@ -37,7 +36,6 @@ import {
 } from '../utils/sportBackgroundResolver';
 import { DiscoverMatchup, UPCOMING_HIGHLIGHTS } from '../constants/discoverData';
 import { useProfile } from '../hooks/useProfile';
-import { useSavedMatches } from '../hooks/useSavedMatches';
 import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { navigateToMatch, findCompetitionById, findTeamById } from '../navigation/navHelpers';
 import { streamingApiService } from '../services/streamingApiService';
@@ -151,7 +149,6 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const { profile, toggleMatchReminder } = useProfile();
-  const { isSaved: checkIsSaved, toggleSave } = useSavedMatches();
   const [activeMatchup, setActiveMatchup] = useState<DiscoverMatchup>(matchup);
   const [moreMatches, setMoreMatches] = useState<DiscoverMatchup[]>(() => {
     const cachedLive = streamingApiService.getCachedLiveMatches();
@@ -390,7 +387,6 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
   ]);
 
   const isReminderSet = profile.matchReminderIds.includes(activeMatchup.id);
-  const isSaved = checkIsSaved(activeMatchup.id);
 
   // Authoritative match status resolution
   const normalizedStatus = normalizeMatchStatus({
@@ -718,26 +714,6 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
           </TouchableOpacity>
 
           <View style={styles.upcomingNavRightRow} pointerEvents="box-none">
-            {isFinished && (
-              <TouchableOpacity
-                activeOpacity={0.78}
-                style={[styles.upcomingNavBtn, isSaved && styles.upcomingNavBtnSaved]}
-                onPress={() => {
-                  toggleSave(activeMatchup).catch(() => {});
-                }}
-                hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-                accessibilityRole="button"
-                accessibilityLabel={isSaved ? 'Remove from saved' : 'Save match'}
-              >
-                <Bookmark
-                  size={17}
-                  color={isSaved ? '#A58BFC' : '#FFFFFF'}
-                  fill={isSaved ? '#A58BFC' : 'transparent'}
-                  strokeWidth={2.2}
-                />
-              </TouchableOpacity>
-            )}
-
             <TouchableOpacity
               activeOpacity={0.78}
               style={styles.upcomingNavBtn}
@@ -852,7 +828,7 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
                   />
                 </View>
 
-                {/* ── 3. UPCOMING ACTION ROW (Notify Kickoff + Save Match Bookmark) ── */}
+                {/* ── 3. UPCOMING ACTION ROW (Notify Kickoff) ── */}
                 <View style={styles.actionsContainer}>
                   <View style={styles.actionsRow}>
                     <TouchableOpacity
@@ -880,23 +856,6 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
                           <Text style={styles.primaryActionText}>Notify Kickoff</Text>
                         </>
                       )}
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[styles.iconButton, isSaved && styles.iconButtonActive]}
-                      activeOpacity={0.8}
-                      onPress={() => {
-                        toggleSave(activeMatchup).catch(() => {});
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={isSaved ? 'Remove from saved' : 'Save match'}
-                    >
-                      <Bookmark
-                        size={18}
-                        color={isSaved ? '#7952FC' : '#A098B5'}
-                        fill={isSaved ? '#7952FC' : 'transparent'}
-                        strokeWidth={2}
-                      />
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1317,24 +1276,6 @@ export const MatchDetailsScreen: React.FC<MatchDetailsScreenProps> = ({ matchup 
                   </TouchableOpacity>
                 )}
 
-                {/* Bookmark Action */}
-                <TouchableOpacity
-                  style={[styles.iconButton, isSaved && styles.iconButtonActive]}
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    toggleSave(activeMatchup).catch(() => {});
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={isSaved ? 'Remove from saved' : 'Save match'}
-                >
-                  <Bookmark
-                    size={18}
-                    color={isSaved ? '#7952FC' : '#A098B5'}
-                    fill={isSaved ? '#7952FC' : 'transparent'}
-                    strokeWidth={2}
-                  />
-                </TouchableOpacity>
-
                 {/* Share Action */}
                 <TouchableOpacity
                   style={styles.iconButton}
@@ -1411,9 +1352,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(18, 14, 32, 0.58)',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  upcomingNavBtnSaved: {
-    backgroundColor: 'rgba(43, 32, 74, 0.84)',
   },
   upcomingHeroContainer: {
     width: '100%',

@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, FlatList, ListRenderItem, RefreshControl, StyleSheet } from 'react-native';
 import Colors from '../theme/colors';
 import { useNews } from '../hooks/useNews';
@@ -8,6 +8,7 @@ import { NewsCategoryFilterRow } from '../components/common/NewsCategoryFilterRo
 import { NewsFeedRow } from '../components/common/NewsFeedRow';
 import { NewsSkeleton } from '../components/common/SkeletonLoader';
 import { AppEmptyState } from '../components/common/AppEmptyState';
+import { useProfile } from '../hooks/useProfile';
 
 interface NewsScreenProps {
   isFocused?: boolean;
@@ -28,6 +29,49 @@ export const NewsScreen: React.FC<NewsScreenProps> = React.memo(({ isFocused = t
     refresh,
   } = useNews();
 
+  const { profile } = useProfile();
+
+  // Personalisation: surface stories that genuinely mention a followed team or
+  // competition first, without hiding general sports news. Matches on real
+  // article text only (headline/summary/source) — never invents associations.
+  const followedNames = useMemo(() => {
+    const teamNames = Object.values(profile.followedTeamsMeta || {}).map(t => t.name.toLowerCase());
+    const leagueNames = Object.values(profile.followedLeaguesMeta || {}).map(l => l.name.toLowerCase());
+    return [...teamNames, ...leagueNames].filter(Boolean);
+  }, [profile.followedTeamsMeta, profile.followedLeaguesMeta]);
+
+  const displayedItems = useMemo(() => {
+    if (followedNames.length === 0) return items;
+
+    const followed: NewsArticle[] = [];
+    const rest: NewsArticle[] = [];
+    items.forEach(article => {
+      const haystack = `${article.headline} ${article.summary} ${article.contextLabel}`.toLowerCase();
+      const isRelevant = followedNames.some(name => haystack.includes(name));
+      (isRelevant ? followed : rest).push(article);
+    });
+    return [...followed, ...rest];
+  }, [items, followedNames]);
+
+  // Tapping a feed item previews it in the header above instead of navigating away.
+  // Reset back to the default featured story when the category changes or on refresh.
+  const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(null);
+
+  useEffect(() => {
+    setSelectedArticle(null);
+  }, [category]);
+
+  const handleSelectArticle = useCallback((article: NewsArticle) => {
+    setSelectedArticle(prev => (prev?.id === article.id ? prev : article));
+  }, []);
+
+  const handleRefresh = useCallback(() => {
+    setSelectedArticle(null);
+    refresh();
+  }, [refresh]);
+
+  const displayedStory = selectedArticle || featured;
+
   const handleEndReached = useCallback(() => {
     if (hasMore && !isLoadingMore) {
       loadMore();
@@ -35,8 +79,15 @@ export const NewsScreen: React.FC<NewsScreenProps> = React.memo(({ isFocused = t
   }, [hasMore, isLoadingMore, loadMore]);
 
   const renderItem: ListRenderItem<NewsArticle> = useCallback(
-    ({ item, index }) => <NewsFeedRow article={item} index={index} />,
-    []
+    ({ item, index }) => (
+      <NewsFeedRow
+        article={item}
+        index={index}
+        isSelected={selectedArticle?.id === item.id}
+        onPress={handleSelectArticle}
+      />
+    ),
+    [selectedArticle, handleSelectArticle]
   );
 
   const keyExtractor = useCallback((item: NewsArticle) => item.id, []);
@@ -44,11 +95,11 @@ export const NewsScreen: React.FC<NewsScreenProps> = React.memo(({ isFocused = t
   const listHeader = useMemo(
     () => (
       <>
-        <NewsFeaturedHeader story={featured} loading={featuredLoading} />
+        <NewsFeaturedHeader story={displayedStory} loading={featuredLoading} />
         <NewsCategoryFilterRow selected={category} onSelect={setCategory} />
       </>
     ),
-    [featured, featuredLoading, category, setCategory]
+    [displayedStory, featuredLoading, category, setCategory]
   );
 
   if (isLoading && items.length === 0 && !error) {
@@ -62,7 +113,7 @@ export const NewsScreen: React.FC<NewsScreenProps> = React.memo(({ isFocused = t
   return (
     <View style={styles.container}>
       <FlatList
-        data={items}
+        data={displayedItems}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
         ListHeaderComponent={listHeader}
@@ -77,7 +128,7 @@ export const NewsScreen: React.FC<NewsScreenProps> = React.memo(({ isFocused = t
         refreshControl={
           <RefreshControl
             refreshing={false}
-            onRefresh={refresh}
+            onRefresh={handleRefresh}
             tintColor={Colors.textSecondary}
           />
         }
@@ -93,7 +144,7 @@ export const NewsScreen: React.FC<NewsScreenProps> = React.memo(({ isFocused = t
                 : 'No stories in this sport right now. Try another category.'
             }
             actionLabel={error ? 'Retry' : undefined}
-            onAction={error ? refresh : undefined}
+            onAction={error ? handleRefresh : undefined}
           />
         }
       />

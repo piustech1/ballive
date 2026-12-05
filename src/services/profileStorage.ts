@@ -1,4 +1,7 @@
 import * as FileSystem from 'expo-file-system';
+import { ref, update as dbUpdate } from 'firebase/database';
+import { firebaseDb, isFirebaseConfigured } from '../config/firebase';
+import { getCurrentUser } from './authService';
 import type { DiscoverCompetition, DiscoverMatchup, PopularLeague, PopularTeam } from '../constants/discoverData';
 import type { LiveMatch, SportType } from '../constants/mockData';
 import { formatMatchSchedule } from '../utils/matchStatus';
@@ -14,7 +17,6 @@ export interface UserProfileData {
   followedLeaguesMeta?: Record<string, DiscoverCompetition>;
   matchReminderIds: string[];
   matchRemindersMeta?: Record<string, DiscoverMatchup>;
-  savedMatchIds: string[];
   timeFormat: '12h' | '24h';
   timeZone: string;
   language: string;
@@ -452,7 +454,6 @@ export const DEFAULT_PROFILE: UserProfileData = {
   followedLeaguesMeta: {},
   matchReminderIds: [],
   matchRemindersMeta: {},
-  savedMatchIds: [],
   timeFormat: '12h',
   timeZone: 'Automatic',
   language: 'English',
@@ -634,6 +635,39 @@ class ProfileStorageService {
       // Memory state persists even if filesystem writing fails
     }
 
+    // Mirror follow state to Realtime Database so the notification backend
+    // (Cloud Functions) can resolve which users follow a given team/competition.
+    // Best-effort, fire-and-forget: never blocks the local-first UX.
+    if (
+      isFirebaseConfigured &&
+      (partial.followedTeamIds !== undefined || partial.followedLeagueIds !== undefined)
+    ) {
+      const user = getCurrentUser();
+      if (user) {
+        // Names (not just normalized ids) are included so the notification backend —
+        // a separate Node codebase that can't share this file's alias tables — can
+        // match real team/competition names from the sports API directly.
+        const teamsMeta = this.currentData.followedTeamsMeta || {};
+        const leaguesMeta = this.currentData.followedLeaguesMeta || {};
+        const teamNames = this.currentData.followedTeamIds
+          .map(id => teamsMeta[id]?.name)
+          .filter((n): n is string => Boolean(n));
+        const leagueNames = this.currentData.followedLeagueIds
+          .map(id => leaguesMeta[id]?.name)
+          .filter((n): n is string => Boolean(n));
+
+        dbUpdate(ref(firebaseDb, `users/${user.uid}/follows`), {
+          teamIds: this.currentData.followedTeamIds,
+          leagueIds: this.currentData.followedLeagueIds,
+          teamNames,
+          leagueNames,
+          updatedAt: Date.now(),
+        }).catch(() => {
+          // non-fatal: local follow state remains the source of truth for the UI
+        });
+      }
+    }
+
     return this.getProfile();
   }
 
@@ -740,22 +774,6 @@ class ProfileStorageService {
 
     await this.updateProfile({ matchReminderIds: list, matchRemindersMeta: nextMeta });
     return isSet;
-  }
-
-  public async toggleSaveMatch(matchId: string): Promise<boolean> {
-    const list = [...(this.currentData.savedMatchIds || [])];
-    const index = list.indexOf(matchId);
-    let isSaved = false;
-
-    if (index >= 0) {
-      list.splice(index, 1);
-    } else {
-      list.push(matchId);
-      isSaved = true;
-    }
-
-    await this.updateProfile({ savedMatchIds: list });
-    return isSaved;
   }
 
   public subscribe(listener: Listener): () => void {

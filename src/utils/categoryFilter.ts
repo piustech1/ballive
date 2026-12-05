@@ -117,7 +117,6 @@ function normalizeFilterId(categoryId: string): string {
     'fra.1': 'ligue1',
     'fra.2': 'ligue2',
     'ligue-2': 'ligue2',
-    efl: 'efl_championship',
     championship: 'efl_championship',
     'efl-championship': 'efl_championship',
     'eng.2': 'efl_championship',

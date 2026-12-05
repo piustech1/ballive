@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag name (e.g. v2.11.0)'
+        description: 'Release tag name (e.g. v2.12.0)'
         required: false
-        default: 'v2.11.0'
+        default: 'v2.12.0'
   release:
     types: [published]
 
@@ -83,14 +83,19 @@ jobs:
       - name: 🚀 Publish BALLIVE.apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.11.0') }}
-          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.11.0' }} — Real News Data (NewsAPI.org)"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.12.0') }}
+          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.12.0' }} — Final Polish: Follow Personalisation, Push Notifications, Fixes"
           body: |
-            ## 🚀 BALLIVE v2.11.0 — News Tab Now Backed by Real Headlines
+            ## 🚀 BALLIVE v2.12.0 — Final Polish Pass
 
-            - 📡 **Live NewsAPI.org Integration ([`newsService.ts`](src/services/newsService.ts))**: The News tab's mock fixtures are replaced with real, current sports headlines. "All" and the featured story pull from NewsAPI's editorially-ranked `/v2/top-headlines`; the other 7 category filters (basketball, tennis, UFC, Formula 1, NFL, NHL, WWE) use tuned `/v2/everything` search queries since NewsAPI has no built-in per-sport categories. Real headline, image, source attribution and publish time per article.
-            - 🗃️ **Quota-Aware Caching**: A 5-minute in-memory cache per query protects the free-tier daily request quota, and the featured story reuses the same cached "All" page instead of issuing a second request every time the tab opens.
-            - 🧩 **Zero UI Changes Required**: `useNews.ts` and `NewsScreen.tsx` are untouched — only `newsService.ts`'s internals changed, exactly per the API-ready contract shipped in v2.10.0.
+            - 🧹 **Saved functionality fully removed**: bookmark icons/buttons, the orphaned hook/service and placeholder screen are gone. Follow Teams/Competitions is untouched.
+            - ⭐ **Follow personalisation**: followed teams'/competitions' live matches, fixtures and results now surface first on Home and Discover (nothing hidden), and News boosts articles that genuinely mention a followed name.
+            - 📰 **News tap-to-preview**: tapping any "Latest" item now crossfades it into the big top-story header in place — no new screen.
+            - 🔔 **Real push notifications (new)**: `expo-notifications` + a Firebase Cloud Functions backend (`functions/index.js`) that detects match kickoff/live/finished transitions for followed teams/competitions, sends FCM pushes, and writes a real in-app notification inbox (`NotificationsScreen.tsx`) with tap-to-navigate. **Requires manual Firebase Console steps before it's live** — see `functions/README.md`.
+            - 🏆 **EFL/League One/Two fixed**: root cause was a missing sponsor-name alias (`"Sky Bet League One/Two"`) in `sportsApiService.ts`'s competition matcher.
+            - 🎨 **New assets**: real app icon, Bundesliga cover art, and the Home header's text logo replaced with the actual transparent wordmark.
+            - 🧰 **Filter sheet polish**, auth loading states verified already-complete, and a scoped responsiveness pass.
+            - 🔍 **Domestic cups investigated**: confirmed live against football-data.org — the plan genuinely has zero domestic cup competitions (13 total: top leagues + UCL/Euros/Libertadores/World Cup only). Nothing invented.
 
             ### 📱 Download & Install
             1. Download `BALLIVE.apk` below directly to your Android device.
@@ -99,8 +104,8 @@ jobs:
             ### 🔍 Build Information
             - **Application Name**: BALLIVE
             - **Application ID**: `com.piustech.ballive`
-            - **Version**: 2.11.0
-            - **Version Code**: 76
+            - **Version**: 2.12.0
+            - **Version Code**: 77
             - **Target Android Version**: Android 14 (API 34)
             - **Compile SDK**: Android 15 (API 35)
             - **Architecture**: Universal (arm64-v8a, armeabi-v7a, x86, x86_64)

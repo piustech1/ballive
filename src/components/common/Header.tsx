@@ -1,11 +1,9 @@
 import React from 'react';
 import {
   View,
-  Text,
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Platform,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -17,6 +15,7 @@ import {
 } from 'lucide-react-native';
 import Colors from '../../theme/colors';
 import { CurvedHeaderPlayerBackground } from './CurvedHeaderPlayerBackground';
+import { BalliveWordmark } from './BalliveWordmark';
 
 interface HeaderProps {
   searchQuery: string;
@@ -65,9 +64,9 @@ export const Header: React.FC<HeaderProps> = React.memo(({
         </TouchableOpacity>
       </View>
 
-      {/* ── BRANDING (BALLIVE replacing Stream X) ── */}
+      {/* ── BRANDING (transparent BALLIVE wordmark, matching splash/onboarding) ── */}
       <View style={styles.brandingRow}>
-        <Text style={styles.brandingText}>BALLIVE</Text>
+        <BalliveWordmark width={150} />
       </View>
 
       {/* ── SEARCH & FILTER ROW (Rounded Bar + Circular Filter) ── */}
@@ -131,13 +130,6 @@ const styles = StyleSheet.create({
   },
   brandingRow: {
     marginBottom: 20,
-  },
-  brandingText: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: '#ECE9FA',
-    letterSpacing: -0.6,
-    fontFamily: Platform.select({ ios: 'System', android: 'sans-serif-medium' }),
   },
   searchRow: {
     flexDirection: 'row',

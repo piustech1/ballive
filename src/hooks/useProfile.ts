@@ -30,6 +30,5 @@ export const useProfile = () => {
       ProfileStorage.isLeagueFollowed(leagueOrId),
     toggleMatchReminder: (matchOrId: string | DiscoverMatchup | LiveMatch) =>
       ProfileStorage.toggleMatchReminder(matchOrId),
-    toggleSaveMatch: (matchId: string) => ProfileStorage.toggleSaveMatch(matchId),
   };
 };

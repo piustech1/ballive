@@ -21,7 +21,6 @@ import {
 import { isValidFixture, isExcludedMotorsport } from '../utils/fixtureValidator';
 import { theSportsDbService } from './theSportsDbService';
 import { matchArtworkEnricher } from './matchArtworkEnricher';
-import { savedMatchesService } from './savedMatchesService';
 import { competitionResolverService } from './competitionResolverService';
 
 export interface RawStreamSource {
@@ -192,7 +191,6 @@ class StreamingApiService {
     if (changed) {
       this.cachedLiveMatches = nextLive;
       this.cachedUpcomingMatches = nextUpcoming;
-      savedMatchesService.removeSavedMatch(matchId).catch(() => {});
       this.notifyListeners();
     }
   }
@@ -1079,8 +1077,6 @@ class StreamingApiService {
         }
         this.cachedLiveMatches = combined;
         this.lastFetchTime = now;
-        // Automatically sync and purge finished matches from Saved list
-        savedMatchesService.purgeFinishedMatches(combined).catch(() => {});
         this.notifyListeners();
       }
     } catch (err) {

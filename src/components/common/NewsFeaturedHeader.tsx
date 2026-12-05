@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -37,23 +37,61 @@ export const NewsFeaturedHeader: React.FC<NewsFeaturedHeaderProps> = React.memo(
     const contentOpacity = useRef(new Animated.Value(0)).current;
     const contentTranslateY = useRef(new Animated.Value(14)).current;
 
+    // Double-buffered so switching stories crossfades instead of popping: the
+    // rendered story only updates once the fade-out completes.
+    const [renderedStory, setRenderedStory] = useState<NewsArticle | null>(story);
+    const hasMountedRef = useRef(false);
+
     useEffect(() => {
-      if (loading || !story) return;
+      if (loading) return;
+
+      if (!hasMountedRef.current) {
+        hasMountedRef.current = true;
+        setRenderedStory(story);
+        if (story) {
+          Animated.parallel([
+            Animated.timing(contentOpacity, {
+              toValue: 1,
+              duration: 360,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: true,
+            }),
+            Animated.timing(contentTranslateY, {
+              toValue: 0,
+              duration: 360,
+              easing: Easing.out(Easing.cubic),
+              useNativeDriver: true,
+            }),
+          ]).start();
+        }
+        return;
+      }
+
+      if (story?.id === renderedStory?.id) return;
+
       Animated.parallel([
-        Animated.timing(contentOpacity, {
-          toValue: 1,
-          duration: 360,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(contentTranslateY, {
-          toValue: 0,
-          duration: 360,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }, [loading, story, contentOpacity, contentTranslateY]);
+        Animated.timing(contentOpacity, { toValue: 0, duration: 150, useNativeDriver: true }),
+        Animated.timing(contentTranslateY, { toValue: 8, duration: 150, useNativeDriver: true }),
+      ]).start(() => {
+        setRenderedStory(story);
+        contentTranslateY.setValue(14);
+        Animated.parallel([
+          Animated.timing(contentOpacity, {
+            toValue: 1,
+            duration: 280,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(contentTranslateY, {
+            toValue: 0,
+            duration: 280,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+        ]).start();
+      });
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [loading, story?.id]);
 
     if (loading) {
       return (
@@ -65,36 +103,43 @@ export const NewsFeaturedHeader: React.FC<NewsFeaturedHeaderProps> = React.memo(
       );
     }
 
-    if (!story) {
+    if (!renderedStory) {
       return null;
     }
 
-    const categoryMeta = getNewsCategoryMeta(story.category);
+    const categoryMeta = getNewsCategoryMeta(renderedStory.category);
     const topInset = Math.max(insets.top, 16);
 
     return (
       <View style={[styles.container, { height: headerHeight }]}>
-        {story.image ? (
-          <Image source={story.image} style={StyleSheet.absoluteFillObject} resizeMode="cover" fadeDuration={0} />
-        ) : (
-          <View style={[StyleSheet.absoluteFillObject, { backgroundColor: categoryMeta.color }]} />
-        )}
+        <Animated.View style={[StyleSheet.absoluteFillObject, { opacity: contentOpacity }]}>
+          {renderedStory.image ? (
+            <Image
+              source={renderedStory.image}
+              style={StyleSheet.absoluteFillObject}
+              resizeMode="cover"
+              fadeDuration={0}
+            />
+          ) : (
+            <View style={[StyleSheet.absoluteFillObject, { backgroundColor: categoryMeta.color }]} />
+          )}
 
-        {/* Subtle top safe-area feather keeping white status-bar icons legible */}
-        <LinearGradient
-          colors={['rgba(14, 13, 20, 0.4)', 'rgba(14, 13, 20, 0.1)', 'transparent']}
-          locations={[0, 0.22, 0.46]}
-          style={StyleSheet.absoluteFillObject}
-          pointerEvents="none"
-        />
+          {/* Subtle top safe-area feather keeping white status-bar icons legible */}
+          <LinearGradient
+            colors={['rgba(14, 13, 20, 0.4)', 'rgba(14, 13, 20, 0.1)', 'transparent']}
+            locations={[0, 0.22, 0.46]}
+            style={StyleSheet.absoluteFillObject}
+            pointerEvents="none"
+          />
 
-        {/* Bottom-weighted readability scrim so the headline reads cleanly over the photo */}
-        <LinearGradient
-          colors={['transparent', 'rgba(10, 9, 16, 0.32)', 'rgba(10, 9, 16, 0.86)']}
-          locations={[0.3, 0.68, 1]}
-          style={StyleSheet.absoluteFillObject}
-          pointerEvents="none"
-        />
+          {/* Bottom-weighted readability scrim so the headline reads cleanly over the photo */}
+          <LinearGradient
+            colors={['transparent', 'rgba(10, 9, 16, 0.32)', 'rgba(10, 9, 16, 0.86)']}
+            locations={[0.3, 0.68, 1]}
+            style={StyleSheet.absoluteFillObject}
+            pointerEvents="none"
+          />
+        </Animated.View>
 
         <FrostedBottomFade fadeFraction={FADE_FRACTION} />
 
@@ -113,14 +158,14 @@ export const NewsFeaturedHeader: React.FC<NewsFeaturedHeaderProps> = React.memo(
           </View>
 
           <Text style={styles.headline} numberOfLines={3}>
-            {story.headline}
+            {renderedStory.headline}
           </Text>
           <Text style={styles.summary} numberOfLines={2}>
-            {story.summary}
+            {renderedStory.summary}
           </Text>
 
           <Text style={styles.metaRow} numberOfLines={1}>
-            {categoryMeta.label} · {story.contextLabel} · {formatRelativeTime(story.publishedAt)}
+            {categoryMeta.label} · {renderedStory.contextLabel} · {formatRelativeTime(renderedStory.publishedAt)}
           </Text>
         </Animated.View>
       </View>

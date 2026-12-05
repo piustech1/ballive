@@ -21,12 +21,59 @@ import { AppEmptyState } from '../components/common/AppEmptyState';
 import { useProfile } from '../hooks/useProfile';
 import { UPCOMING_HIGHLIGHTS, DiscoverMatchup } from '../constants/discoverData';
 import { useAppNavigationActions } from '../navigation/NavigationContext';
-import { navigateToMatch } from '../navigation/navHelpers';
+import { navigateToMatch, determineMatchRoute, findCompetitionById } from '../navigation/navHelpers';
 import { streamingApiService } from '../services/streamingApiService';
+import { getCurrentUser } from '../services/authService';
+import {
+  subscribeToNotificationInbox,
+  markNotificationRead,
+  InboxNotification,
+} from '../services/notificationService';
+import { formatRelativeTime } from '../utils/newsFormatters';
+
+const NOTIFICATION_ICON: Record<InboxNotification['type'], typeof Bell> = {
+  match_upcoming: Bell,
+  match_live: BellRing,
+  match_finished: Calendar,
+  follow_update: Sparkles,
+  announcement: Sparkles,
+};
 
 export const NotificationsScreen: React.FC = () => {
   const { goBack, navigate, switchTab } = useAppNavigationActions();
   const { profile, toggleMatchReminder } = useProfile();
+
+  const [inboxItems, setInboxItems] = React.useState<InboxNotification[]>([]);
+
+  React.useEffect(() => {
+    const user = getCurrentUser();
+    if (!user) return;
+    const unsubscribe = subscribeToNotificationInbox(user.uid, setInboxItems);
+    return unsubscribe;
+  }, []);
+
+  const handleInboxPress = React.useCallback(
+    (item: InboxNotification) => {
+      const user = getCurrentUser();
+      if (user && !item.read) {
+        markNotificationRead(user.uid, item.id).catch(() => {});
+      }
+      try {
+        if (item.matchupJson) {
+          const matchup = JSON.parse(item.matchupJson);
+          navigate(determineMatchRoute(matchup));
+        } else if (item.competitionId) {
+          navigate({
+            name: 'CompetitionDetails',
+            params: { competition: findCompetitionById(item.competitionId) },
+          });
+        }
+      } catch {
+        // malformed payload — just mark read, no navigation
+      }
+    },
+    [navigate]
+  );
 
   // Resolve reminder matchups across persisted snapshots, live/upcoming caches, and highlights
   const reminderMatches: DiscoverMatchup[] = React.useMemo(() => {
@@ -66,7 +113,40 @@ export const NotificationsScreen: React.FC = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.sectionHeaderTitle}>Active Kickoff Alerts</Text>
+        <Text style={styles.sectionHeaderTitle}>Notifications</Text>
+        {inboxItems.length > 0 ? (
+          <View style={{ marginBottom: 22 }}>
+            {inboxItems.map(item => {
+              const ItemIcon = NOTIFICATION_ICON[item.type] || Bell;
+              return (
+                <TouchableOpacity
+                  key={item.id}
+                  activeOpacity={0.8}
+                  style={[styles.inboxRow, !item.read && styles.inboxRowUnread]}
+                  onPress={() => handleInboxPress(item)}
+                >
+                  <View style={styles.bellIconBox}>
+                    <ItemIcon size={19} color="#7952FC" strokeWidth={2.2} />
+                  </View>
+                  <View style={styles.metaBox}>
+                    <Text style={styles.fixtureLabel} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text style={styles.inboxBody} numberOfLines={2}>
+                      {item.body}
+                    </Text>
+                    <Text style={styles.timeLabel}>{formatRelativeTime(item.createdAt)}</Text>
+                  </View>
+                  {!item.read && <View style={styles.unreadDot} />}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        ) : (
+          <Text style={styles.noInboxText}>No notifications yet.</Text>
+        )}
+
+        <Text style={[styles.sectionHeaderTitle, { marginTop: 4 }]}>Active Kickoff Alerts</Text>
 
         {reminderMatches.length > 0 ? (
           reminderMatches.map(match => (
@@ -215,6 +295,35 @@ const styles = StyleSheet.create({
   timeLabel: {
     fontSize: 11,
     color: '#A098B5',
+  },
+  inboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E1730',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 10,
+  },
+  inboxRowUnread: {
+    backgroundColor: '#211A3A',
+  },
+  inboxBody: {
+    fontSize: 12.5,
+    color: '#A098B5',
+    marginBottom: 2,
+    lineHeight: 17,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#7952FC',
+    marginLeft: 6,
+  },
+  noInboxText: {
+    fontSize: 13,
+    color: '#6D6A87',
+    marginBottom: 22,
   },
   removeBtn: {
     width: 34,

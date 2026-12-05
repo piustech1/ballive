@@ -11,7 +11,6 @@ import {
 import {
   Check,
   Plus,
-  Bookmark,
   Users,
   Trophy,
   Globe,
@@ -36,7 +35,6 @@ import {
   DiscoverMatchup,
 } from '../constants/discoverData';
 import { useProfile } from '../hooks/useProfile';
-import { useSavedMatches } from '../hooks/useSavedMatches';
 import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { findTeamById, navigateToMatch } from '../navigation/navHelpers';
 import { normalizeLeagueId } from '../services/profileStorage';
@@ -84,7 +82,6 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
 }) => {
   const { navigate } = useAppNavigationActions();
   const { isLeagueFollowed, toggleFollowLeague } = useProfile();
-  const { isSaved, toggleSave } = useSavedMatches();
   const cacheKey = useMemo(
     () => `${competition.id}_${competition.name.toLowerCase().trim()}`,
     [competition.id, competition.name]
@@ -349,8 +346,6 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
       .replace(/\s*\(EAT\)/i, '')
       .replace(/\s*Live/i, '')
       .trim();
-    const bookmarked = isSaved(m.id);
-
     return (
       <TouchableOpacity
         activeOpacity={0.85}
@@ -359,23 +354,6 @@ export const CompetitionDetailsScreen: React.FC<CompetitionDetailsScreenProps> =
       >
         <View style={styles.featuredTopRow}>
           <Text style={styles.cardHeaderTitleNoMargin}>Featured Match</Text>
-          <TouchableOpacity
-            activeOpacity={0.75}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            onPress={e => {
-              e.stopPropagation();
-              toggleSave(m);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={bookmarked ? 'Remove match bookmark' : 'Bookmark match'}
-          >
-            <Bookmark
-              size={19}
-              color={bookmarked ? '#7952FC' : '#A098B5'}
-              fill={bookmarked ? '#7952FC' : 'transparent'}
-              strokeWidth={2}
-            />
-          </TouchableOpacity>
         </View>
 
         <View style={styles.featuredMatchupRow}>

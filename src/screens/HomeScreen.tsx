@@ -15,6 +15,7 @@ import { LiveMatch } from '../constants/mockData';
 import { useAppNavigationActions } from '../navigation/NavigationContext';
 import { navigateToMatch } from '../navigation/navHelpers';
 import { useMatchOfTheDay } from '../hooks/useMatchOfTheDay';
+import { useProfile } from '../hooks/useProfile';
 import { MatchOfTheDayTicker } from '../features/home/MatchOfTheDayTicker';
 import { FilterBottomSheet } from '../features/home/FilterBottomSheet';
 import { QuickAccessLauncher } from '../features/home/QuickAccessLauncher';
@@ -32,6 +33,7 @@ interface HomeScreenProps {
 
 export const HomeScreen: React.FC<HomeScreenProps> = React.memo(({ isFocused = true }) => {
   const { navigate } = useAppNavigationActions();
+  const { profile, isTeamFollowed, isLeagueFollowed } = useProfile();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
 
@@ -167,8 +169,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = React.memo(({ isFocused = t
       return matchesSearch && matchesCategory && matchesStatus;
     });
 
-    return sortMatchesWithLiveFirst(filtered);
-  }, [liveMatches, searchQuery, selectedCategoryId, competitionFilter, statusFilter]);
+    // Personalisation: surface followed teams/competitions first without hiding anything else
+    const followed: LiveMatch[] = [];
+    const rest: LiveMatch[] = [];
+    filtered.forEach(match => {
+      const isFollowed =
+        isTeamFollowed(match.homeTeam) ||
+        isTeamFollowed(match.awayTeam) ||
+        isLeagueFollowed(match.competition);
+      (isFollowed ? followed : rest).push(match);
+    });
+
+    return [...sortMatchesWithLiveFirst(followed), ...sortMatchesWithLiveFirst(rest)];
+  }, [
+    liveMatches,
+    searchQuery,
+    selectedCategoryId,
+    competitionFilter,
+    statusFilter,
+    profile.followedTeamIds,
+    profile.followedLeagueIds,
+  ]);
 
   const handleMatchPress = useCallback((match: LiveMatch) => {
     navigateToMatch(navigate, match);

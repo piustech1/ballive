@@ -11,6 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X, Check } from 'lucide-react-native';
 import { CompetitionLogo } from '../../components/common/CompetitionLogo';
+import Colors from '../../theme/colors';
 
 interface FilterBottomSheetProps {
   visible: boolean;
@@ -93,10 +94,11 @@ export const FilterBottomSheet: React.FC<FilterBottomSheetProps> = ({
                 <TouchableOpacity
                   onPress={onClose}
                   style={styles.closeBtn}
+                  activeOpacity={0.78}
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   accessibilityLabel="Close filter sheet"
                 >
-                  <X size={20} color="#A098B5" strokeWidth={2.2} />
+                  <X size={18} color="#FFFFFF" strokeWidth={2.3} />
                 </TouchableOpacity>
               </View>
 
@@ -212,47 +214,49 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: 14,
+    paddingBottom: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#281E40',
+    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
   },
   sheetTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '800',
     color: '#FFFFFF',
-    letterSpacing: 0.2,
+    letterSpacing: 0.1,
   },
   closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#261C3D',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(18, 16, 28, 0.58)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   scrollContent: {
-    paddingVertical: 14,
+    paddingVertical: 18,
   },
   sectionLabel: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#A098B5',
+    fontSize: 12,
+    fontWeight: '800',
+    color: Colors.textMuted,
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: 10,
+    letterSpacing: 0.7,
+    marginBottom: 12,
   },
   chipsContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 9,
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#281E40',
-    paddingHorizontal: 13,
-    paddingVertical: 8.5,
-    borderRadius: 12,
+    backgroundColor: Colors.surfaceCard,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 18,
   },
   chipActive: {
     backgroundColor: '#7952FC',
@@ -262,44 +266,46 @@ const styles = StyleSheet.create({
     height: 6,
     borderRadius: 3,
     backgroundColor: '#EF4444',
-    marginRight: 6,
+    marginRight: 7,
   },
   chipText: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: '600',
-    color: '#A098B5',
+    color: Colors.textSecondary,
   },
   chipTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
   },
   checkIcon: {
-    marginLeft: 6,
+    marginLeft: 7,
   },
   actionRow: {
     flexDirection: 'row',
     gap: 12,
-    paddingTop: 12,
+    paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: '#281E40',
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },
   resetBtn: {
     flex: 1,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: '#261C3D',
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: Colors.surfaceCard,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   resetBtnText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#A098B5',
+    color: Colors.textSecondary,
   },
   applyBtn: {
     flex: 2,
-    height: 48,
-    borderRadius: 14,
+    height: 50,
+    borderRadius: 16,
     backgroundColor: '#7952FC',
     alignItems: 'center',
     justifyContent: 'center',
@@ -310,7 +316,7 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   applyBtnText: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '800',
     color: '#FFFFFF',
   },

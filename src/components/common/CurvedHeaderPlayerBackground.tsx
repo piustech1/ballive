@@ -16,7 +16,7 @@ import { FrostedBottomFade } from './FrostedBottomFade';
 export interface CurvedHeaderPlayerBackgroundProps {
   sport?: string;
   athlete?: AthleteKey;
-  screen?: 'home' | 'discover' | 'saved' | 'profile' | 'details';
+  screen?: 'home' | 'discover' | 'news' | 'profile' | 'details';
   teamName?: string;
   homeTeam?: string;
   awayTeam?: string;

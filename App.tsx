@@ -26,7 +26,6 @@ import {
 } from './src/components/navigation/BottomNavigation';
 import { startupPreloader } from './src/services/startupPreloader';
 import { ProfileStorage } from './src/services/profileStorage';
-import { savedMatchesService } from './src/services/savedMatchesService';
 import { imageCacheService } from './src/services/imageCacheService';
 import { streamingApiService } from './src/services/streamingApiService';
 import { popularTeamsService } from './src/services/popularTeamsService';
@@ -35,6 +34,12 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { OnboardingStorage } from './src/services/onboardingStorage';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { subscribeToAuthState } from './src/services/authService';
+import {
+  registerForPushNotifications,
+  unregisterPushToken,
+  addNotificationResponseListener,
+} from './src/services/notificationService';
+import { determineMatchRoute, findCompetitionById } from './src/navigation/navHelpers';
 
 interface PersistentTabsLayerProps {
   activeTab: TabDestination;
@@ -130,7 +135,7 @@ const DetailScreenHost: React.FC<{ currentRoute: ReturnType<typeof useAppNavigat
 );
 
 const AppContent: React.FC = () => {
-  const { currentRoute, activeTab, switchTab, isFullscreen, stack } = useAppNavigation();
+  const { currentRoute, activeTab, switchTab, isFullscreen, stack, navigate } = useAppNavigation();
 
   const [startupProgress, setStartupProgress] = React.useState(0.12);
   const [isStartupReady, setIsStartupReady] = React.useState(false);
@@ -173,12 +178,16 @@ const AppContent: React.FC = () => {
       if (isMounted) {
         setAuthGate(user ? 'authenticated' : 'required');
       }
+      if (user) {
+        registerForPushNotifications(user.uid).catch(() => {});
+      } else {
+        unregisterPushToken().catch(() => {});
+      }
     });
 
     const tasks: Array<Promise<unknown>> = [
       onboardingTask,
       ProfileStorage.init(),
-      savedMatchesService.init(),
       imageCacheService.init(),
       popularTeamsService.init(),
       streamingApiService.initDiskCache(),
@@ -239,6 +248,28 @@ const AppContent: React.FC = () => {
       clearTimeout(unmountFailsafe);
     };
   }, []);
+
+  // Tapping a push notification opens the right screen: a match-shaped payload
+  // routes exactly like an in-app match card (live vs. finished), a competition
+  // id opens that competition page. Malformed/missing payloads are ignored.
+  React.useEffect(() => {
+    const unsubscribe = addNotificationResponseListener(data => {
+      try {
+        if (data?.matchupJson) {
+          const matchup = JSON.parse(data.matchupJson as string);
+          navigate(determineMatchRoute(matchup));
+        } else if (data?.competitionId) {
+          navigate({
+            name: 'CompetitionDetails',
+            params: { competition: findCompetitionById(String(data.competitionId)) },
+          });
+        }
+      } catch {
+        // malformed notification payload — ignore rather than navigate somewhere wrong
+      }
+    });
+    return unsubscribe;
+  }, [navigate]);
 
   // Lazy tab mounting: mount synchronously on first active frame, then retain in memory for 0ms switching
   const [visitedTabs, setVisitedTabs] = React.useState<Record<TabDestination, boolean>>({
