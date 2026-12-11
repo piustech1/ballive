@@ -13,7 +13,7 @@ import {
 } from '../../services/tvPairingService';
 
 const POLL_INTERVAL_MS = 3000;
-const PAIRING_HOST = 'ballive-tv.vercel.app';
+const PAIRING_HOST = 'ballive-tv-pair.vercel.app';
 
 export const TVAuthPairingScreen: React.FC = () => {
   const [code, setCode] = useState<string | null>(null);

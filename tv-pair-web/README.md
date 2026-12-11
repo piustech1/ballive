@@ -19,28 +19,15 @@ npm run dev
 
 ## Deploy to Vercel
 
-You'll need your own Vercel account for this step — sign in at vercel.com first.
+Deployed as a Vercel project (`ballive-tv-pair`, imported from this repo with
+Root Directory set to `tv-pair-web`) connected to GitHub — every push to `main`
+auto-deploys. Live at **ballive-tv-pair.vercel.app**.
 
-```bash
-npm install -g vercel
-cd tv-pair-web
-vercel
-```
-
-Follow the prompts (link or create a project, accept the detected Vite settings).
-Vercel will give you a URL like `ballive-tv-xxxx.vercel.app`.
-
-### Two things to update after your first deploy
+### After any future redeploy to a *different* domain
 
 1. **Firebase authorized domains** — Firebase Console → Authentication → Settings →
-   Authorized domains → Add your Vercel domain. Without this, sign-in/sign-up on
-   this site will fail with `auth/unauthorized-domain`.
-2. **The TV app's `PAIRING_HOST`** — open
-   `../src/tv/screens/TVAuthPairingScreen.tsx` and update the `PAIRING_HOST`
-   constant to your real Vercel domain (it's currently a placeholder,
-   `ballive-tv.vercel.app`). This is what's shown on the TV screen and encoded
-   into the QR code.
-
-Once you're ready for a permanent domain instead of the vercel.app one, add it
-under the Vercel project's Domains tab and repeat both steps above with the new
-domain.
+   Authorized domains → Add the domain. Without this, sign-in/sign-up on this
+   site fails with `auth/unauthorized-domain`.
+2. **The TV app's `PAIRING_HOST`** — update the constant in
+   `../src/tv/screens/TVAuthPairingScreen.tsx` to match. This is what's shown on
+   the TV screen and encoded into the QR code.
