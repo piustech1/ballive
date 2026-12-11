@@ -35,6 +35,11 @@ export interface UniversalMatchCardProps {
   style?: StyleProp<ViewStyle>;
   rightAction?: React.ReactNode;
   showScoreBadge?: boolean;
+  /** TV only: D-pad focus passthrough, since TV has no touch/hover to stand in for it. */
+  focusable?: boolean;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  focusedStyle?: StyleProp<ViewStyle>;
 }
 
 /**
@@ -190,7 +195,12 @@ const UniversalMatchCardComponent: React.FC<UniversalMatchCardProps> = ({
   style,
   rightAction,
   showScoreBadge = false,
+  focusable,
+  onFocus,
+  onBlur,
+  focusedStyle,
 }) => {
+  const [isTVFocused, setIsTVFocused] = useState(false);
   const m = useMemo(() => normalizeMatchItem(match), [match]);
 
   const [resolvedArtwork, setResolvedArtwork] = useState<string | null>(() => {
@@ -304,9 +314,18 @@ const UniversalMatchCardComponent: React.FC<UniversalMatchCardProps> = ({
 
   return (
     <TouchableOpacity
-      style={[styles.baseCard, layoutContainerStyle, style]}
+      style={[styles.baseCard, layoutContainerStyle, style, isTVFocused && focusedStyle]}
       onPress={onPress}
       activeOpacity={0.88}
+      focusable={focusable}
+      onFocus={() => {
+        setIsTVFocused(true);
+        onFocus?.();
+      }}
+      onBlur={() => {
+        setIsTVFocused(false);
+        onBlur?.();
+      }}
       accessibilityRole="button"
       accessibilityLabel={`${m.homeTeamName} vs ${m.awayTeamName}, ${
         m.isLive ? 'Live match' : m.isUpcoming ? 'Upcoming match' : 'Completed match'

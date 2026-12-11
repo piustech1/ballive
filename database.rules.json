@@ -31,6 +31,10 @@
     "matchStatusCache": {
       ".read": false,
       ".write": false
+    },
+    "pairing": {
+      ".read": false,
+      ".write": false
     }
   }
 }

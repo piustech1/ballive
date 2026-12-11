@@ -40,6 +40,8 @@ import {
   addNotificationResponseListener,
 } from './src/services/notificationService';
 import { determineMatchRoute, findCompetitionById } from './src/navigation/navHelpers';
+import { isTVDevice } from './src/utils/deviceType';
+import { TVApp } from './src/tv/TVApp';
 
 interface PersistentTabsLayerProps {
   activeTab: TabDestination;
@@ -341,6 +343,14 @@ const AppContent: React.FC = () => {
 };
 
 export default function App() {
+  if (isTVDevice()) {
+    return (
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+        <TVApp />
+      </SafeAreaProvider>
+    );
+  }
+
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <NavigationProvider>

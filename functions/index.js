@@ -290,3 +290,101 @@ exports.sendCustomNotification = onCall(async request => {
 
   return { sentTo: targetUids.length };
 });
+
+// ---------------------------------------------------------------------------
+// TV device-pairing authentication (Netflix/YouTube-style "enter this code on
+// your phone" flow). Everything lives under pairing/{code} in RTDB, locked to
+// admin-only access in database.rules.json — clients never read/write it
+// directly, only through these three callables.
+// ---------------------------------------------------------------------------
+const PAIRING_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I ambiguity
+const PAIRING_TTL_MS = 10 * 60 * 1000;
+
+function generatePairingCode() {
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += PAIRING_CODE_CHARS[Math.floor(Math.random() * PAIRING_CODE_CHARS.length)];
+  }
+  return code;
+}
+
+exports.createPairingCode = onCall(async () => {
+  let code = generatePairingCode();
+  let ref = db.ref(`pairing/${code}`);
+
+  // Collision chance is negligible (33^6) but check once anyway before writing.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const existing = await ref.get();
+    if (!existing.exists()) break;
+    code = generatePairingCode();
+    ref = db.ref(`pairing/${code}`);
+  }
+
+  const expiresAt = Date.now() + PAIRING_TTL_MS;
+  await ref.set({ status: 'pending', createdAt: Date.now(), expiresAt });
+
+  return { code, expiresAt };
+});
+
+exports.getPairingStatus = onCall(async request => {
+  const { code } = request.data || {};
+  if (!code || typeof code !== 'string') {
+    throw new HttpsError('invalid-argument', 'code is required.');
+  }
+
+  const ref = db.ref(`pairing/${code.toUpperCase()}`);
+  const snap = await ref.get();
+  const record = snap.val();
+
+  if (!record || Date.now() > record.expiresAt) {
+    return { status: 'expired' };
+  }
+
+  if (record.status === 'approved' && record.customToken) {
+    // Single claim: the TV gets the token exactly once, then the record is gone.
+    await ref.remove();
+    return { status: 'approved', customToken: record.customToken };
+  }
+
+  return { status: 'pending' };
+});
+
+exports.approvePairing = onCall(async request => {
+  if (!request.auth?.uid) {
+    throw new HttpsError('unauthenticated', 'Sign in before approving a TV pairing code.');
+  }
+
+  const { code } = request.data || {};
+  if (!code || typeof code !== 'string') {
+    throw new HttpsError('invalid-argument', 'code is required.');
+  }
+
+  const ref = db.ref(`pairing/${code.toUpperCase()}`);
+  const snap = await ref.get();
+  const record = snap.val();
+
+  if (!record || Date.now() > record.expiresAt) {
+    throw new HttpsError('not-found', 'This code has expired. Generate a new one on the TV.');
+  }
+  if (record.status === 'approved') {
+    throw new HttpsError('failed-precondition', 'This code has already been used.');
+  }
+
+  const customToken = await admin.auth().createCustomToken(request.auth.uid);
+  await ref.update({ status: 'approved', customToken, approvedAt: Date.now() });
+
+  return { ok: true };
+});
+
+exports.cleanupExpiredPairingCodes = onSchedule('every 10 minutes', async () => {
+  const snap = await db.ref('pairing').get();
+  const all = snap.val() || {};
+  const now = Date.now();
+  const deletions = Object.entries(all)
+    .filter(([, record]) => now > (record.expiresAt || 0))
+    .map(([code]) => db.ref(`pairing/${code}`).remove());
+  await Promise.all(deletions);
+  if (deletions.length > 0) {
+    logger.info(`Cleaned up ${deletions.length} expired TV pairing code(s).`);
+  }
+});
