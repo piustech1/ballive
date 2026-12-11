@@ -1,6 +1,5 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { getFunctions } from 'firebase/functions';
 
 // Same public BALLIVE Firebase project as the mobile/TV app (src/config/firebase.ts) —
 // these are public client identifiers, safe to ship, not secrets.
@@ -16,4 +15,3 @@ const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const functions = getFunctions(app);

@@ -43,3 +43,4 @@ env/
 
 # Local helper scripts
 scripts/
+android/local.properties

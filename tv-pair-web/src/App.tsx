@@ -6,8 +6,7 @@ import {
   signOut,
   User,
 } from 'firebase/auth';
-import { httpsCallable } from 'firebase/functions';
-import { auth, functions } from './firebase';
+import { auth } from './firebase';
 
 type Step = 'code' | 'auth' | 'approving' | 'success' | 'error';
 type AuthMode = 'login' | 'signup';
@@ -67,8 +66,19 @@ export default function App() {
     setStep('approving');
     setResultMessage(null);
     try {
-      const call = httpsCallable(functions, 'approvePairing');
-      await call({ code });
+      const idToken = await auth.currentUser?.getIdToken();
+      const response = await fetch('/api/approvePairing', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ code }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data?.error || 'Could not approve this code — it may have expired.');
+      }
       setStep('success');
     } catch (err: any) {
       setStep('error');
