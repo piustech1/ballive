@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getDb, getAdminAuth, requireAuth } from './_firebaseAdmin';
+import { getDb, getAdminAuth, requireAuth } from './_firebaseAdmin.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {

@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getDb } from './_firebaseAdmin';
+import { getDb } from './_firebaseAdmin.js';
 
 const PAIRING_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O/1/I ambiguity
 const PAIRING_TTL_MS = 10 * 60 * 1000;
