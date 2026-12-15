@@ -77,6 +77,32 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const fullscreenFrame = { width: windowWidth, height: windowHeight };
   const fullscreenControlInsets = resolveFullscreenControlInsets(insets);
 
+  // The fix above only resizes the native WebView surface. Its internal Chromium document still
+  // computes `width: 100%` against whatever viewport size it last measured - on Android that does
+  // NOT automatically re-run just because the host surface resized via configChanges, so the video
+  // (or the iframe embed) can keep rendering at its pre-rotation width with a dead band on the
+  // right/bottom made of the page's own background color. Dispatching a resize event lets any
+  // listener (hls.js, an embedded site's own player) react; toggling display forces Chromium's
+  // compositor to actually re-tile at the current surface size even when nothing is listening.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      webViewRef.current?.injectJavaScript(`
+        (function() {
+          try {
+            window.dispatchEvent(new Event('resize'));
+            var frame = document.getElementById('embedFrame');
+            if (frame) { frame.style.width = '100%'; frame.style.height = '100%'; }
+            document.body.style.display = 'none';
+            void document.body.offsetHeight;
+            document.body.style.display = 'flex';
+          } catch (e) {}
+        })();
+        true;
+      `);
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [isFullscreen, windowWidth, windowHeight]);
+
   // Normalize server list
   const availableServers: StreamMirror[] = useMemo(() => {
     const list: StreamMirror[] = [];
@@ -413,6 +439,10 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
                 manifestLoadingRetryDelay: 1200,
                 levelLoadingMaxRetry: 2,
                 fragLoadingMaxRetry: 2,
+                // Never pick a lower rendition just because the <video> element itself is small -
+                // on TV the element is the whole screen anyway, but on mobile/portrait posters this
+                // previously meant ABR could lock to a low level before the user ever goes fullscreen.
+                capLevelToPlayerSize: false,
               });
               activeHls = hls;
 
