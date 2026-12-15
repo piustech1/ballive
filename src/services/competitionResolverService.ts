@@ -946,9 +946,9 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     shortName: 'Carabao Cup',
     country: 'England',
     region: 'United Kingdom',
-    // No verified crest-CDN id for this one yet — left blank so the normal "no logo" fallback
-    // renders instead of guessing a possibly-wrong asset id.
-    logoUrl: '',
+    // Verified directly against ESPN's own API (site.api.espn.com .../eng.league_cup/scoreboard):
+    // league id 41, "English Carabao Cup".
+    logoUrl: 'https://a.espncdn.com/i/leaguelogos/soccer/500-dark/41.png',
     accentColor: '#002B49',
     sport: 'soccer',
     // Had no definition at all before this: Carabao Cup fixtures involving an EFL Championship
@@ -1340,7 +1340,8 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     shortName: 'Tipos SBL',
     country: 'Slovakia',
     region: 'Central Europe',
-    logoUrl: '',
+    // Verified directly against TheSportsDB (league id 5122, "Slovak Basketball League").
+    logoUrl: 'https://r2.thesportsdb.com/images/media/league/badge/pm9zdg1745498765.png',
     accentColor: '#2563EB',
     sport: 'basketball',
     providerAliases: ['slovak basketball', 'slovak basketball league', 'slovakia basketball', 'tipos sbl', 'nike sbl', 'sbl slovakia'],

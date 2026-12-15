@@ -2,7 +2,7 @@ import * as FileSystem from 'expo-file-system';
 import { DiscoverMatchup, UPCOMING_HIGHLIGHTS } from '../constants/discoverData';
 import { LiveMatch } from '../constants/mockData';
 import { resolveLiveMatchToMatchup } from '../navigation/navHelpers';
-import { parseKickoffTimestamp } from '../utils/matchStatus';
+import { parseKickoffTimestamp, hasMatchEnded } from '../utils/matchStatus';
 import { isValidFixture } from '../utils/fixtureValidator';
 
 export interface StoredMotdRecord {
@@ -282,6 +282,24 @@ class MatchOfTheDayService {
           };
           await this.persistRecord(newRecord);
           return updatedMatchup;
+        }
+      }
+
+      // The locked-in match has definitively finished (and stayed finished past a short
+      // grace period, so the final result is still visible for a while right after full
+      // time) - pick a NEW match of the day from whatever else is live/upcoming today,
+      // instead of showing the same finished match for the rest of the calendar day.
+      // Confirmed on-device: without this, MOTD went stale the moment its match ended even
+      // though another match had already kicked off and was available to feature instead.
+      const MOTD_RESULT_GRACE_MS = 20 * 60 * 1000;
+      if (
+        hasMatchEnded(this.currentRecord.cachedMatchup) &&
+        Date.now() - this.currentRecord.updatedAt > MOTD_RESULT_GRACE_MS
+      ) {
+        const otherCandidates = availableLiveMatches.filter(m => m.id !== matchId);
+        const fresh = await this.selectAndPersistMotd(today, otherCandidates);
+        if (fresh) {
+          return fresh;
         }
       }
 
