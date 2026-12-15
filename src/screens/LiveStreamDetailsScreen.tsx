@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,16 +6,11 @@ import {
   ScrollView,
   TouchableOpacity,
   Share,
-  StatusBar,
-  NativeModules,
-  Platform,
-  BackHandler,
   ActivityIndicator,
   InteractionManager,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as ScreenOrientation from 'expo-screen-orientation';
 import {
   Bell,
   BellRing,
@@ -41,6 +36,7 @@ import { DiscoverMatchup, UPCOMING_HIGHLIGHTS } from '../constants/discoverData'
 import { WinProbabilityBar } from '../components/match/WinProbabilityBar';
 import { winProbabilityService, WinProbabilityResult } from '../services/winProbabilityService';
 import { useProfile } from '../hooks/useProfile';
+import { useFullscreenPlayback } from '../hooks/useFullscreenPlayback';
 import {
   getAllLiveStreamMatches,
   resolveLiveMatchToMatchup,
@@ -76,6 +72,10 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
   const inlinePlayerHeight = Math.round((inlinePlayerWidth * 9) / 16);
 
   const { navigate, goBack, isFullscreen, setIsFullscreen } = useAppNavigation();
+  const { enterFullscreen, exitFullscreen } = useFullscreenPlayback({
+    isFullscreen,
+    setIsFullscreen,
+  });
   const { profile, toggleMatchReminder } = useProfile();
 
   const [activeMatch, setActiveMatch] = useState<DiscoverMatchup>(match);
@@ -427,79 +427,13 @@ export const LiveStreamDetailsScreen: React.FC<LiveStreamDetailsScreenProps> = (
     streamRetryCount,
   ]);
 
-  const handleEnterFullscreen = useCallback(async () => {
-    try {
-      await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
-    } catch {
-      // ignore
-    }
-    setIsFullscreen(true);
-  }, [setIsFullscreen]);
+  const handleEnterFullscreen = useCallback(() => {
+    enterFullscreen().catch(() => {});
+  }, [enterFullscreen]);
 
-  const handleExitFullscreen = useCallback(async () => {
-    try {
-      await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
-    } catch {
-      // ignore
-    }
-    setIsFullscreen(false);
-  }, [setIsFullscreen]);
-
-  const setNativeFullscreenBars = useCallback((hidden: boolean) => {
-    if (Platform.OS === 'android') {
-      const sysBars = NativeModules?.SystemBarsModule;
-      if (sysBars && typeof sysBars.setFullscreen === 'function') {
-        sysBars.setFullscreen(hidden);
-        return;
-      }
-      // Fallback only if native module is unavailable
-      StatusBar.setHidden(hidden, 'none');
-      return;
-    }
-    StatusBar.setHidden(hidden, hidden ? 'fade' : 'none');
-    if (!hidden) {
-      StatusBar.setBarStyle('light-content');
-    }
-  }, []);
-
-  const wasFullscreenRef = useRef(false);
-  useEffect(() => {
-    if (isFullscreen) {
-      wasFullscreenRef.current = true;
-      setNativeFullscreenBars(true);
-    } else if (wasFullscreenRef.current) {
-      wasFullscreenRef.current = false;
-      setNativeFullscreenBars(false);
-    }
-  }, [isFullscreen, setNativeFullscreenBars]);
-
-  // Unmount safety: restore portrait orientation & system bars cleanly when component unmounts
-  useEffect(() => {
-    return () => {
-      ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
-      setIsFullscreen(false);
-      if (wasFullscreenRef.current) {
-        wasFullscreenRef.current = false;
-        setNativeFullscreenBars(false);
-      }
-    };
-  }, [setIsFullscreen, setNativeFullscreenBars]);
-
-  // Hardware Android Back button handler - cleanly exits fullscreen back to portrait
-  useEffect(() => {
-    const onBackPress = () => {
-      if (isFullscreen) {
-        handleExitFullscreen();
-        return true;
-      }
-      return false;
-    };
-
-    const backSub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-    return () => {
-      backSub.remove();
-    };
-  }, [isFullscreen, handleExitFullscreen]);
+  const handleExitFullscreen = useCallback(() => {
+    exitFullscreen().catch(() => {});
+  }, [exitFullscreen]);
 
   const otherMatches = useMemo(() => {
     let combined = [...liveRelatedStreams, ...upcomingRelatedMatches];

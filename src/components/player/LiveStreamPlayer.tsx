@@ -7,8 +7,10 @@ import {
   ActivityIndicator,
   Platform,
   TouchableWithoutFeedback,
+  useWindowDimensions,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Play,
   Pause,
@@ -23,6 +25,10 @@ import {
   WifiOff,
 } from 'lucide-react-native';
 import Colors from '../../theme/colors';
+import {
+  FULLSCREEN_VIDEO_FIT,
+  resolveFullscreenControlInsets,
+} from '../../utils/playerViewport';
 
 export interface StreamMirror {
   id: string;
@@ -60,6 +66,16 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   style,
 }) => {
   const webViewRef = useRef<WebView>(null);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+
+  // Fullscreen is sized from live window metrics. Rotation is handled through
+  // `configChanges`, so the Activity is never recreated; percentage-only styles
+  // let the WebView keep its pre-rotation width, which shrinks the video into a
+  // portrait column with a dead black band on the right. Real pixel dimensions
+  // force a native re-layout without reloading the stream.
+  const fullscreenFrame = { width: windowWidth, height: windowHeight };
+  const fullscreenControlInsets = resolveFullscreenControlInsets(insets);
 
   // Normalize server list
   const availableServers: StreamMirror[] = useMemo(() => {
@@ -213,7 +229,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           video {
             width: 100%;
             height: 100%;
-            object-fit: contain;
+            object-fit: ${FULLSCREEN_VIDEO_FIT};
             background: #000000;
           }
         </style>
@@ -466,11 +482,13 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
 
   return (
     <View
+      testID="live-stream-player"
       style={[
         styles.container,
         effectiveRadius > 0 && { borderRadius: effectiveRadius, overflow: 'hidden' },
         isFullscreen && styles.fullscreenContainer,
         style,
+        isFullscreen && fullscreenFrame,
       ]}
     >
       {/* ── 1. WIDESCREEN 16:9 VIDEO VIEWPORT ── */}
@@ -554,9 +572,15 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
 
         {/* ── FLOATING CONTROLS (UNOBTRUSIVE FULLSCREEN TOGGLE & AUTO-HIDE) ── */}
         <View
+          testID="player-top-controls"
           style={[
             styles.topOverlay,
             isFullscreen && styles.topOverlayFullscreen,
+            isFullscreen && {
+              top: fullscreenControlInsets.top,
+              left: fullscreenControlInsets.left,
+              right: fullscreenControlInsets.right,
+            },
             isFullscreen && !areControlsVisible && { opacity: 0.35 },
           ]}
           pointerEvents="box-none"

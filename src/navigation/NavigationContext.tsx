@@ -7,9 +7,9 @@ import React, {
   useCallback,
   useMemo,
 } from 'react';
-import { BackHandler, NativeModules, Platform } from 'react-native';
-import * as ScreenOrientation from 'expo-screen-orientation';
+import { BackHandler } from 'react-native';
 import { TabDestination } from '../components/navigation/BottomNavigation';
+import { exitFullscreenMode } from '../services/fullscreenModeService';
 import {
   DiscoverMatchup,
   PopularTeam,
@@ -47,16 +47,6 @@ interface NavigationContextType extends NavigationActionsType {
 const NavigationActionsContext = createContext<NavigationActionsType | undefined>(undefined);
 const NavigationStateContext = createContext<NavigationContextType | undefined>(undefined);
 
-function restorePortraitSystemBars() {
-  ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
-  if (Platform.OS === 'android') {
-    const sysBars = NativeModules?.SystemBarsModule;
-    if (sysBars && typeof sysBars.setFullscreen === 'function') {
-      sysBars.setFullscreen(false);
-    }
-  }
-}
-
 export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [activeTab, setActiveTab] = useState<TabDestination>('Home');
   const [stack, setStack] = useState<ScreenRoute[]>([
@@ -80,12 +70,17 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setIsFullscreenState(val);
   }, []);
 
+  // Every exit path shares one transition through the display-mode service.
+  const exitFullscreenIfNeeded = useCallback((): boolean => {
+    if (!isFullscreenRef.current) return false;
+    isFullscreenRef.current = false;
+    setIsFullscreenState(false);
+    void exitFullscreenMode();
+    return true;
+  }, []);
+
   const navigate = useCallback((route: ScreenRoute) => {
-    if (isFullscreenRef.current) {
-      isFullscreenRef.current = false;
-      setIsFullscreenState(false);
-      restorePortraitSystemBars();
-    }
+    exitFullscreenIfNeeded();
     let entityKey = '';
     if (route.name === 'CategoryMatches') entityKey = route.params.categoryId;
     else if (route.name === 'MatchDetails') entityKey = route.params.matchup.id;
@@ -102,13 +97,10 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
     lastNavRef.current = { sig, at: now };
     setStack(prev => [...prev, route]);
-  }, []);
+  }, [exitFullscreenIfNeeded]);
 
   const goBack = useCallback((): boolean => {
-    if (isFullscreenRef.current) {
-      isFullscreenRef.current = false;
-      setIsFullscreenState(false);
-      restorePortraitSystemBars();
+    if (exitFullscreenIfNeeded()) {
       return true;
     }
     if (stackRef.current.length > 1) {
@@ -116,29 +108,22 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       return true;
     }
     return false;
-  }, []);
+  }, [exitFullscreenIfNeeded]);
 
   const switchTab = useCallback((tab: TabDestination) => {
-    if (isFullscreenRef.current) {
-      isFullscreenRef.current = false;
-      setIsFullscreenState(false);
-      restorePortraitSystemBars();
-    }
+    exitFullscreenIfNeeded();
     if (activeTabRef.current === tab && stackRef.current.length === 1) {
       return;
     }
     activeTabRef.current = tab;
     setActiveTab(tab);
     setStack([{ name: 'Main', tab }]);
-  }, []);
+  }, [exitFullscreenIfNeeded]);
 
   // Single persistent BackHandler using refs (never torn down on stack push/pop)
   useEffect(() => {
     const onBackPress = () => {
-      if (isFullscreenRef.current) {
-        isFullscreenRef.current = false;
-        setIsFullscreenState(false);
-        restorePortraitSystemBars();
+      if (exitFullscreenIfNeeded()) {
         return true;
       }
       if (stackRef.current.length > 1) {
@@ -150,7 +135,7 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => subscription.remove();
-  }, []);
+  }, [exitFullscreenIfNeeded]);
 
   const actionsValue = useMemo<NavigationActionsType>(
     () => ({
