@@ -18,6 +18,7 @@ import { TVProfileScreen } from './screens/TVProfileScreen';
 import { TVCategoryMatchesScreen } from './screens/TVCategoryMatchesScreen';
 import { TVLivePlayerScreen } from './screens/TVLivePlayerScreen';
 import { TVUpcomingPreviewScreen } from './screens/TVUpcomingPreviewScreen';
+import { TVErrorBoundary } from './components/TVErrorBoundary';
 
 // Bridge screens: real, functional, correct data — not yet re-skinned for 10-foot/D-pad.
 import { TeamDetailsScreen } from '../screens/TeamDetailsScreen';
@@ -159,7 +160,13 @@ const TVAppContent: React.FC = () => {
     }
   };
 
-  return <View style={styles.root}>{isMainRoute ? renderTab(activeTab) : renderDetail()}</View>;
+  return (
+    <View style={styles.root}>
+      <TVErrorBoundary resetKey={isMainRoute ? `tab-${activeTab}` : `route-${currentRoute.name}-${stack.length}`}>
+        {isMainRoute ? renderTab(activeTab) : renderDetail()}
+      </TVErrorBoundary>
+    </View>
+  );
 };
 
 export const TVApp: React.FC = () => (
