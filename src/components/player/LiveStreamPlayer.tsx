@@ -81,31 +81,29 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   // computes `width: 100%` against whatever viewport size it last measured - on Android that does
   // NOT automatically re-run just because the host surface resized via configChanges, so the video
   // (or the iframe embed) can keep rendering at its pre-rotation width with a dead band made of the
-  // page's own background color. Confirmed on-device: dispatching `resize` + reflowing <body> alone
-  // only fixes the DOM layout (the dead band went from lopsided-right to centered, i.e. the *box*
-  // is now the full new width) - the actual <video> stays pinned to its old rendered surface size,
-  // because an Android WebView's hardware-composited video surface doesn't repaint at a new size
-  // just because its CSS box resized. Nudging the element itself to an explicit pixel size (not a
-  // percentage) and back forces Chromium to actually reallocate/recompose that surface. Injecting
-  // twice (quickly, then again once rotation has fully settled) covers both timing cases.
-  const nudgeWebViewLayout = useCallback(() => {
+  // page's own background color. Confirmed on-device across two attempts: reading `window.innerWidth`
+  // *inside* the injected script is itself unreliable here - this is the same root cause as Mozilla
+  // bug 1656223 (a post-rotation reflow running before the content viewer's own size had actually
+  // updated, so the reflow baked in the stale size). Passing the already-correct dimensions down
+  // from RN's `useWindowDimensions()` as literals, instead of trusting the WebView to know its own
+  // size yet, removes that race entirely.
+  const nudgeWebViewLayout = useCallback((w: number, h: number) => {
     webViewRef.current?.injectJavaScript(`
       (function() {
         try {
           window.dispatchEvent(new Event('resize'));
-          var w = window.innerWidth, h = window.innerHeight;
           var video = document.getElementById('streamVideo');
           if (video) {
-            video.style.width = w + 'px';
-            video.style.height = h + 'px';
+            video.style.width = '${w}px';
+            video.style.height = '${h}px';
             void video.offsetHeight;
             video.style.width = '100%';
             video.style.height = '100%';
           }
           var frame = document.getElementById('embedFrame');
           if (frame) {
-            frame.style.width = w + 'px';
-            frame.style.height = h + 'px';
+            frame.style.width = '${w}px';
+            frame.style.height = '${h}px';
             void frame.offsetHeight;
             frame.style.width = '100%';
             frame.style.height = '100%';
@@ -120,11 +118,14 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   }, []);
 
   useEffect(() => {
-    const t1 = setTimeout(nudgeWebViewLayout, 120);
-    const t2 = setTimeout(nudgeWebViewLayout, 500);
+    const run = () => nudgeWebViewLayout(windowWidth, windowHeight);
+    const t1 = setTimeout(run, 120);
+    const t2 = setTimeout(run, 500);
+    const t3 = setTimeout(run, 1200);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
+      clearTimeout(t3);
     };
   }, [isFullscreen, windowWidth, windowHeight, nudgeWebViewLayout]);
 
