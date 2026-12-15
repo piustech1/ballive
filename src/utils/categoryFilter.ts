@@ -354,6 +354,11 @@ export function matchesCategoryFilter(
       );
 
     case 'efl_championship':
+      // Deliberately no bare 'championship' match here either — it's not specific to England's
+      // second tier (Scottish Championship, World Championship, European Championship qualifiers
+      // etc. all share that single generic word) and was pulling unrelated matches into this
+      // category. matchComp.id is already the properly-resolved competition identity by the
+      // time it reaches here, so it alone is the authoritative signal.
       return (
         canonical === 'soccer' &&
         !compLower.includes('league one') &&
@@ -361,7 +366,6 @@ export function matchesCategoryFilter(
         !idLower.includes('eng.1') &&
         (matchComp.id === 'efl_championship' ||
           compLower.includes('efl championship') ||
-          compLower === 'championship' ||
           compLower === 'sky bet championship' ||
           idLower.includes('eng.2'))
       );

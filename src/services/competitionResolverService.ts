@@ -949,7 +949,13 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     logoUrl: LEAGUE_EMBLEMS['efl-championship'],
     accentColor: '#002B49',
     sport: 'soccer',
-    providerAliases: ['eng.2', 'efl championship', 'sky bet championship', 'championship'],
+    // Deliberately no bare 'championship' alias: matchesAliasToken does word-boundary matching,
+    // so that single generic word would match ANY competition anywhere in the world whose name
+    // contains it as a standalone word (Scottish Championship, World Championship, European
+    // Championship qualifiers, etc.) — not just England's second tier. A real EFL Championship
+    // fixture always carries its actual team names, which the clubSignatures fallback below
+    // (Stage 2 of resolution) already catches independently, so nothing genuine is lost.
+    providerAliases: ['eng.2', 'efl championship', 'sky bet championship'],
     clubSignatures: ['leeds united', 'sheffield united', 'sunderland', 'burnley', 'west brom', 'norwich city', 'middlesbrough'],
   },
   efl_league_one: {
