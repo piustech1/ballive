@@ -9,15 +9,16 @@
  * 3. Failure fallback: Clean dark surface (#161224 / #0E0D14).
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
-  Image,
   StyleSheet,
   StyleProp,
   ViewStyle,
   ImageStyle,
+  LayoutChangeEvent,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { isGenuineEventArtwork } from '../../utils/sportBackgroundResolver';
 import { DEFAULT_CREST } from '../../utils/teamCrestResolver';
@@ -80,6 +81,17 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = Rea
     originalArtworkUrl && isGenuineEventArtwork(originalArtworkUrl)
   );
 
+  // Crest size must track the card's actual rendered width, not a fixed pixel constant - a 68-76px
+  // crest is proportionate on a wide hero card but swallows the center competition emblem on a
+  // narrow compact grid card. Measuring width here keeps each crest a fixed FRACTION of its own
+  // card (clamped to sane bounds), so it scales down cleanly instead of colliding regardless of
+  // where this component is used.
+  const [containerWidth, setContainerWidth] = useState(0);
+  const handleLayout = useCallback((e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    setContainerWidth(prev => (Math.abs(prev - w) > 1 ? w : prev));
+  }, []);
+
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
   useEffect(() => {
@@ -102,10 +114,19 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = Rea
     return teamEmblemService.resolveRemoteUrl(awayTeamId, awayCrest, awayTeamName, sport) || DEFAULT_CREST;
   }, [shouldUseOriginal, awayCrest, awayTeamId, awayTeamName, sport]);
 
-  const emblemSize = featured ? 76 : preserveAspectComposition ? 74 : 68;
+  // Each side zone is 28% of card width (6%-34% and 66%-94%); keep the crest comfortably inside
+  // it rather than filling it edge-to-edge, so it never brushes the reserved 38%-62% center zone
+  // even with generous zone padding. Falls back to the old fixed sizes before the first layout
+  // measurement lands.
+  const fallbackSize = featured ? 76 : preserveAspectComposition ? 74 : 68;
+  const emblemSize = containerWidth > 0
+    ? Math.min(84, Math.max(30, Math.round(containerWidth * 0.17)))
+    : fallbackSize;
+  const scrimSize = Math.round(emblemSize * 1.5);
 
   return (
     <View
+      onLayout={handleLayout}
       style={[
         styles.container,
         disableBorderRadius && { borderRadius: 0 },
@@ -118,9 +139,9 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = Rea
         <Image
           source={{ uri: originalArtworkUrl }}
           style={[StyleSheet.absoluteFillObject, styles.originalImage, imageStyle]}
-          resizeMode="cover"
-          resizeMethod="resize"
-          fadeDuration={0}
+          contentFit="cover"
+          transition={0}
+          cachePolicy="disk"
           onError={() => setImageLoadFailed(true)}
         />
       ) : (
@@ -130,22 +151,28 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = Rea
             <Image
               source={fallbackSource}
               style={[StyleSheet.absoluteFillObject, styles.fallbackImage]}
-              resizeMode="cover"
-              resizeMethod="resize"
-              fadeDuration={0}
+              contentFit="cover"
+              transition={0}
+              cachePolicy="memory-disk"
             />
           )}
           <View
             style={[
               StyleSheet.absoluteFillObject,
-              styles.emblemsContainer,
-              preserveAspectComposition && { paddingHorizontal: 28 },
               emblemsTopInset !== undefined && { paddingTop: emblemsTopInset },
               emblemsBottomInset !== undefined && { paddingBottom: emblemsBottomInset },
             ]}
             pointerEvents="none"
           >
+            {/* Left (home) safe zone: 6%-34% width. Never enters the reserved 38%-62% center
+                zone, where the fallback template's own competition emblem lives. */}
             <View style={styles.leftEmblemSlot}>
+              <View
+                style={[
+                  styles.crestScrim,
+                  { width: scrimSize, height: scrimSize, borderRadius: scrimSize / 2 },
+                ]}
+              />
               <TeamCrest
                 uri={resolvedHomeCrest}
                 teamId={homeTeamId}
@@ -154,7 +181,14 @@ export const MatchArtworkBackground: React.FC<MatchArtworkBackgroundProps> = Rea
                 size={emblemSize}
               />
             </View>
+            {/* Right (away) safe zone: 66%-94% width - mirrors the left zone exactly. */}
             <View style={styles.rightEmblemSlot}>
+              <View
+                style={[
+                  styles.crestScrim,
+                  { width: scrimSize, height: scrimSize, borderRadius: scrimSize / 2 },
+                ]}
+              />
               <TeamCrest
                 uri={resolvedAwayCrest}
                 teamId={awayTeamId}
@@ -228,24 +262,31 @@ const styles = StyleSheet.create({
     right: 0,
     height: '32%',
   },
-  emblemsContainer: {
-    flexDirection: 'row',
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-  },
+  // Hard percentage safe zones, independent of the card's actual pixel width: left occupies
+  // 6%-34%, right occupies 66%-94% (mirrored via `right`), leaving 34%-66% permanently clear for
+  // the fallback template's own center competition emblem - a 38%-62% reservation sits safely
+  // nested inside that gap with margin either side.
   leftEmblemSlot: {
+    position: 'absolute',
+    left: '6%',
+    width: '28%',
+    top: 0,
+    bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'transparent',
   },
   rightEmblemSlot: {
+    position: 'absolute',
+    right: '6%',
+    width: '28%',
+    top: 0,
+    bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'transparent',
+  },
+  crestScrim: {
+    position: 'absolute',
+    backgroundColor: 'rgba(10, 15, 28, 0.34)',
   },
 });
 
