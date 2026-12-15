@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Image, StyleSheet } from 'react-native';
+import { View, Image, StyleSheet, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BalliveWordmark } from '../../components/common/BalliveWordmark';
 import Colors from '../../theme/colors';
@@ -12,10 +12,17 @@ interface TVSplashScreenProps {
 
 export const TVSplashScreen: React.FC<TVSplashScreenProps> = ({ progress }) => {
   const clamped = Math.max(0, Math.min(1, progress));
+  const { width, height } = useWindowDimensions();
 
   return (
     <View style={styles.container}>
-      <Image source={SPLASH_BACKGROUND} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+      <Image
+        source={SPLASH_BACKGROUND}
+        style={{ width, height }}
+        resizeMode="cover"
+        resizeMethod="resize"
+        fadeDuration={0}
+      />
       <LinearGradient
         colors={['transparent', 'rgba(14,13,20,0.55)', Colors.background]}
         locations={[0, 0.55, 1]}

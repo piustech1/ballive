@@ -1,10 +1,10 @@
-import React from 'react';
-import { View, Image, StyleSheet, ImageSourcePropType } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Animated, StyleSheet, ImageSourcePropType, useWindowDimensions, AppState } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Colors from '../../theme/colors';
 
 interface TVFrostedHeaderProps {
-  source: ImageSourcePropType;
+  sources: ImageSourcePropType[];
   heightPercent?: number;
   children?: React.ReactNode;
 }
@@ -12,14 +12,80 @@ interface TVFrostedHeaderProps {
 /**
  * TV port of CurvedHeaderPlayerBackground + FrostedBottomFade: the hero photo sits edge-to-edge
  * at the very top of the frame (no safe-area padding holding it back), a left-to-right scrim
- * keeps the left-anchored content legible while the right side of the photo stays sharp, and a
- * 9-stop smoothstep gradient dissolves the bottom of the image into the solid page background —
- * the same math as FrostedBottomFade.tsx, not an approximation.
+ * keeps the left-anchored content legible while the right side of the photo stays sharp, a
+ * 9-stop smoothstep gradient dissolves the bottom into the solid page background — the same
+ * math as FrostedBottomFade.tsx — and, matching mobile, the artwork itself rotates through the
+ * curated pool every 9s with a crossfade rather than sitting on one static image.
  */
-export const TVFrostedHeader: React.FC<TVFrostedHeaderProps> = ({ source, heightPercent = 38, children }) => {
+export const TVFrostedHeader: React.FC<TVFrostedHeaderProps> = ({ sources, heightPercent = 38, children }) => {
+  const { width, height } = useWindowDimensions();
+  const pixelHeight = Math.round((height * heightPercent) / 100);
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [prevIndex, setPrevIndex] = useState<number | null>(null);
+  const currentIndexRef = useRef(0);
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (sources.length <= 1) return;
+
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+    const appStateRef = { current: AppState.currentState };
+
+    const start = () => {
+      if (intervalId) clearInterval(intervalId);
+      intervalId = setInterval(() => {
+        const fromIdx = currentIndexRef.current;
+        const toIdx = (fromIdx + 1) % sources.length;
+        currentIndexRef.current = toIdx;
+        setPrevIndex(fromIdx);
+        setCurrentIndex(toIdx);
+        fadeAnim.setValue(0);
+        Animated.timing(fadeAnim, { toValue: 1, duration: 650, useNativeDriver: true }).start(() => {
+          setPrevIndex(null);
+        });
+      }, 9000);
+    };
+
+    start();
+    const sub = AppState.addEventListener('change', next => {
+      appStateRef.current = next;
+      if (next === 'active') start();
+      else if (intervalId) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    });
+
+    return () => {
+      if (intervalId) clearInterval(intervalId);
+      sub.remove();
+    };
+  }, [sources.length, fadeAnim]);
+
+  const topOpacity = fadeAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
+
   return (
-    <View style={[styles.container, { height: `${heightPercent}%` }]}>
-      <Image source={source} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+    <View style={[styles.container, { height: pixelHeight }]}>
+      {prevIndex !== null && (
+        <Animated.Image
+          source={sources[prevIndex]}
+          style={{ width, height: pixelHeight, position: 'absolute' }}
+          resizeMode="cover"
+          resizeMethod="resize"
+          fadeDuration={0}
+        />
+      )}
+      <Animated.Image
+        source={sources[currentIndex]}
+        style={[
+          { width, height: pixelHeight, position: 'absolute' },
+          prevIndex !== null && { opacity: topOpacity },
+        ]}
+        resizeMode="cover"
+        resizeMethod="resize"
+        fadeDuration={0}
+      />
 
       <LinearGradient
         colors={[

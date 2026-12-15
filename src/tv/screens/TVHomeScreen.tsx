@@ -1,9 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, AppState } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  FlatList,
+  ListRenderItem,
+  Image,
+  AppState,
+  Platform,
+  useWindowDimensions,
+  findNodeHandle,
+} from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
+import { CompetitionBrandAsset } from '../../constants/competitionAssets';
 import { TVFrostedHeader } from '../components/TVFrostedHeader';
 import { TVGlassNav } from '../components/TVGlassNav';
 import { TVFocusable } from '../components/TVFocusable';
-import { TVType, TV_SAFE_MARGIN } from '../theme/tvTheme';
+import { TVMatchOfTheDayBento } from '../components/TVMatchOfTheDayBento';
+import { TVType } from '../theme/tvTheme';
 import Colors from '../../theme/colors';
 import { TabDestination } from '../../components/navigation/BottomNavigation';
 import { UniversalMatchCard } from '../../components/common/UniversalMatchCard';
@@ -23,9 +38,16 @@ interface TVHomeScreenProps {
   onSelectTab: (tab: TabDestination) => void;
 }
 
+// Horizontal carousels bleed to the real screen edge; only a small lead-in/out inset, not the
+// full safe-margin — the screen edge itself is what stops them, not an internal container.
+const EDGE_INSET = 24;
+const TEXT_INSET = 32;
+
 export const TVHomeScreen: React.FC<TVHomeScreenProps> = ({ activeTab, onSelectTab }) => {
   const { navigate } = useAppNavigationActions();
   const { profile, isTeamFollowed, isLeagueFollowed } = useProfile();
+  const { height: windowHeight } = useWindowDimensions();
+  const headerHeight = Math.round(windowHeight * 0.36);
 
   const [liveMatches, setLiveMatches] = useState<LiveMatch[]>(() =>
     streamingApiService
@@ -70,8 +92,8 @@ export const TVHomeScreen: React.FC<TVHomeScreenProps> = ({ activeTab, onSelectT
   const { motdMatch } = useMatchOfTheDay(liveMatches);
   const upcomingRow = useMemo(() => sortedMatches.filter(m => m.id !== motdMatch?.id).slice(0, 8), [sortedMatches, motdMatch]);
 
-  const heroSource = useMemo(
-    () => playerAssetService.getAthletePool({ screen: 'home', sport: 'soccer' })[0]?.source,
+  const heroSources = useMemo(
+    () => playerAssetService.getAthletePool({ screen: 'home', sport: 'soccer' }).map(a => a.source),
     []
   );
 
@@ -83,81 +105,188 @@ export const TVHomeScreen: React.FC<TVHomeScreenProps> = ({ activeTab, onSelectT
     [navigate]
   );
 
+  // Full list, matching mobile — no arbitrary cutoff. Categories has no "view all" destination,
+  // so the last tile traps RIGHT on itself (self-referencing nextFocusRight) instead of letting
+  // Android's geometric focus-search jump focus somewhere unrelated on screen.
+  const categories = COMPETITION_BRAND_ASSETS;
+  const lastCategoryId = categories[categories.length - 1]?.id;
+  const lastCatRef = useRef<any>(null);
+  const [lastCatHandle, setLastCatHandle] = useState<number | null>(null);
+  useEffect(() => {
+    setLastCatHandle(null);
+    const t = setTimeout(() => {
+      const handle = lastCatRef.current ? findNodeHandle(lastCatRef.current) : null;
+      if (handle) setLastCatHandle(handle);
+    }, 50);
+    return () => clearTimeout(t);
+  }, [lastCategoryId]);
+
+  const catKeyExtractor = useCallback((item: CompetitionBrandAsset) => item.id, []);
+  const catStride = 220 + 14;
+  const catGetItemLayout = useCallback(
+    (_: ArrayLike<CompetitionBrandAsset> | null | undefined, index: number) => ({
+      length: catStride,
+      offset: catStride * index,
+      index,
+    }),
+    [catStride]
+  );
+  const renderCatItem: ListRenderItem<CompetitionBrandAsset> = useCallback(
+    ({ item: cat }) => {
+      const isLast = cat.id === lastCategoryId;
+      return (
+        <TVFocusable
+          ref={isLast ? lastCatRef : undefined}
+          style={[styles.catTile, cat.surfaceColor ? { backgroundColor: cat.surfaceColor } : null]}
+          focusedStyle={styles.catTileFocused}
+          nextFocusRight={isLast ? lastCatHandle : undefined}
+          onPress={() => handleCategorySelect(cat.id)}
+          accessibilityRole="button"
+          accessibilityLabel={cat.label}
+        >
+          {cat.cover ? (
+            <Image
+              source={cat.cover}
+              style={styles.catImage}
+              resizeMode="cover"
+              resizeMethod="resize"
+              fadeDuration={0}
+            />
+          ) : cat.logo ? (
+            <View style={styles.catLogoWrap}>
+              <Image
+                source={cat.logo}
+                style={styles.catLogo}
+                resizeMode="contain"
+                resizeMethod="resize"
+                fadeDuration={0}
+              />
+            </View>
+          ) : null}
+          <View style={styles.catLabelWrap}>
+            <Text style={styles.catLabel} numberOfLines={1}>{cat.label}</Text>
+          </View>
+        </TVFocusable>
+      );
+    },
+    [handleCategorySelect, lastCategoryId, lastCatHandle]
+  );
+
+  const matchKeyExtractor = useCallback((item: LiveMatch) => item.id, []);
+  const matchStride = 320 + 16;
+  const matchGetItemLayout = useCallback(
+    (_: ArrayLike<LiveMatch> | null | undefined, index: number) => ({
+      length: matchStride,
+      offset: matchStride * index,
+      index,
+    }),
+    [matchStride]
+  );
+  const renderMatchItem: ListRenderItem<LiveMatch> = useCallback(
+    ({ item: match }) => (
+      <UniversalMatchCard
+        match={match}
+        layout="carousel"
+        focusable
+        style={styles.matchCard}
+        focusedStyle={styles.cardFocused}
+        onPress={() => navigateToMatch(navigate, match)}
+      />
+    ),
+    [navigate]
+  );
+
+  const handleViewAllLiveStreams = useCallback(() => {
+    navigate({ name: 'AllLiveStreams' });
+  }, [navigate]);
+
+  const seeAllMatchesFooter = useMemo(
+    () => (
+      <TVFocusable
+        style={styles.seeAllTile}
+        focusedStyle={styles.catTileFocused}
+        onPress={handleViewAllLiveStreams}
+        accessibilityRole="button"
+        accessibilityLabel="See all live and upcoming matches"
+      >
+        <ChevronRight size={28} color="#FFFFFF" strokeWidth={2.4} />
+        <Text style={styles.seeAllLabel}>See All</Text>
+      </TVFocusable>
+    ),
+    [handleViewAllLiveStreams]
+  );
+
   return (
     <View style={styles.container}>
-      {heroSource ? (
-        <TVFrostedHeader source={heroSource} heightPercent={36}>
-          <View style={styles.headerContent}>
-            <TVGlassNav activeTab={activeTab} onSelectTab={onSelectTab} />
+      <View style={{ height: headerHeight }}>
+        {heroSources.length > 0 ? (
+          <TVFrostedHeader sources={heroSources} heightPercent={100}>
+            <View style={styles.headerContent}>
+              <TVGlassNav activeTab={activeTab} onSelectTab={onSelectTab} />
+            </View>
+          </TVFrostedHeader>
+        ) : (
+          <View style={[styles.headerFallback, { height: '100%' }]}>
+            <View style={styles.headerContent}>
+              <TVGlassNav activeTab={activeTab} onSelectTab={onSelectTab} />
+            </View>
           </View>
-        </TVFrostedHeader>
-      ) : (
-        <View style={[styles.headerFallback, { height: '36%' }]}>
-          <View style={styles.headerContent}>
-            <TVGlassNav activeTab={activeTab} onSelectTab={onSelectTab} />
-          </View>
-        </View>
-      )}
+        )}
+      </View>
 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ height: '34%' }} />
-
-        <Text style={styles.sectionTitle}>Categories</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catRow}>
-          {COMPETITION_BRAND_ASSETS.filter(c => c.cover).slice(0, 12).map(cat => (
-            <TVFocusable
-              key={cat.id}
-              style={styles.catTile}
-              focusedStyle={styles.catTileFocused}
-              onPress={() => handleCategorySelect(cat.id)}
-              accessibilityRole="button"
-              accessibilityLabel={cat.label}
-            >
-              <Image source={cat.cover} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
-              <View style={styles.catLabelWrap}>
-                <Text style={styles.catLabel} numberOfLines={1}>{cat.label}</Text>
-              </View>
-            </TVFocusable>
-          ))}
-        </ScrollView>
+        <Text style={[styles.sectionTitle, styles.textInset]}>Categories</Text>
+        <FlatList
+          horizontal
+          data={categories}
+          keyExtractor={catKeyExtractor}
+          renderItem={renderCatItem}
+          getItemLayout={catGetItemLayout}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.catRow}
+          initialNumToRender={4}
+          maxToRenderPerBatch={3}
+          windowSize={3}
+          removeClippedSubviews={Platform.OS === 'android'}
+        />
 
         {motdMatch ? (
-          <>
+          <View style={styles.textInset}>
             <View style={styles.motdHeaderRow}>
-              <Text style={styles.sectionTitle}>Match of the day</Text>
+              <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>MATCH OF THE DAY</Text>
               <View style={styles.featuredBadge}>
                 <Text style={styles.featuredBadgeText}>FEATURED</Text>
               </View>
             </View>
-            <UniversalMatchCard
-              match={motdMatch}
-              layout="featured"
-              focusable
-              style={styles.motdCard}
-              focusedStyle={styles.cardFocused}
-              onPress={() => navigateToMatch(navigate, motdMatch)}
-            />
-          </>
+            <View style={{ marginTop: 14, marginBottom: 28 }}>
+              <TVMatchOfTheDayBento
+                match={motdMatch}
+                onPressWatch={() => navigateToMatch(navigate, motdMatch)}
+                onPressDetails={() => navigate({ name: 'MatchDetails', params: { matchup: motdMatch } })}
+              />
+            </View>
+          </View>
         ) : null}
 
-        <Text style={styles.sectionTitle}>Live &amp; Upcoming</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.matchRow}>
-          {upcomingRow.map(match => (
-            <UniversalMatchCard
-              key={match.id}
-              match={match}
-              layout="carousel"
-              focusable
-              style={styles.matchCard}
-              focusedStyle={styles.cardFocused}
-              onPress={() => navigateToMatch(navigate, match)}
-            />
-          ))}
-        </ScrollView>
+        <Text style={[styles.sectionTitle, styles.textInset]}>Live &amp; Upcoming</Text>
+        <FlatList
+          horizontal
+          data={upcomingRow}
+          keyExtractor={matchKeyExtractor}
+          renderItem={renderMatchItem}
+          getItemLayout={matchGetItemLayout}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.matchRow}
+          ListFooterComponent={seeAllMatchesFooter}
+          initialNumToRender={3}
+          maxToRenderPerBatch={3}
+          windowSize={3}
+          removeClippedSubviews={Platform.OS === 'android'}
+        />
       </ScrollView>
     </View>
   );
@@ -169,26 +298,22 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   headerFallback: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
     backgroundColor: Colors.surfaceCard,
   },
   headerContent: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: TV_SAFE_MARGIN,
-    paddingTop: TV_SAFE_MARGIN * 0.6,
+    ...StyleSheet.absoluteFillObject,
+    paddingHorizontal: TEXT_INSET,
+    paddingTop: TEXT_INSET * 0.6,
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: TV_SAFE_MARGIN,
-    paddingBottom: TV_SAFE_MARGIN,
+    paddingTop: 20,
+    paddingBottom: 40,
+  },
+  textInset: {
+    paddingHorizontal: TEXT_INSET,
   },
   sectionTitle: {
     fontSize: TVType.sectionTitle,
@@ -198,6 +323,7 @@ const styles = StyleSheet.create({
   },
   catRow: {
     gap: 14,
+    paddingHorizontal: EDGE_INSET,
     paddingBottom: 28,
   },
   catTile: {
@@ -206,6 +332,20 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceCard,
+  },
+  catImage: {
+    width: 220,
+    height: 124,
+  },
+  catLogoWrap: {
+    width: 220,
+    height: 124,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  catLogo: {
+    width: 110,
+    height: 80,
   },
   catTileFocused: {
     borderRadius: 12,
@@ -250,6 +390,7 @@ const styles = StyleSheet.create({
   },
   matchRow: {
     gap: 16,
+    paddingHorizontal: EDGE_INSET,
     paddingBottom: 12,
   },
   matchCard: {
@@ -259,12 +400,21 @@ const styles = StyleSheet.create({
   cardFocused: {
     borderWidth: 3,
     borderColor: Colors.categoryPremierLeague,
-    shadowColor: Colors.categoryPremierLeague,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.6,
-    shadowRadius: 14,
-    elevation: 10,
-    transform: [{ scale: 1.035 }],
+    borderRadius: 18,
+  },
+  seeAllTile: {
+    width: 110,
+    height: 124,
+    borderRadius: 12,
+    backgroundColor: Colors.surfaceCard,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  seeAllLabel: {
+    fontSize: TVType.micro,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 });
 

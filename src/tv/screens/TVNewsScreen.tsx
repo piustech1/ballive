@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, Image, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, Image, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { TVGlassNav } from '../components/TVGlassNav';
 import { TVFocusable } from '../components/TVFocusable';
@@ -20,13 +20,21 @@ export const TVNewsScreen: React.FC<TVNewsScreenProps> = ({ activeTab, onSelectT
   const [selected, setSelected] = useState<NewsArticle | null>(null);
   const displayed = selected || featured;
   const displayedMeta = displayed ? getNewsCategoryMeta(displayed.category) : null;
+  const { width, height } = useWindowDimensions();
+  const heroHeight = Math.round(height * 0.42);
 
   return (
     <View style={styles.container}>
       {displayed ? (
-        <View style={styles.hero}>
+        <View style={[styles.hero, { height: heroHeight }]}>
           {displayed.image ? (
-            <Image source={displayed.image} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
+            <Image
+              source={displayed.image}
+              style={{ width, height: heroHeight }}
+              resizeMode="cover"
+              resizeMethod="resize"
+              fadeDuration={0}
+            />
           ) : (
             <View style={[StyleSheet.absoluteFillObject, { backgroundColor: displayedMeta?.color }]} />
           )}
@@ -85,7 +93,13 @@ export const TVNewsScreen: React.FC<TVNewsScreenProps> = ({ activeTab, onSelectT
               accessibilityLabel={article.headline}
             >
               {article.image ? (
-                <Image source={article.image} style={styles.thumb} resizeMode="cover" />
+                <Image
+                  source={article.image}
+                  style={styles.thumb}
+                  resizeMode="cover"
+                  resizeMethod="resize"
+                  fadeDuration={0}
+                />
               ) : (
                 <View style={[styles.thumb, { backgroundColor: meta.color }]} />
               )}

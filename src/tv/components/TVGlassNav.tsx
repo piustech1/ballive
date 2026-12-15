@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { Home, Compass, Newspaper, User } from 'lucide-react-native';
@@ -24,6 +24,23 @@ const NAV_ITEMS: Array<{ key: TabDestination; icon: typeof Home }> = [
  * logo-left/controls-right rhythm of the mobile Header, confirmed as the direction to build.
  */
 export const TVGlassNav: React.FC<TVGlassNavProps> = ({ activeTab, onSelectTab }) => {
+  // Claims real D-pad focus exactly once per mount (Home, by default) — Android has nothing to
+  // move focus away FROM otherwise. `hasTVPreferredFocus` calls View.requestFocus() from inside
+  // the native prop setter, which can fire before the view is actually attached to the window —
+  // a plain Android requestFocus() silently no-ops in that case. Starting false and flipping true
+  // one tick later guarantees the view is attached by the time the real request fires; flipping
+  // back off after that stops later re-renders (e.g. Home's 25s match-data poll) from re-issuing
+  // the claim and yanking focus back once the user has moved elsewhere.
+  const [claimInitialFocus, setClaimInitialFocus] = useState(false);
+  useEffect(() => {
+    const onTimer = setTimeout(() => setClaimInitialFocus(true), 150);
+    const offTimer = setTimeout(() => setClaimInitialFocus(false), 600);
+    return () => {
+      clearTimeout(onTimer);
+      clearTimeout(offTimer);
+    };
+  }, []);
+
   return (
     <View style={styles.row} pointerEvents="box-none">
       <BalliveWordmark width={150} />
@@ -38,6 +55,7 @@ export const TVGlassNav: React.FC<TVGlassNavProps> = ({ activeTab, onSelectTab }
               key={item.key}
               style={[styles.gitem, isActive && styles.gitemActive]}
               focusedStyle={styles.gitemFocused}
+              hasTVPreferredFocus={claimInitialFocus && item.key === 'Home'}
               onPress={() => onSelectTab(item.key)}
               accessibilityRole="button"
               accessibilityLabel={item.key}
