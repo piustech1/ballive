@@ -69,24 +69,28 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  // Fullscreen is sized from live window metrics. Rotation is handled through
-  // `configChanges`, so the Activity is never recreated; percentage-only styles
-  // let the WebView keep its pre-rotation width, which shrinks the video into a
-  // portrait column with a dead black band on the right. Real pixel dimensions
-  // force a native re-layout without reloading the stream.
+  // Fullscreen is sized from live window metrics, applied both to the outer frame and (via the
+  // WebView's `key`, below) by forcing a fresh WebView on the fullscreen transition.
+  //
+  // Three earlier attempts tried to resize the EXISTING WebView in place on rotation (real pixel
+  // dimensions on the native view, then a JS resize-dispatch, then forcing the internal <video>
+  // element to an explicit size) and none of them held up on-device. The actual structural reason:
+  // TV always renders this component with isFullscreen=true from its very first mount, so its
+  // WebView is only ever born once, already at its final size - it never goes through a live
+  // resize at all, which is exactly why TV never had this bug. Mobile mounts small/inline first
+  // and only becomes fullscreen on rotation, which means resizing an ALREADY-CREATED Android
+  // WebView surface - a well-documented class of bug (e.g. Mozilla bug 1656223: a post-rotation
+  // reflow racing the content viewer's own size update) that CSS/JS-level workarounds keep failing
+  // to reliably work around. Making the WebView's `key` include `isFullscreen` (below) makes mobile
+  // behave like TV: a brand new WebView is born already at the correct fullscreen size instead of
+  // trying to coerce the old one. Trade-off: the stream briefly reloads on entering/exiting
+  // fullscreen - a visible but short rebuffer, in exchange for actually being correct.
   const fullscreenFrame = { width: windowWidth, height: windowHeight };
   const fullscreenControlInsets = resolveFullscreenControlInsets(insets);
 
-  // The fix above only resizes the native WebView surface. Its internal Chromium document still
-  // computes `width: 100%` against whatever viewport size it last measured - on Android that does
-  // NOT automatically re-run just because the host surface resized via configChanges, so the video
-  // (or the iframe embed) can keep rendering at its pre-rotation width with a dead band made of the
-  // page's own background color. Confirmed on-device across two attempts: reading `window.innerWidth`
-  // *inside* the injected script is itself unreliable here - this is the same root cause as Mozilla
-  // bug 1656223 (a post-rotation reflow running before the content viewer's own size had actually
-  // updated, so the reflow baked in the stale size). Passing the already-correct dimensions down
-  // from RN's `useWindowDimensions()` as literals, instead of trusting the WebView to know its own
-  // size yet, removes that race entirely.
+  // Secondary, best-effort insurance only - covers dimension changes that happen WITHOUT a
+  // fullscreen toggle (e.g. a foldable unfolding, a software nav bar showing/hiding) that the
+  // remount above wouldn't catch since `isFullscreen` itself didn't change.
   const nudgeWebViewLayout = useCallback((w: number, h: number) => {
     webViewRef.current?.injectJavaScript(`
       (function() {
@@ -583,7 +587,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         {!isOffline ? (
           <View style={[StyleSheet.absoluteFill, isFullscreen && fullscreenFrame]}>
             <WebView
-              key={`webview-${activeStream?.url || 'none'}-${selectedServerIndex}-${retryKey}`}
+              key={`webview-${activeStream?.url || 'none'}-${selectedServerIndex}-${retryKey}-${isFullscreen ? 'fs' : 'inline'}`}
               ref={webViewRef}
               originWhitelist={['*']}
               source={{ html: playerHtml, baseUrl: 'https://s-u.in/' }}
