@@ -52,8 +52,8 @@ export const TVLivePlayerScreen: React.FC<TVLivePlayerScreenProps> = ({ match })
         const mirrors = await streamingApiService.resolveStreamMirrors(
           match.id,
           match.competition,
-          match.homeTeam.name,
-          match.awayTeam.name
+          match.homeTeam?.name,
+          match.awayTeam?.name
         );
         if (!isMounted) return;
         if (mirrors.length > 0) {
@@ -105,9 +105,9 @@ export const TVLivePlayerScreen: React.FC<TVLivePlayerScreenProps> = ({ match })
         isLive
         isFullscreen
         poster={match.poster || undefined}
-        title={`${match.homeTeam.name} vs ${match.awayTeam.name}`}
-        homeTeamName={match.homeTeam.name}
-        awayTeamName={match.awayTeam.name}
+        title={`${match.homeTeam?.name || 'Home'} vs ${match.awayTeam?.name || 'Away'}`}
+        homeTeamName={match.homeTeam?.name}
+        awayTeamName={match.awayTeam?.name}
         borderRadius={0}
         style={{ width, height }}
         onStreamEnded={goBack}
