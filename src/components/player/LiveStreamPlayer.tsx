@@ -497,10 +497,11 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
           styles.videoViewport,
           effectiveRadius > 0 && { borderRadius: effectiveRadius },
           isFullscreen && styles.fullscreenViewport,
+          isFullscreen && fullscreenFrame,
         ]}
       >
         {!isOffline ? (
-          <View style={StyleSheet.absoluteFill}>
+          <View style={[StyleSheet.absoluteFill, isFullscreen && fullscreenFrame]}>
             <WebView
               key={`webview-${activeStream?.url || 'none'}-${selectedServerIndex}-${retryKey}`}
               ref={webViewRef}
@@ -510,6 +511,15 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
               style={[
                 styles.webView,
                 effectiveRadius > 0 && { borderRadius: effectiveRadius },
+                // Percentage-based width/height alone isn't enough here: when fullscreen is
+                // entered via an orientation lock (configChanges, so the Activity itself is
+                // never recreated), Android's own WebView surface has a well-documented history
+                // of not reliably re-measuring its internal Chromium content from a resized
+                // parent's percentage-resolved layout alone, leaving the video rendered at its
+                // pre-rotation width with a dead region on the right. Setting the explicit real
+                // pixel dimensions directly on the WebView itself (not just its ancestors) forces
+                // that native re-measure every time, with no percentage-resolution hop to fail.
+                isFullscreen && fullscreenFrame,
               ]}
               javaScriptEnabled={true}
               domStorageEnabled={true}
