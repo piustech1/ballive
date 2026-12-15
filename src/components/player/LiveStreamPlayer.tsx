@@ -80,28 +80,53 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   // The fix above only resizes the native WebView surface. Its internal Chromium document still
   // computes `width: 100%` against whatever viewport size it last measured - on Android that does
   // NOT automatically re-run just because the host surface resized via configChanges, so the video
-  // (or the iframe embed) can keep rendering at its pre-rotation width with a dead band on the
-  // right/bottom made of the page's own background color. Dispatching a resize event lets any
-  // listener (hls.js, an embedded site's own player) react; toggling display forces Chromium's
-  // compositor to actually re-tile at the current surface size even when nothing is listening.
+  // (or the iframe embed) can keep rendering at its pre-rotation width with a dead band made of the
+  // page's own background color. Confirmed on-device: dispatching `resize` + reflowing <body> alone
+  // only fixes the DOM layout (the dead band went from lopsided-right to centered, i.e. the *box*
+  // is now the full new width) - the actual <video> stays pinned to its old rendered surface size,
+  // because an Android WebView's hardware-composited video surface doesn't repaint at a new size
+  // just because its CSS box resized. Nudging the element itself to an explicit pixel size (not a
+  // percentage) and back forces Chromium to actually reallocate/recompose that surface. Injecting
+  // twice (quickly, then again once rotation has fully settled) covers both timing cases.
+  const nudgeWebViewLayout = useCallback(() => {
+    webViewRef.current?.injectJavaScript(`
+      (function() {
+        try {
+          window.dispatchEvent(new Event('resize'));
+          var w = window.innerWidth, h = window.innerHeight;
+          var video = document.getElementById('streamVideo');
+          if (video) {
+            video.style.width = w + 'px';
+            video.style.height = h + 'px';
+            void video.offsetHeight;
+            video.style.width = '100%';
+            video.style.height = '100%';
+          }
+          var frame = document.getElementById('embedFrame');
+          if (frame) {
+            frame.style.width = w + 'px';
+            frame.style.height = h + 'px';
+            void frame.offsetHeight;
+            frame.style.width = '100%';
+            frame.style.height = '100%';
+          }
+          document.body.style.display = 'none';
+          void document.body.offsetHeight;
+          document.body.style.display = 'flex';
+        } catch (e) {}
+      })();
+      true;
+    `);
+  }, []);
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      webViewRef.current?.injectJavaScript(`
-        (function() {
-          try {
-            window.dispatchEvent(new Event('resize'));
-            var frame = document.getElementById('embedFrame');
-            if (frame) { frame.style.width = '100%'; frame.style.height = '100%'; }
-            document.body.style.display = 'none';
-            void document.body.offsetHeight;
-            document.body.style.display = 'flex';
-          } catch (e) {}
-        })();
-        true;
-      `);
-    }, 120);
-    return () => clearTimeout(timer);
-  }, [isFullscreen, windowWidth, windowHeight]);
+    const t1 = setTimeout(nudgeWebViewLayout, 120);
+    const t2 = setTimeout(nudgeWebViewLayout, 500);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [isFullscreen, windowWidth, windowHeight, nudgeWebViewLayout]);
 
   // Normalize server list
   const availableServers: StreamMirror[] = useMemo(() => {
