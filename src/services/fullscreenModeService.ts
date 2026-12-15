@@ -1,5 +1,6 @@
 import { NativeModules, Platform, StatusBar } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import { isTVDevice } from '../utils/deviceType';
 
 /**
  * Single owner of playback display-mode side effects.
@@ -40,8 +41,16 @@ function setNativeSystemBarsHidden(hidden: boolean): void {
 /**
  * Serializes orientation requests. Without this, a fast enter -> exit tap can
  * resolve the landscape lock after the portrait lock and leave the app rotated.
+ *
+ * A TV's display is physically fixed landscape — requesting a PORTRAIT_UP lock there
+ * doesn't rotate anything, it makes Android constrain the Activity's laid-out window to
+ * a portrait-shaped sub-region of the landscape screen, which reads as the whole app
+ * suddenly shrinking to a small preview. TV never needs an orientation lock at all, so
+ * this is a no-op there.
  */
 function lockOrientation(lock: ScreenOrientation.OrientationLock): Promise<void> {
+  if (isTVDevice()) return Promise.resolve();
+
   orientationQueue = orientationQueue
     .catch(() => undefined)
     .then(() => ScreenOrientation.lockAsync(lock))

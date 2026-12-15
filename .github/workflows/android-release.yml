@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Release tag name (e.g. v2.12.0)'
+        description: 'Release tag name (e.g. v2.13.0)'
         required: false
-        default: 'v2.12.0'
+        default: 'v2.13.0'
   release:
     types: [published]
 
@@ -83,29 +83,29 @@ jobs:
       - name: 🚀 Publish BALLIVE.apk to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.12.0') }}
-          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.12.0' }} — Final Polish: Follow Personalisation, Push Notifications, Fixes"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || (github.event.inputs.release_tag != '' && github.event.inputs.release_tag || 'v2.13.0') }}
+          name: "BALLIVE ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v2.13.0' }} — Android TV: Real D-pad Navigation, Icons, Fixes"
           body: |
-            ## 🚀 BALLIVE v2.12.0 — Final Polish Pass
+            ## 🚀 BALLIVE v2.13.0 — Android TV Navigation Overhaul
 
-            - 🧹 **Saved functionality fully removed**: bookmark icons/buttons, the orphaned hook/service and placeholder screen are gone. Follow Teams/Competitions is untouched.
-            - ⭐ **Follow personalisation**: followed teams'/competitions' live matches, fixtures and results now surface first on Home and Discover (nothing hidden), and News boosts articles that genuinely mention a followed name.
-            - 📰 **News tap-to-preview**: tapping any "Latest" item now crossfades it into the big top-story header in place — no new screen.
-            - 🔔 **Real push notifications (new)**: `expo-notifications` + a Firebase Cloud Functions backend (`functions/index.js`) that detects match kickoff/live/finished transitions for followed teams/competitions, sends FCM pushes, and writes a real in-app notification inbox (`NotificationsScreen.tsx`) with tap-to-navigate. **Requires manual Firebase Console steps before it's live** — see `functions/README.md`.
-            - 🏆 **EFL/League One/Two fixed**: root cause was a missing sponsor-name alias (`"Sky Bet League One/Two"`) in `sportsApiService.ts`'s competition matcher.
-            - 🎨 **New assets**: real app icon, Bundesliga cover art, and the Home header's text logo replaced with the actual transparent wordmark.
-            - 🧰 **Filter sheet polish**, auth loading states verified already-complete, and a scoped responsiveness pass.
-            - 🔍 **Domestic cups investigated**: confirmed live against football-data.org — the plan genuinely has zero domestic cup competitions (13 total: top leagues + UCL/Euros/Libertadores/World Cup only). Nothing invented.
+            - 🎮 **Real D-pad navigation, finally**: core React Native's Android layer never reports native focus changes back to JS, so every TV screen now owns a JS-driven virtual focus system (fed by a native key bridge in `MainActivity.kt`) that drives the visible highlight directly. Covers Home, Categories, Match of the Day, News and Profile.
+            - 🏁 **Fixed the native/JS focus race**: Android's own focus search was still running in parallel and could silently fire a second, different action on SELECT — native D-pad/select key dispatch is now fully owned by the app, eliminating the lag, wrong-card selections and probabilistic nav bar access this caused.
+            - ✋ **Key-repeat filtering**: holding a direction no longer "jumps" multiple elements for one press.
+            - 🔙 **Guaranteed back navigation**: BACK/EXIT now reliably falls back to the Home tab on TV when there's nothing left to pop, instead of leaving you stuck on Profile/News with no way out.
+            - 🖼️ **Real app icons**: the Android launcher icon (all densities, adaptive + legacy + round), the Android TV banner, and the native pre-JS splash icon were all still Expo's default placeholder — replaced with the real BALLIVE logo everywhere.
+            - 🎬 **Fullscreen match screens**: selecting a live match jumps straight to the stream player; upcoming and finished matches get a fullscreen background with kickoff time or final score — no phone-style details page on TV.
+            - ⚡ **Performance**: category grid and match rows were fully re-rendering on every single keypress (defeating existing memoization); now only the row whose highlight actually changed re-renders.
+            - 🎨 Category grid spacing/cropping, header frost transitions, Match of the Day artwork, and the "See All" tile were all reworked per feedback.
 
             ### 📱 Download & Install
-            1. Download `BALLIVE.apk` below directly to your Android device.
+            1. Download `BALLIVE.apk` below directly to your Android device or TV.
             2. Tap to install (`com.piustech.ballive`).
 
             ### 🔍 Build Information
             - **Application Name**: BALLIVE
             - **Application ID**: `com.piustech.ballive`
-            - **Version**: 2.12.0
-            - **Version Code**: 77
+            - **Version**: 2.13.0
+            - **Version Code**: 78
             - **Target Android Version**: Android 14 (API 34)
             - **Compile SDK**: Android 15 (API 35)
             - **Architecture**: Universal (arm64-v8a, armeabi-v7a, x86, x86_64)

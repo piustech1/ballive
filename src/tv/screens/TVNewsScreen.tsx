@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Image, StyleSheet, ScrollView, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { TVGlassNav } from '../components/TVGlassNav';
+import { TVGlassNav, NAV_ITEMS } from '../components/TVGlassNav';
 import { TVFocusable } from '../components/TVFocusable';
 import { TVType, TV_SAFE_MARGIN } from '../theme/tvTheme';
 import Colors from '../../theme/colors';
@@ -9,11 +9,14 @@ import { TabDestination } from '../../components/navigation/BottomNavigation';
 import { useNews } from '../../hooks/useNews';
 import { NEWS_CATEGORIES, getNewsCategoryMeta, NewsArticle } from '../../constants/newsData';
 import { formatRelativeTime } from '../../utils/newsFormatters';
+import { subscribeTVKey } from '../tvKeyBus';
 
 interface TVNewsScreenProps {
   activeTab: TabDestination;
   onSelectTab: (tab: TabDestination) => void;
 }
+
+type SectionId = 'nav' | 'pills' | 'articles';
 
 export const TVNewsScreen: React.FC<TVNewsScreenProps> = ({ activeTab, onSelectTab }) => {
   const { featured, category, setCategory, items } = useNews();
@@ -22,6 +25,101 @@ export const TVNewsScreen: React.FC<TVNewsScreenProps> = ({ activeTab, onSelectT
   const displayedMeta = displayed ? getNewsCategoryMeta(displayed.category) : null;
   const { width, height } = useWindowDimensions();
   const heroHeight = Math.round(height * 0.42);
+
+  const visibleArticles = useMemo(() => items.slice(0, 10), [items]);
+
+  // Same JS-driven virtual focus pattern as TVHomeScreen — core RN never reports native
+  // Android focus changes back to JS, and MainActivity.kt now fully consumes D-pad/select
+  // keys before native focus search ever runs, so every TV screen must own this itself.
+  const sections = useMemo(
+    () => [
+      { id: 'nav' as SectionId, count: NAV_ITEMS.length },
+      { id: 'pills' as SectionId, count: NEWS_CATEGORIES.length },
+      { id: 'articles' as SectionId, count: visibleArticles.length },
+    ],
+    [visibleArticles.length]
+  );
+
+  const [sectionIdx, setSectionIdx] = useState(0);
+  const [itemIdx, setItemIdx] = useState(0);
+  const sectionsRef = useRef(sections);
+  const sectionIdxRef = useRef(sectionIdx);
+  sectionIdxRef.current = sectionIdx;
+  const itemIdxRef = useRef(itemIdx);
+  itemIdxRef.current = itemIdx;
+
+  const scrollViewRef = useRef<ScrollView>(null);
+  const articlesYRef = useRef<number | null>(null);
+
+  const performSelectRef = useRef<() => void>(() => {});
+  performSelectRef.current = () => {
+    const section = sectionsRef.current[sectionIdxRef.current];
+    if (!section) return;
+    const idx = itemIdxRef.current;
+    if (section.id === 'nav') {
+      onSelectTab(NAV_ITEMS[idx].key);
+    } else if (section.id === 'pills') {
+      const cat = NEWS_CATEGORIES[idx];
+      if (cat) {
+        setCategory(cat.slug);
+        setSelected(null);
+      }
+    } else if (section.id === 'articles') {
+      const article = visibleArticles[idx];
+      if (article) setSelected(article);
+    }
+  };
+
+  useEffect(() => {
+    const unsubscribe = subscribeTVKey(e => {
+      if (e.type === 'select') {
+        performSelectRef.current();
+        return;
+      }
+      const { direction } = e;
+      if (direction === 'left' || direction === 'right') {
+        const count = sectionsRef.current[sectionIdxRef.current]?.count ?? 1;
+        setItemIdx(prev => Math.max(0, Math.min(count - 1, prev + (direction === 'right' ? 1 : -1))));
+      } else {
+        const next = Math.max(
+          0,
+          Math.min(sectionsRef.current.length - 1, sectionIdxRef.current + (direction === 'down' ? 1 : -1))
+        );
+        setSectionIdx(next);
+        setItemIdx(0);
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  // Re-anchor by section id if the list reshapes under the user (e.g. article count changes).
+  useEffect(() => {
+    const prevId = sectionsRef.current[sectionIdxRef.current]?.id;
+    sectionsRef.current = sections;
+    if (!prevId) return;
+    const newIdx = sections.findIndex(s => s.id === prevId);
+    if (newIdx === -1) {
+      setSectionIdx(0);
+      setItemIdx(0);
+    } else if (newIdx !== sectionIdxRef.current) {
+      setSectionIdx(newIdx);
+      setItemIdx(prev => Math.max(0, Math.min(sections[newIdx].count - 1, prev)));
+    }
+  }, [sections]);
+
+  useEffect(() => {
+    const section = sections[sectionIdx];
+    if (!section) return;
+    if (section.id === 'nav' || section.id === 'pills') {
+      scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+    } else if (section.id === 'articles' && articlesYRef.current !== null) {
+      scrollViewRef.current?.scrollTo({ y: Math.max(0, articlesYRef.current - 12), animated: true });
+    }
+  }, [sectionIdx, sections]);
+
+  const navFocusedIndex = sections[sectionIdx]?.id === 'nav' ? itemIdx : null;
+  const pillsFocused = sections[sectionIdx]?.id === 'pills';
+  const articlesFocused = sections[sectionIdx]?.id === 'articles';
 
   return (
     <View style={styles.container}>
@@ -44,7 +142,7 @@ export const TVNewsScreen: React.FC<TVNewsScreenProps> = ({ activeTab, onSelectT
             style={StyleSheet.absoluteFillObject}
           />
           <View style={styles.navRow}>
-            <TVGlassNav activeTab={activeTab} onSelectTab={onSelectTab} />
+            <TVGlassNav activeTab={activeTab} onSelectTab={onSelectTab} focusedIndex={navFocusedIndex} />
           </View>
           <View style={styles.heroText}>
             <View style={[styles.topBadge, { backgroundColor: displayedMeta?.color }]}>
@@ -58,16 +156,17 @@ export const TVNewsScreen: React.FC<TVNewsScreenProps> = ({ activeTab, onSelectT
         </View>
       ) : (
         <View style={[styles.navRow, { position: 'relative' }]}>
-          <TVGlassNav activeTab={activeTab} onSelectTab={onSelectTab} />
+          <TVGlassNav activeTab={activeTab} onSelectTab={onSelectTab} focusedIndex={navFocusedIndex} />
         </View>
       )}
 
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollViewRef} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillRow}>
-          {NEWS_CATEGORIES.map(cat => (
+          {NEWS_CATEGORIES.map((cat, index) => (
             <TVFocusable
               key={cat.slug}
               style={[styles.pill, category === cat.slug && { backgroundColor: cat.color }]}
+              focused={pillsFocused && itemIdx === index}
               onPress={() => {
                 setCategory(cat.slug);
                 setSelected(null);
@@ -80,39 +179,42 @@ export const TVNewsScreen: React.FC<TVNewsScreenProps> = ({ activeTab, onSelectT
           ))}
         </ScrollView>
 
-        {items.slice(0, 10).map((article, index) => {
-          const meta = getNewsCategoryMeta(article.category);
-          const isSelected = selected?.id === article.id;
-          return (
-            <TVFocusable
-              key={article.id}
-              style={[styles.row, isSelected && styles.rowSelected]}
-              focusedStyle={styles.rowFocused}
-              onPress={() => setSelected(article)}
-              accessibilityRole="button"
-              accessibilityLabel={article.headline}
-            >
-              {article.image ? (
-                <Image
-                  source={article.image}
-                  style={styles.thumb}
-                  resizeMode="cover"
-                  resizeMethod="resize"
-                  fadeDuration={0}
-                />
-              ) : (
-                <View style={[styles.thumb, { backgroundColor: meta.color }]} />
-              )}
-              <View style={styles.rowText}>
-                <Text style={styles.headline} numberOfLines={2}>{article.headline}</Text>
-                <Text style={styles.summary} numberOfLines={2}>{article.summary}</Text>
-                <Text style={styles.meta} numberOfLines={1}>
-                  {meta.label} · {article.contextLabel} · {formatRelativeTime(article.publishedAt)}
-                </Text>
-              </View>
-            </TVFocusable>
-          );
-        })}
+        <View onLayout={e => { articlesYRef.current = e.nativeEvent.layout.y; }}>
+          {visibleArticles.map((article, index) => {
+            const meta = getNewsCategoryMeta(article.category);
+            const isSelected = selected?.id === article.id;
+            return (
+              <TVFocusable
+                key={article.id}
+                style={[styles.row, isSelected && styles.rowSelected]}
+                focusedStyle={styles.rowFocused}
+                focused={articlesFocused && itemIdx === index}
+                onPress={() => setSelected(article)}
+                accessibilityRole="button"
+                accessibilityLabel={article.headline}
+              >
+                {article.image ? (
+                  <Image
+                    source={article.image}
+                    style={styles.thumb}
+                    resizeMode="cover"
+                    resizeMethod="resize"
+                    fadeDuration={0}
+                  />
+                ) : (
+                  <View style={[styles.thumb, { backgroundColor: meta.color }]} />
+                )}
+                <View style={styles.rowText}>
+                  <Text style={styles.headline} numberOfLines={2}>{article.headline}</Text>
+                  <Text style={styles.summary} numberOfLines={2}>{article.summary}</Text>
+                  <Text style={styles.meta} numberOfLines={1}>
+                    {meta.label} · {article.contextLabel} · {formatRelativeTime(article.publishedAt)}
+                  </Text>
+                </View>
+              </TVFocusable>
+            );
+          })}
+        </View>
       </ScrollView>
     </View>
   );

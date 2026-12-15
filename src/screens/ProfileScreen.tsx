@@ -264,7 +264,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = React.memo(({ isFocus
                     { paddingVertical: layout.communityPaddingV },
                   ]}
                   activeOpacity={0.82}
-                  onPress={() => Linking.openURL('https://whatsapp.com').catch(() => {})}
+                  onPress={() => Linking.openURL('https://whatsapp.com/channel/0029VbEbsB3GpLHWFbK6sL0Q').catch(() => {})}
                   accessibilityRole="button"
                   accessibilityLabel="Join WhatsApp Channel"
                 >
@@ -289,7 +289,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = React.memo(({ isFocus
                     { paddingVertical: layout.communityPaddingV },
                   ]}
                   activeOpacity={0.82}
-                  onPress={() => Linking.openURL('https://tiktok.com').catch(() => {})}
+                  onPress={() => Linking.openURL('https://www.tiktok.com/@boris.the.lazy.dude').catch(() => {})}
                   accessibilityRole="button"
                   accessibilityLabel="Follow TikTok Community"
                 >

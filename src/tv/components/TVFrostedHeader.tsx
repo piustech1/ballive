@@ -5,7 +5,6 @@ import Colors from '../../theme/colors';
 
 interface TVFrostedHeaderProps {
   sources: ImageSourcePropType[];
-  heightPercent?: number;
   children?: React.ReactNode;
 }
 
@@ -16,10 +15,14 @@ interface TVFrostedHeaderProps {
  * 9-stop smoothstep gradient dissolves the bottom into the solid page background — the same
  * math as FrostedBottomFade.tsx — and, matching mobile, the artwork itself rotates through the
  * curated pool every 9s with a crossfade rather than sitting on one static image.
+ *
+ * Fills whatever fixed-height parent box it's given (absoluteFillObject on all four edges) —
+ * it must NOT compute its own pixel height from the window, or it renders past its parent's
+ * bounds and bleeds behind the rest of the page as a full-screen backdrop.
  */
-export const TVFrostedHeader: React.FC<TVFrostedHeaderProps> = ({ sources, heightPercent = 38, children }) => {
-  const { width, height } = useWindowDimensions();
-  const pixelHeight = Math.round((height * heightPercent) / 100);
+export const TVFrostedHeader: React.FC<TVFrostedHeaderProps> = ({ sources, children }) => {
+  const { width } = useWindowDimensions();
+  const [pixelHeight, setPixelHeight] = useState(0);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [prevIndex, setPrevIndex] = useState<number | null>(null);
@@ -66,8 +69,11 @@ export const TVFrostedHeader: React.FC<TVFrostedHeaderProps> = ({ sources, heigh
   const topOpacity = fadeAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
 
   return (
-    <View style={[styles.container, { height: pixelHeight }]}>
-      {prevIndex !== null && (
+    <View
+      style={styles.container}
+      onLayout={e => setPixelHeight(e.nativeEvent.layout.height)}
+    >
+      {prevIndex !== null && pixelHeight > 0 && (
         <Animated.Image
           source={sources[prevIndex]}
           style={{ width, height: pixelHeight, position: 'absolute' }}
@@ -138,10 +144,7 @@ export const TVFrostedHeader: React.FC<TVFrostedHeaderProps> = ({ sources, heigh
 
 const styles = StyleSheet.create({
   container: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
+    ...StyleSheet.absoluteFillObject,
     overflow: 'hidden',
   },
   topFeather: {

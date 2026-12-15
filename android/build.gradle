@@ -53,6 +53,16 @@ subprojects {
     tasks.configureEach { task ->
         if (task.name.startsWith("extract") && task.name.endsWith("Annotations")) {
             task.enabled = false
+            // Disabling this task means it never writes its typedef recipe, but AGP's
+            // sync*LibJars task still validates that file exists as a required input —
+            // pre-create an empty one (correct for a module with nothing to remap) so
+            // that validation passes instead of failing the whole build.
+            def variantLower = task.name.replaceFirst(/^extract/, "").replaceFirst(/Annotations$/, "").uncapitalize()
+            def recipeFile = file("$buildDir/intermediates/annotations_typedef_file/$variantLower/${task.name}/typedefs.txt")
+            recipeFile.parentFile.mkdirs()
+            if (!recipeFile.exists()) {
+                recipeFile.text = ""
+            }
         }
     }
 }

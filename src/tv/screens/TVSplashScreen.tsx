@@ -18,7 +18,7 @@ export const TVSplashScreen: React.FC<TVSplashScreenProps> = ({ progress }) => {
     <View style={styles.container}>
       <Image
         source={SPLASH_BACKGROUND}
-        style={{ width, height }}
+        style={[StyleSheet.absoluteFillObject, { width, height }]}
         resizeMode="cover"
         resizeMethod="resize"
         fadeDuration={0}

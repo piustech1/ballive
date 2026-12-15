@@ -40,6 +40,11 @@ export interface UniversalMatchCardProps {
   onFocus?: () => void;
   onBlur?: () => void;
   focusedStyle?: StyleProp<ViewStyle>;
+  /** TV only: externally-driven highlight from a JS D-pad virtual focus system — core RN never
+   * bridges native Android focus changes back to JS, so screens that need visible D-pad
+   * feedback must drive it from their own state rather than onFocus/onBlur. When provided,
+   * this replaces native focus tracking entirely. */
+  focused?: boolean;
 }
 
 /**
@@ -199,8 +204,10 @@ const UniversalMatchCardComponent: React.FC<UniversalMatchCardProps> = ({
   onFocus,
   onBlur,
   focusedStyle,
+  focused,
 }) => {
-  const [isTVFocused, setIsTVFocused] = useState(false);
+  const [nativeIsTVFocused, setNativeIsTVFocused] = useState(false);
+  const isTVFocused = focused !== undefined ? focused : nativeIsTVFocused;
   const m = useMemo(() => normalizeMatchItem(match), [match]);
 
   const [resolvedArtwork, setResolvedArtwork] = useState<string | null>(() => {
@@ -319,11 +326,11 @@ const UniversalMatchCardComponent: React.FC<UniversalMatchCardProps> = ({
       activeOpacity={0.88}
       focusable={focusable}
       onFocus={() => {
-        setIsTVFocused(true);
+        setNativeIsTVFocused(true);
         onFocus?.();
       }}
       onBlur={() => {
-        setIsTVFocused(false);
+        setNativeIsTVFocused(false);
         onBlur?.();
       }}
       accessibilityRole="button"

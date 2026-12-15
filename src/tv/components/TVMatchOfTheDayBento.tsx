@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useImperativeHandle, useState } from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import { Bell, BellRing, Play, Info } from 'lucide-react-native';
 import { TVFocusable } from './TVFocusable';
@@ -19,6 +19,15 @@ interface TVMatchOfTheDayBentoProps {
   match: DiscoverMatchup;
   onPressWatch: () => void;
   onPressDetails: () => void;
+  /** 0 = primary button, 1 = secondary button, null = neither — driven by the JS D-pad virtual
+   * focus system on the parent Home screen, since core RN never reports native focus to JS. */
+  focusedButtonIndex?: number | null;
+}
+
+export interface TVMatchOfTheDayBentoHandle {
+  /** Lets the parent's D-pad SELECT handler trigger whichever button currently holds virtual
+   * focus, without needing to know whether it currently means "watch" or "remind me". */
+  pressButton: (index: 0 | 1) => void;
 }
 
 /**
@@ -27,7 +36,12 @@ interface TVMatchOfTheDayBentoProps {
  * Replaces the old full-bleed "featured" treatment, which read as an oversized, mobile-shaped
  * card stretched across a TV screen rather than a purpose-built TV layout.
  */
-export const TVMatchOfTheDayBento: React.FC<TVMatchOfTheDayBentoProps> = ({ match, onPressWatch, onPressDetails }) => {
+export const TVMatchOfTheDayBento = React.memo(React.forwardRef<TVMatchOfTheDayBentoHandle, TVMatchOfTheDayBentoProps>(({
+  match,
+  onPressWatch,
+  onPressDetails,
+  focusedButtonIndex = null,
+}, ref) => {
   const { profile, toggleMatchReminder } = useProfile();
   const [homePct, setHomePct] = useState<number | null>(null);
   const [awayPct, setAwayPct] = useState<number | null>(null);
@@ -73,6 +87,17 @@ export const TVMatchOfTheDayBento: React.FC<TVMatchOfTheDayBentoProps> = ({ matc
 
   const isReminderSet = profile.matchReminderIds.includes(match.id);
 
+  useImperativeHandle(ref, () => ({
+    pressButton: (index: 0 | 1) => {
+      if (index === 0) {
+        if (isLive) onPressWatch();
+        else toggleMatchReminder(match).catch(() => {});
+      } else {
+        onPressDetails();
+      }
+    },
+  }));
+
   useEffect(() => {
     let cancelled = false;
     if (!isUpcoming) {
@@ -104,7 +129,7 @@ export const TVMatchOfTheDayBento: React.FC<TVMatchOfTheDayBentoProps> = ({ matc
       {/* Left: main matchup card */}
       <View style={styles.mainCard}>
         {backdropUrl ? (
-          <Image source={{ uri: backdropUrl }} style={styles.backdrop} resizeMode="cover" blurRadius={6} />
+          <Image source={{ uri: backdropUrl }} style={styles.backdrop} resizeMode="cover" />
         ) : null}
         <View style={styles.scrim} />
 
@@ -141,7 +166,13 @@ export const TVMatchOfTheDayBento: React.FC<TVMatchOfTheDayBentoProps> = ({ matc
         <View style={styles.bottomRow}>
           <View style={styles.bottomLeft}>
             {isLive ? (
-              <TVFocusable style={styles.primaryBtn} focusedStyle={styles.btnFocused} onPress={onPressWatch} accessibilityRole="button">
+              <TVFocusable
+                style={styles.primaryBtn}
+                focusedStyle={styles.btnFocused}
+                focused={focusedButtonIndex === 0}
+                onPress={onPressWatch}
+                accessibilityRole="button"
+              >
                 <Play size={16} color="#0E0D14" fill="#0E0D14" />
                 <Text style={styles.primaryBtnText}>WATCH LIVE</Text>
               </TVFocusable>
@@ -149,6 +180,7 @@ export const TVMatchOfTheDayBento: React.FC<TVMatchOfTheDayBentoProps> = ({ matc
               <TVFocusable
                 style={[styles.primaryBtn, isReminderSet && styles.primaryBtnActive]}
                 focusedStyle={styles.btnFocused}
+                focused={focusedButtonIndex === 0}
                 onPress={() => toggleMatchReminder(match).catch(() => {})}
                 accessibilityRole="button"
               >
@@ -156,7 +188,13 @@ export const TVMatchOfTheDayBento: React.FC<TVMatchOfTheDayBentoProps> = ({ matc
                 <Text style={styles.primaryBtnText}>{isReminderSet ? 'REMINDER SET' : 'REMIND ME'}</Text>
               </TVFocusable>
             )}
-            <TVFocusable style={styles.secondaryBtn} focusedStyle={styles.btnFocused} onPress={onPressDetails} accessibilityRole="button">
+            <TVFocusable
+              style={styles.secondaryBtn}
+              focusedStyle={styles.btnFocused}
+              focused={focusedButtonIndex === 1}
+              onPress={onPressDetails}
+              accessibilityRole="button"
+            >
               <Info size={14} color="#E5E1F5" />
               <Text style={styles.secondaryBtnText}>{isLive ? 'Match Stats' : 'Match Info'}</Text>
             </TVFocusable>
@@ -182,7 +220,9 @@ export const TVMatchOfTheDayBento: React.FC<TVMatchOfTheDayBentoProps> = ({ matc
       </View>
     </View>
   );
-};
+}));
+
+TVMatchOfTheDayBento.displayName = 'TVMatchOfTheDayBento';
 
 const CONTAINER_HEIGHT = 340;
 const GAP = 16;
@@ -205,11 +245,10 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    opacity: 0.4,
   },
   scrim: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(11,14,20,0.55)',
+    backgroundColor: 'rgba(11,14,20,0.22)',
   },
   topRow: {
     flexDirection: 'row',
@@ -333,8 +372,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   statusPillLive: {
-    backgroundColor: 'rgba(255,46,86,0.16)',
-    borderColor: 'rgba(255,46,86,0.4)',
+    backgroundColor: Colors.liveRed,
+    borderWidth: 0,
   },
   liveDot: {
     width: 6,

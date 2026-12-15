@@ -10,6 +10,7 @@ import React, {
 import { BackHandler } from 'react-native';
 import { TabDestination } from '../components/navigation/BottomNavigation';
 import { exitFullscreenMode } from '../services/fullscreenModeService';
+import { isTVDevice } from '../utils/deviceType';
 import {
   DiscoverMatchup,
   PopularTeam,
@@ -23,6 +24,8 @@ export type ScreenRoute =
   | { name: 'AllLiveStreams'; params?: { initialSport?: string } }
   | { name: 'LiveStreamDetails'; params: { match: DiscoverMatchup } }
   | { name: 'MatchDetails'; params: { matchup: DiscoverMatchup } }
+  | { name: 'TVLivePlayer'; params: { match: DiscoverMatchup } }
+  | { name: 'TVUpcomingPreview'; params: { matchup: DiscoverMatchup } }
   | { name: 'TeamDetails'; params: { team: PopularTeam } }
   | { name: 'CompetitionDetails'; params: { competition: DiscoverCompetition | PopularLeague } }
   | { name: 'AllCompetitions' }
@@ -85,6 +88,8 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (route.name === 'CategoryMatches') entityKey = route.params.categoryId;
     else if (route.name === 'MatchDetails') entityKey = route.params.matchup.id;
     else if (route.name === 'LiveStreamDetails') entityKey = route.params.match.id;
+    else if (route.name === 'TVLivePlayer') entityKey = route.params.match.id;
+    else if (route.name === 'TVUpcomingPreview') entityKey = route.params.matchup.id;
     else if (route.name === 'TeamDetails') entityKey = route.params.team.id;
     else if (route.name === 'CompetitionDetails') entityKey = route.params.competition.id;
     else if (route.name === 'AllLiveStreams') entityKey = route.params?.initialSport || 'all';
@@ -99,17 +104,6 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setStack(prev => [...prev, route]);
   }, [exitFullscreenIfNeeded]);
 
-  const goBack = useCallback((): boolean => {
-    if (exitFullscreenIfNeeded()) {
-      return true;
-    }
-    if (stackRef.current.length > 1) {
-      setStack(prev => (prev.length > 1 ? prev.slice(0, prev.length - 1) : prev));
-      return true;
-    }
-    return false;
-  }, [exitFullscreenIfNeeded]);
-
   const switchTab = useCallback((tab: TabDestination) => {
     exitFullscreenIfNeeded();
     if (activeTabRef.current === tab && stackRef.current.length === 1) {
@@ -119,6 +113,29 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setActiveTab(tab);
     setStack([{ name: 'Main', tab }]);
   }, [exitFullscreenIfNeeded]);
+
+  // On TV, BACK/EXIT must always be a guaranteed "one step back": with no stack to pop and
+  // sitting on a non-Home tab, there's no bottom tab bar to tap like on mobile, so the only
+  // way out used to be none at all. Falling back to the Home tab here gives the remote a
+  // reliable escape hatch from literally any screen, including ones that aren't otherwise
+  // reachable by D-pad. Mobile keeps its normal behavior (exits/backgrounds the app).
+  const fallBackToHomeTab = useCallback((): boolean => {
+    if (!isTVDevice()) return false;
+    if (activeTabRef.current === 'Home') return false;
+    switchTab('Home');
+    return true;
+  }, [switchTab]);
+
+  const goBack = useCallback((): boolean => {
+    if (exitFullscreenIfNeeded()) {
+      return true;
+    }
+    if (stackRef.current.length > 1) {
+      setStack(prev => (prev.length > 1 ? prev.slice(0, prev.length - 1) : prev));
+      return true;
+    }
+    return fallBackToHomeTab();
+  }, [exitFullscreenIfNeeded, fallBackToHomeTab]);
 
   // Single persistent BackHandler using refs (never torn down on stack push/pop)
   useEffect(() => {
@@ -130,12 +147,12 @@ export const NavigationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         setStack(prev => (prev.length > 1 ? prev.slice(0, prev.length - 1) : prev));
         return true;
       }
-      return false;
+      return fallBackToHomeTab();
     };
 
     const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => subscription.remove();
-  }, [exitFullscreenIfNeeded]);
+  }, [exitFullscreenIfNeeded, fallBackToHomeTab]);
 
   const actionsValue = useMemo<NavigationActionsType>(
     () => ({

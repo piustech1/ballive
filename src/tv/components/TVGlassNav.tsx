@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { Home, Compass, Newspaper, User } from 'lucide-react-native';
+import { Home, Newspaper, User } from 'lucide-react-native';
 import { BalliveWordmark } from '../../components/common/BalliveWordmark';
 import { TabDestination } from '../../components/navigation/BottomNavigation';
 import { TVFocusable } from './TVFocusable';
@@ -10,11 +10,17 @@ import { TVGlass } from '../theme/tvTheme';
 interface TVGlassNavProps {
   activeTab: TabDestination;
   onSelectTab: (tab: TabDestination) => void;
+  /** Index into NAV_ITEMS currently held by the JS D-pad virtual focus system, or null when
+   * focus is elsewhere on the page. Core RN never reports native focus changes back to JS, so
+   * this controlled prop — not native onFocus/onBlur — is what drives the visible highlight. */
+  focusedIndex?: number | null;
 }
 
-const NAV_ITEMS: Array<{ key: TabDestination; icon: typeof Home }> = [
+// Discover deliberately has no TV entry point — the Categories section on Home already
+// does that job, and a TV session is for browsing live/upcoming matches and streaming,
+// not phone-style exploration.
+export const NAV_ITEMS: Array<{ key: TabDestination; icon: typeof Home }> = [
   { key: 'Home', icon: Home },
-  { key: 'Discover', icon: Compass },
   { key: 'News', icon: Newspaper },
   { key: 'Profile', icon: User },
 ];
@@ -23,31 +29,14 @@ const NAV_ITEMS: Array<{ key: TabDestination; icon: typeof Home }> = [
  * Option C from the design review: wordmark left, floating glass pill bar right — the exact
  * logo-left/controls-right rhythm of the mobile Header, confirmed as the direction to build.
  */
-export const TVGlassNav: React.FC<TVGlassNavProps> = ({ activeTab, onSelectTab }) => {
-  // Claims real D-pad focus exactly once per mount (Home, by default) — Android has nothing to
-  // move focus away FROM otherwise. `hasTVPreferredFocus` calls View.requestFocus() from inside
-  // the native prop setter, which can fire before the view is actually attached to the window —
-  // a plain Android requestFocus() silently no-ops in that case. Starting false and flipping true
-  // one tick later guarantees the view is attached by the time the real request fires; flipping
-  // back off after that stops later re-renders (e.g. Home's 25s match-data poll) from re-issuing
-  // the claim and yanking focus back once the user has moved elsewhere.
-  const [claimInitialFocus, setClaimInitialFocus] = useState(false);
-  useEffect(() => {
-    const onTimer = setTimeout(() => setClaimInitialFocus(true), 150);
-    const offTimer = setTimeout(() => setClaimInitialFocus(false), 600);
-    return () => {
-      clearTimeout(onTimer);
-      clearTimeout(offTimer);
-    };
-  }, []);
-
+export const TVGlassNav: React.FC<TVGlassNavProps> = ({ activeTab, onSelectTab, focusedIndex = null }) => {
   return (
     <View style={styles.row} pointerEvents="box-none">
       <BalliveWordmark width={150} />
       <View style={styles.barWrap}>
         <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFillObject} />
         <View style={styles.barTint} pointerEvents="none" />
-        {NAV_ITEMS.map(item => {
+        {NAV_ITEMS.map((item, index) => {
           const Icon = item.icon;
           const isActive = activeTab === item.key;
           return (
@@ -55,7 +44,7 @@ export const TVGlassNav: React.FC<TVGlassNavProps> = ({ activeTab, onSelectTab }
               key={item.key}
               style={[styles.gitem, isActive && styles.gitemActive]}
               focusedStyle={styles.gitemFocused}
-              hasTVPreferredFocus={claimInitialFocus && item.key === 'Home'}
+              focused={focusedIndex === index}
               onPress={() => onSelectTab(item.key)}
               accessibilityRole="button"
               accessibilityLabel={item.key}

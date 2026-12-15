@@ -1,50 +1,32 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, StyleProp, ViewStyle, PressableProps, findNodeHandle } from 'react-native';
+import React from 'react';
+import { Pressable, StyleSheet, StyleProp, ViewStyle, PressableProps } from 'react-native';
 import { TVFocus } from '../theme/tvTheme';
 
 interface TVFocusableProps extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
   focusedStyle?: StyleProp<ViewStyle>;
   children: React.ReactNode;
-  /** Claims real Android focus on mount — exactly one element per screen should set this, or
-   * D-pad has nothing to move away from (the root cause of "nothing ever highlights"). */
-  hasTVPreferredFocus?: boolean;
-  /** Pins what RIGHT does at this element, bypassing Android's geometric nearest-neighbor
-   * search — pass a ref's node handle (e.g. this same element's own ref, to trap focus at a
-   * list boundary) rather than letting focus jump somewhere unrelated on screen. */
-  nextFocusRight?: number | null;
-  nextFocusLeft?: number | null;
-  nextFocusUp?: number | null;
-  nextFocusDown?: number | null;
+  /** Driven entirely by the JS D-pad virtual focus system (tvKeyBus + each screen's own
+   * section/item state) — never by native Android focus. Core RN's native Android focus
+   * search was found to run as a second, totally independent system alongside this one:
+   * it moves to unpredictable views that don't match this highlight, and — because
+   * DPAD_CENTER on a natively-focused Pressable also triggers that view's own onPress via
+   * Android's normal key-to-click translation — it could silently fire a SECOND, different
+   * action at the same time as this component's own explicit SELECT handling. `focusable`
+   * is forced off below so native focus search has nothing to land on; only this prop (and
+   * real touch/pointer-mode clicks, which don't need focus at all) can select anything.
+   */
+  focused?: boolean;
 }
 
 export const TVFocusable = React.forwardRef<any, TVFocusableProps>(
-  ({ style, focusedStyle, children, hasTVPreferredFocus, nextFocusRight, nextFocusLeft, nextFocusUp, nextFocusDown, ...pressableProps }, ref) => {
-    const [isFocused, setIsFocused] = useState(false);
-
-    // nextFocus* are real Android-only props from core RN's ReactViewManager (not react-native-tvos),
-    // just missing from Pressable's public TS surface — passed through via an any-cast spread.
-    const nativeFocusProps: any = {
-      nextFocusRight: nextFocusRight ?? undefined,
-      nextFocusLeft: nextFocusLeft ?? undefined,
-      nextFocusUp: nextFocusUp ?? undefined,
-      nextFocusDown: nextFocusDown ?? undefined,
-    };
+  ({ style, focusedStyle, children, focused, ...pressableProps }, ref) => {
+    const isFocused = Boolean(focused);
 
     return (
       <Pressable
         ref={ref}
-        focusable
-        hasTVPreferredFocus={hasTVPreferredFocus}
-        {...nativeFocusProps}
-        onFocus={e => {
-          setIsFocused(true);
-          pressableProps.onFocus?.(e);
-        }}
-        onBlur={e => {
-          setIsFocused(false);
-          pressableProps.onBlur?.(e);
-        }}
+        focusable={false}
         style={[style, isFocused && styles.focused, isFocused && focusedStyle]}
         {...pressableProps}
       >
@@ -53,8 +35,6 @@ export const TVFocusable = React.forwardRef<any, TVFocusableProps>(
     );
   }
 );
-
-export { findNodeHandle };
 
 const styles = StyleSheet.create({
   focused: {

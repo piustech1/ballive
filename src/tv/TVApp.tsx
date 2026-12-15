@@ -7,20 +7,22 @@ import { subscribeToAuthState } from '../services/authService';
 import { startupPreloader } from '../services/startupPreloader';
 import { ProfileStorage } from '../services/profileStorage';
 import { streamingApiService } from '../services/streamingApiService';
+import { startTVKeyBus } from './tvKeyBus';
 import { TVSplashScreen } from './screens/TVSplashScreen';
 import { TVAuthPairingScreen } from './screens/TVAuthPairingScreen';
 import { TVHomeScreen } from './screens/TVHomeScreen';
-import { TVDiscoverScreen } from './screens/TVDiscoverScreen';
 import { TVNewsScreen } from './screens/TVNewsScreen';
 import { TVProfileScreen } from './screens/TVProfileScreen';
 
+// TV-native: purpose-built for browsing + streaming, not a phone-UI port.
+import { TVCategoryMatchesScreen } from './screens/TVCategoryMatchesScreen';
+import { TVLivePlayerScreen } from './screens/TVLivePlayerScreen';
+import { TVUpcomingPreviewScreen } from './screens/TVUpcomingPreviewScreen';
+
 // Bridge screens: real, functional, correct data — not yet re-skinned for 10-foot/D-pad.
-import { MatchDetailsScreen } from '../screens/MatchDetailsScreen';
 import { TeamDetailsScreen } from '../screens/TeamDetailsScreen';
 import { CompetitionDetailsScreen } from '../screens/CompetitionDetailsScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
-import { CategoryMatchesScreen } from '../screens/CategoryMatchesScreen';
-import { LiveStreamDetailsScreen } from '../screens/LiveStreamDetailsScreen';
 import { AllLiveStreamsScreen } from '../screens/AllLiveStreamsScreen';
 import { AllCompetitionsScreen } from '../screens/AllCompetitionsScreen';
 import { AllLeaguesScreen } from '../screens/AllLeaguesScreen';
@@ -34,6 +36,7 @@ const TVAppContent: React.FC = () => {
 
   React.useEffect(() => {
     let isMounted = true;
+    startTVKeyBus();
     startupPreloader.warmCoreAssetsOnStartup();
 
     const unsubscribeAuth = subscribeToAuthState(user => {
@@ -80,8 +83,6 @@ const TVAppContent: React.FC = () => {
     switch (tab) {
       case 'Home':
         return <TVHomeScreen activeTab={activeTab} onSelectTab={switchTab} />;
-      case 'Discover':
-        return <TVDiscoverScreen activeTab={activeTab} onSelectTab={switchTab} />;
       case 'News':
         return <TVNewsScreen activeTab={activeTab} onSelectTab={switchTab} />;
       case 'Profile':
@@ -95,7 +96,7 @@ const TVAppContent: React.FC = () => {
     switch (currentRoute.name) {
       case 'CategoryMatches':
         return (
-          <CategoryMatchesScreen
+          <TVCategoryMatchesScreen
             key={currentRoute.params.categoryId}
             categoryId={currentRoute.params.categoryId}
             title={currentRoute.params.title}
@@ -104,17 +105,35 @@ const TVAppContent: React.FC = () => {
         );
       case 'AllLiveStreams':
         return <AllLiveStreamsScreen initialSportParam={currentRoute.params?.initialSport} />;
+      case 'TVLivePlayer':
+        return (
+          <TVLivePlayerScreen
+            key={`tv-live-${currentRoute.params.match.id}-${stack.length}`}
+            match={currentRoute.params.match}
+          />
+        );
+      case 'TVUpcomingPreview':
+        return (
+          <TVUpcomingPreviewScreen
+            key={`tv-upcoming-${currentRoute.params.matchup.id}-${stack.length}`}
+            matchup={currentRoute.params.matchup}
+          />
+        );
+      // Any screen still using the mobile navHelpers (TeamDetails, CompetitionDetails,
+      // Notifications, AllLiveStreams) lands here when it taps a match — redirected to
+      // the same TV-native fullscreen destinations so no phone-style details page ever
+      // renders on TV, regardless of entry point.
       case 'LiveStreamDetails':
         return (
-          <LiveStreamDetailsScreen
-            key={`live-${currentRoute.params.match.id}-${stack.length}`}
+          <TVLivePlayerScreen
+            key={`tv-live-${currentRoute.params.match.id}-${stack.length}`}
             match={currentRoute.params.match}
           />
         );
       case 'MatchDetails':
         return (
-          <MatchDetailsScreen
-            key={`match-${currentRoute.params.matchup.id}-${stack.length}`}
+          <TVUpcomingPreviewScreen
+            key={`tv-upcoming-${currentRoute.params.matchup.id}-${stack.length}`}
             matchup={currentRoute.params.matchup}
           />
         );
