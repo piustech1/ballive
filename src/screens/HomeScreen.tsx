@@ -24,6 +24,7 @@ import { startupPreloader } from '../services/startupPreloader';
 import {
   sortMatchesWithLiveFirst,
   hasMatchEnded,
+  deduplicateMatchups,
 } from '../utils/matchStatus';
 import { getCategoryHeaderMeta, matchesCategoryFilter } from '../utils/categoryFilter';
 
@@ -39,9 +40,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = React.memo(({ isFocused = t
 
   // Live & Upcoming match state with real API wiring and automatic FT eviction (zero mock data)
   const [liveMatches, setLiveMatches] = useState<LiveMatch[]>(() =>
-    streamingApiService
-      .getCachedLiveMatches()
-      .filter(m => !hasMatchEnded(m) && streamingApiService.isActiveNonEndedMatch(m))
+    deduplicateMatchups(
+      streamingApiService
+        .getCachedLiveMatches()
+        .filter(m => !hasMatchEnded(m) && streamingApiService.isActiveNonEndedMatch(m))
+    )
   );
   const [isLoading, setIsLoading] = useState(() => streamingApiService.getCachedLiveMatches().length === 0);
   const [hasLoadError, setHasLoadError] = useState(false);
@@ -50,8 +53,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = React.memo(({ isFocused = t
   const loadRealMatches = useCallback(async (forceRefresh = false) => {
     try {
       const fresh = await streamingApiService.getLiveMatches(forceRefresh);
-      const active = fresh.filter(
-        m => !hasMatchEnded(m) && streamingApiService.isActiveNonEndedMatch(m)
+      const active = deduplicateMatchups(
+        fresh.filter(m => !hasMatchEnded(m) && streamingApiService.isActiveNonEndedMatch(m))
       );
       setHasLoadError(false);
       setLiveMatches(active);
@@ -68,7 +71,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = React.memo(({ isFocused = t
   useEffect(() => {
     const unsubscribe = streamingApiService.subscribe(live => {
       if (!Array.isArray(live)) return;
-      const active = live.filter(m => streamingApiService.isActiveNonEndedMatch(m));
+      const active = deduplicateMatchups(
+        live.filter(m => streamingApiService.isActiveNonEndedMatch(m))
+      );
       setLiveMatches(active);
       if (active.length > 0) {
         setIsLoading(false);

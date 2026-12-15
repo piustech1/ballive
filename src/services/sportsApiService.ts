@@ -15,6 +15,7 @@ import {
   getEATYYYYMMDD,
   hasMatchEnded,
   isMatchOnEATDayOffset,
+  deduplicateMatchups,
 } from '../utils/matchStatus';
 import { StandingsRow } from '../constants/standingsData';
 import {
@@ -1548,8 +1549,7 @@ class SportsApiService {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 7000);
       try {
-        const matches: LiveMatch[] = [];
-        const seenMatchIds = new Set<string>();
+        const flatMatches: LiveMatch[] = [];
         const queryTime = new Date();
         const pooledTodayRaw: any[] = [];
 
@@ -1609,14 +1609,11 @@ class SportsApiService {
 
         results.forEach(r => {
           if (r.status === 'fulfilled' && Array.isArray(r.value)) {
-            r.value.forEach(m => {
-              if (!seenMatchIds.has(m.id)) {
-                seenMatchIds.add(m.id);
-                matches.push(m);
-              }
-            });
+            flatMatches.push(...r.value);
           }
         });
+
+        const matches = deduplicateMatchups(flatMatches);
 
         if (matches.length > 0) {
           matchArtworkEnricher.enrichMatches(matches);
@@ -1649,19 +1646,13 @@ class SportsApiService {
     ]);
 
     const combined: LiveMatch[] = [];
-    const seenIds = new Set<string>();
     [todayRes, tomorrowRes].forEach(res => {
       if (res.status === 'fulfilled' && Array.isArray(res.value)) {
-        res.value.forEach(m => {
-          if (!seenIds.has(m.id)) {
-            seenIds.add(m.id);
-            combined.push(m);
-          }
-        });
+        combined.push(...res.value);
       }
     });
 
-    return combined;
+    return deduplicateMatchups(combined);
   }
 
   /**
@@ -1691,21 +1682,18 @@ class SportsApiService {
         results.push(...chunkResults);
       }
 
-      const out: DiscoverMatchup[] = [];
-      const seen = new Set<string>();
+      const finishedFixtures: DiscoverMatchup[] = [];
       results.forEach(res => {
         if (res.status !== 'fulfilled' || !Array.isArray(res.value)) return;
         res.value.forEach(m => {
           if (m.status !== 'FT') return;
           const pt = (m.playTime || '').toUpperCase();
           if (/POSTPON|CANCEL|SUSPEND|ABANDON/.test(pt)) return;
-          if (!seen.has(m.id)) {
-            seen.add(m.id);
-            out.push(m);
-          }
+          finishedFixtures.push(m);
         });
       });
 
+      const out = deduplicateMatchups(finishedFixtures);
       out.sort((a, b) => (b.kickoffTimestamp || 0) - (a.kickoffTimestamp || 0));
       this.competitionFixturesCache.set(cacheKey, { data: out, timestamp: Date.now() });
       return out;
@@ -1985,7 +1973,7 @@ class SportsApiService {
           matchArtworkEnricher.enrichMatches(matchups);
         }
 
-        const sorted = sortMatchesWithLiveFirst(matchups);
+        const sorted = sortMatchesWithLiveFirst(deduplicateMatchups(matchups));
         this.competitionFixturesCache.set(cacheKey, { data: sorted, timestamp: Date.now() });
         return sorted;
       } finally {

@@ -34,12 +34,15 @@ import {
   sortMatchesWithLiveFirst,
   sortUpcomingChronologically,
   hasMatchEnded,
+  deduplicateMatchups,
 } from '../utils/matchStatus';
 import { isValidFixture } from '../utils/fixtureValidator';
 import { DiscoverSkeleton, ScheduleSectionSkeleton } from '../components/common/SkeletonLoader';
 
 function toLiveAndUpcomingMatchups(matches: LiveMatch[]) {
-  const validMatches = matches.filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT');
+  const validMatches = deduplicateMatchups(
+    matches.filter(m => isValidFixture(m) && !hasMatchEnded(m) && m.status !== 'FT')
+  );
   const all = validMatches.map(m => streamingApiService.convertLiveMatchToMatchup(m));
   const upcomingOnly = all.filter(m => m.status === 'UPCOMING');
   return {

@@ -17,6 +17,7 @@ import {
   isWithinTodayOrTomorrow,
   hasMatchEnded,
   isMatchOnEATDayOffset,
+  deduplicateMatchups,
 } from '../utils/matchStatus';
 import { isValidFixture, isExcludedMotorsport } from '../utils/fixtureValidator';
 import { theSportsDbService } from './theSportsDbService';
@@ -412,14 +413,16 @@ class StreamingApiService {
           typeof parsed.timestamp === 'number' &&
           Date.now() - parsed.timestamp < UPCOMING_DISK_TTL_MS
         ) {
-          const freshUpcoming: LiveMatch[] = parsed.upcoming.filter(
-            (m: LiveMatch) =>
-              m &&
-              m.status === 'UPCOMING' &&
-              !m.isLive &&
-              isValidFixture(m) &&
-              !isBannedSport(m.sport, m.competition, m.title) &&
-              this.isActiveNonEndedMatch(m)
+          const freshUpcoming: LiveMatch[] = deduplicateMatchups(
+            parsed.upcoming.filter(
+              (m: LiveMatch) =>
+                m &&
+                m.status === 'UPCOMING' &&
+                !m.isLive &&
+                isValidFixture(m) &&
+                !isBannedSport(m.sport, m.competition, m.title) &&
+                this.isActiveNonEndedMatch(m)
+            )
           );
           if (freshUpcoming.length > 0 && this.cachedUpcomingMatches.length === 0) {
             this.cachedUpcomingMatches = freshUpcoming;
@@ -1013,31 +1016,24 @@ class StreamingApiService {
         return bLive - aLive;
       });
 
-      // Deduplicate upcoming fixtures by id and team matchup
-      const seenUpcomingKeys = new Set<string>();
-      const uniqueUpcoming: LiveMatch[] = [];
-      fetchedUpcoming.forEach(u => {
-        if (!isWithinTodayOrTomorrow(u.kickoffTimestamp || u.rawDate || u.kickoffTime)) {
-          return;
-        }
-        if (!this.isActiveNonEndedMatch(u)) {
-          return;
-        }
-        const uKey = `${cleanName(u.homeTeam)}-${cleanName(u.awayTeam)}`;
-        if (!seenUpcomingKeys.has(uKey) && !seenUpcomingKeys.has(u.id)) {
-          seenUpcomingKeys.add(uKey);
-          seenUpcomingKeys.add(u.id);
-          uniqueUpcoming.push(u);
-        }
-      });
+      // Deduplicate upcoming fixtures across providers (canonical identity merge).
+      const uniqueUpcoming = deduplicateMatchups(
+        fetchedUpcoming.filter(
+          u =>
+            isWithinTodayOrTomorrow(u.kickoffTimestamp || u.rawDate || u.kickoffTime) &&
+            this.isActiveNonEndedMatch(u)
+        )
+      );
 
       // Sort upcoming fixtures strictly chronologically ascending (nearest kickoff first)
       const sortedUpcoming = sortUpcomingChronologically(uniqueUpcoming);
 
-      const verifiedLiveMatches = fetchedMatches.filter(m => this.isActiveNonEndedMatch(m));
+      const verifiedLiveMatches = deduplicateMatchups(
+        fetchedMatches.filter(m => this.isActiveNonEndedMatch(m))
+      );
 
       // Combine: Verified Live matches first, then scheduled upcoming fixtures sorted chronologically
-      const combined = [...verifiedLiveMatches, ...sortedUpcoming];
+      const combined = deduplicateMatchups([...verifiedLiveMatches, ...sortedUpcoming]);
 
       const directLiveToCheck = verifiedLiveMatches.filter(m => {
         const cleanId = (m.id || '').replace(/^srv-direct-/, '').replace(/\.json$/, '');
@@ -1141,33 +1137,15 @@ class StreamingApiService {
         .getScoreboardMatchesForDate(targetDay, leagueKey, false, forceRefresh)
         .catch(() => [] as LiveMatch[]);
 
-      const out: LiveMatch[] = [];
-      const seenIds = new Set<string>();
-      const seenPairs = new Set<string>();
-      const pairKey = (m: LiveMatch) =>
-        `${(m.homeTeam || '').toLowerCase().trim()}_${(m.awayTeam || '').toLowerCase().trim()}`;
-
       // Keep active DAG / Football-Data / Today-or-Tomorrow matches belonging strictly to targetDay
-      pool.forEach(m => {
-        if (!this.isActiveNonEndedMatch(m)) return;
-        if (!isMatchOnEATDayOffset(m, targetDay)) return;
-        if (!seenIds.has(m.id)) {
-          seenIds.add(m.id);
-          seenPairs.add(pairKey(m));
-          out.push(m);
-        }
-      });
+      const poolMatches = pool.filter(
+        m => this.isActiveNonEndedMatch(m) && isMatchOnEATDayOffset(m, targetDay)
+      );
+      const scoreboardMatches = scoreboardDay.filter(
+        m => this.isActiveNonEndedMatch(m) && isMatchOnEATDayOffset(m, targetDay)
+      );
 
-      scoreboardDay.forEach(m => {
-        if (!this.isActiveNonEndedMatch(m)) return;
-        if (!isMatchOnEATDayOffset(m, targetDay)) return;
-        const pk = pairKey(m);
-        if (!seenIds.has(m.id) && !seenPairs.has(pk)) {
-          seenIds.add(m.id);
-          seenPairs.add(pk);
-          out.push(m);
-        }
-      });
+      const out = deduplicateMatchups([...poolMatches, ...scoreboardMatches]);
 
       return sortMatchesWithLiveFirst(out);
     };
