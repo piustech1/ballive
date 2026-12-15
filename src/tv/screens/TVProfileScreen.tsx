@@ -38,7 +38,12 @@ export const TVProfileScreen: React.FC<TVProfileScreenProps> = ({ activeTab, onS
   // consumes D-pad/select keys before native focus search ever runs, so every TV screen must
   // own this itself or the remote does nothing on it at all.
   const [sectionIdx, setSectionIdx] = useState(0);
-  const [itemIdx, setItemIdx] = useState(0);
+  // Defaults to this screen's own nav icon, not always index 0 (Home): a stray repeat 'select'
+  // event landing right after mount — observed on-device, selecting the News/Profile icon can
+  // briefly process the same press twice — would otherwise replay as "select Home" and instantly
+  // bounce the user back out of the tab they just opened. Starting on the active tab's own icon
+  // makes that replay a harmless no-op (switchTab already ignores reselecting the active tab).
+  const [itemIdx, setItemIdx] = useState(() => Math.max(0, NAV_ITEMS.findIndex(i => i.key === activeTab)));
   const sectionIdxRef = useRef(sectionIdx);
   sectionIdxRef.current = sectionIdx;
   const itemIdxRef = useRef(itemIdx);
