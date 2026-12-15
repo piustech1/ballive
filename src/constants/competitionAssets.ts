@@ -553,8 +553,24 @@ export function getCompetitionBrandAsset(
   if (raw.includes('ligue 2')) return BRAND_ASSET_BY_ID.ligue2;
   if (raw.includes('ligue 1')) return BRAND_ASSET_BY_ID.ligue1;
   if (raw.includes('league one')) return BRAND_ASSET_BY_ID.efl_league_one;
-  if (raw.includes('championship')) return BRAND_ASSET_BY_ID.efl_championship;
   if (raw.includes('scottish') || raw.includes('spfl')) return BRAND_ASSET_BY_ID.scottish_premiership;
+  // Scottish/SPFL checked first on purpose: a bare 'championship' substring match (with no
+  // further qualifier) isn't specific to England's second tier — Scotland, Wales and several
+  // other countries' second divisions are also informally called "the Championship", and World/
+  // European Championship qualifiers share the word too. Requiring an England-specific marker
+  // keeps this from stealing those competitions' cover art.
+  if (
+    raw.includes('championship') &&
+    !raw.includes('world') &&
+    !raw.includes('european') &&
+    !raw.includes('uefa') &&
+    !raw.includes('fiba') &&
+    !raw.includes('basketball') &&
+    !raw.includes('hockey') &&
+    !raw.includes('usl')
+  ) {
+    return BRAND_ASSET_BY_ID.efl_championship;
+  }
   if (raw.includes('belgian') || raw.includes('jupiler')) return BRAND_ASSET_BY_ID.belgian_pro_league;
   if (raw.includes('primeira') || raw.includes('liga portugal')) return BRAND_ASSET_BY_ID.primeira_liga;
   if (raw.includes('super lig') || raw.includes('süper lig')) return BRAND_ASSET_BY_ID.super_lig;

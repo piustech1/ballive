@@ -940,6 +940,30 @@ export const CANONICAL_COMPETITIONS: Record<string, CanonicalCompetition> = {
     providerAliases: ['eng.1', 'premier league', 'english premier league', 'epl', 'premier-league'],
     clubSignatures: ['arsenal', 'chelsea', 'liverpool', 'manchester city', 'manchester united', 'tottenham hotspur', 'aston villa', 'newcastle united', 'nottingham forest', 'brighton'],
   },
+  carabao_cup: {
+    id: 'carabao_cup',
+    name: 'Carabao Cup',
+    shortName: 'Carabao Cup',
+    country: 'England',
+    region: 'United Kingdom',
+    // No verified crest-CDN id for this one yet — left blank so the normal "no logo" fallback
+    // renders instead of guessing a possibly-wrong asset id.
+    logoUrl: '',
+    accentColor: '#002B49',
+    sport: 'soccer',
+    // Had no definition at all before this: Carabao Cup fixtures involving an EFL Championship
+    // club (Leeds, Sheffield United, etc.) were falling through to efl_championship's own
+    // clubSignatures rescue (Stage 2) with no competition entry of its own to claim them first.
+    // No clubSignatures here deliberately — Premier League AND every EFL tier's clubs all play
+    // in this competition, so team names can't safely disambiguate it; the branded name alone
+    // (which a real data source should always carry for a sponsored cup competition) does.
+    // No bare 'league cup' alias on purpose — Scotland (and others) also have a "League Cup",
+    // and 'league cup' as a substring would match "Scottish League Cup" too (the exact mistake
+    // just fixed above for 'championship'). "EFL Cup" is unambiguous since EFL only refers to
+    // the English Football League.
+    providerAliases: ['carabao cup', 'efl cup'],
+    clubSignatures: [],
+  },
   efl_championship: {
     id: 'efl_championship',
     name: 'EFL Championship',
@@ -1602,7 +1626,9 @@ function matchesAliasToken(normCand: string, rawAlias: string): boolean {
 }
 
 /**
- * Detects EHF Handball / CEV Volleyball mis-labeled under Football "Champions League" in upstream feeds.
+ * Detects EHF Handball / CEV Volleyball / FIBA Basketball / Champions Hockey League fixtures
+ * mis-labeled under football "Champions League" in upstream feeds — every sport with its own
+ * "Champions League"-branded competition collides here unless explicitly excluded.
  */
 function isNonFootballChampionsCup(candLower: string, teamsLower: string): boolean {
   const combined = `${candLower} ${teamsLower}`;
@@ -1619,6 +1645,9 @@ function isNonFootballChampionsCup(candLower: string, teamsLower: string): boole
     combined.includes('magdeburg') ||
     combined.includes('vive kielce') ||
     combined.includes('dinamo bucuresti') ||
+    combined.includes('fiba') ||
+    combined.includes('basketball') ||
+    combined.includes('hockey') ||
     candLower === 'champions league women'
   );
 }

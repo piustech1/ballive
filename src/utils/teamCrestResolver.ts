@@ -152,6 +152,14 @@ const CREST_MAP: Record<string, string> = {
   'inter': `${CDN_FOOTBALL}/505.png`,
   'inter-milan': `${CDN_FOOTBALL}/505.png`,
   'inter milan': `${CDN_FOOTBALL}/505.png`,
+  // Inter Miami CF (MLS) has no entry of its own below this point, so "Inter Miami" was
+  // falling through to the bare 'inter' key above via prefix-boundary matching
+  // ("inter-miami".startsWith("inter-")) and showing Inter Milan's crest. Explicit exact-match
+  // entries here are checked before the fuzzy prefix search ever runs, so they take priority
+  // and stop the collision. DEFAULT_CREST (not a guessed id) until the real crest id is verified.
+  'inter-miami': DEFAULT_CREST,
+  'inter miami': DEFAULT_CREST,
+  'inter miami cf': DEFAULT_CREST,
   'milan': `${CDN_FOOTBALL}/489.png`,
   'ac-milan': `${CDN_FOOTBALL}/489.png`,
   'ac milan': `${CDN_FOOTBALL}/489.png`,

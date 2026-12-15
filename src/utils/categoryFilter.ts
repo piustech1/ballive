@@ -26,6 +26,7 @@ const KNOWN_CATEGORY_META: Record<string, CategoryHeaderMeta> = {
   austrian_bundesliga: { title: 'Austrian Bundesliga', sport: 'soccer' },
   ligue1: { title: 'Ligue 1', sport: 'soccer' },
   ligue2: { title: 'Ligue 2', sport: 'soccer' },
+  carabao_cup: { title: 'Carabao Cup', sport: 'soccer' },
   efl_championship: { title: 'EFL Championship', sport: 'soccer' },
   efl_league_one: { title: 'EFL League One', sport: 'soccer' },
   efl_league_two: { title: 'EFL League Two', sport: 'soccer' },
@@ -117,6 +118,8 @@ function normalizeFilterId(categoryId: string): string {
     'fra.1': 'ligue1',
     'fra.2': 'ligue2',
     'ligue-2': 'ligue2',
+    'carabao-cup': 'carabao_cup',
+    'efl-cup': 'carabao_cup',
     championship: 'efl_championship',
     'efl-championship': 'efl_championship',
     'eng.2': 'efl_championship',
@@ -351,6 +354,14 @@ export function matchesCategoryFilter(
         matchComp.id === 'ligue2' ||
         compLower.includes('ligue 2') ||
         idLower.includes('fra.2')
+      );
+
+    case 'carabao_cup':
+      return (
+        canonical === 'soccer' &&
+        (matchComp.id === 'carabao_cup' ||
+          compLower.includes('carabao cup') ||
+          compLower.includes('efl cup'))
       );
 
     case 'efl_championship':
