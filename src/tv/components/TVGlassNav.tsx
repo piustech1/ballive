@@ -29,7 +29,12 @@ export const NAV_ITEMS: Array<{ key: TabDestination; icon: typeof Home }> = [
  * Option C from the design review: wordmark left, floating glass pill bar right — the exact
  * logo-left/controls-right rhythm of the mobile Header, confirmed as the direction to build.
  */
-export const TVGlassNav: React.FC<TVGlassNavProps> = ({ activeTab, onSelectTab, focusedIndex = null }) => {
+// Every TV screen that embeds this nav bar keeps its own D-pad section/item index as state on
+// itself (there's no native focus event to react to instead - see TVFocusable), which means the
+// whole screen re-renders on every single key press, anywhere on the screen, not just ones that
+// touch the nav bar. Without memo, that re-renders this BlurView on every press too - wrapping it
+// here stops that unless activeTab/onSelectTab/focusedIndex actually changed.
+export const TVGlassNav: React.FC<TVGlassNavProps> = React.memo(({ activeTab, onSelectTab, focusedIndex = null }) => {
   return (
     <View style={styles.row} pointerEvents="box-none">
       <BalliveWordmark width={150} />
@@ -56,7 +61,7 @@ export const TVGlassNav: React.FC<TVGlassNavProps> = ({ activeTab, onSelectTab, 
       </View>
     </View>
   );
-};
+});
 
 const PILL_SIZE = 52;
 
