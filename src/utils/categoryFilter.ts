@@ -361,7 +361,11 @@ export function matchesCategoryFilter(
         canonical === 'soccer' &&
         (matchComp.id === 'carabao_cup' ||
           compLower.includes('carabao cup') ||
-          compLower.includes('efl cup'))
+          compLower.includes('efl cup') ||
+          // Data sources very commonly label this fixture just "League Cup" (its generic,
+          // unsponsored name) rather than "Carabao Cup"/"EFL Cup". Scotland's own "League Cup"
+          // has no competition entry in this app, so this is safe for now.
+          (compLower.includes('league cup') && !compLower.includes('scot')))
       );
 
     case 'efl_championship':

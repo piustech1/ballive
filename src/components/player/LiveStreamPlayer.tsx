@@ -109,6 +109,13 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const [hasError, setHasError] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [retryKey, setRetryKey] = useState(0);
+  // How many same-server retries we've already used up for the CURRENT server (reset whenever
+  // the server actually changes). Confirmed on-device: a match with only one server/mirror had
+  // zero grace period - any single transient error (a network blip loading the manifest, a slow
+  // CDN response) immediately gave up and, on TV, instantly exited the player back to Home. One
+  // retry of the same server before giving up costs nothing when the stream is genuinely fine.
+  const sameServerRetriesRef = useRef(0);
+  const MAX_SAME_SERVER_RETRIES = 1;
 
   // Auto-hide controls in landscape fullscreen (4 second inactivity timeout)
   const [areControlsVisible, setAreControlsVisible] = useState(true);
@@ -160,6 +167,13 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     setErrorMessage('');
   }, [activeStream?.url, retryKey]);
 
+  // Only a genuine server switch resets the same-server retry budget - a same-server retry
+  // (retryKey bump with selectedServerIndex unchanged) must NOT reset it, or a flaky stream would
+  // retry the same server forever instead of ever reaching the "no more servers" error state.
+  useEffect(() => {
+    sameServerRetriesRef.current = 0;
+  }, [selectedServerIndex]);
+
   // React Native safety watchdog: never spin forever if WebView buffering hangs > 16s
   useEffect(() => {
     if (!activeStream?.url || hasError || !isBuffering) return;
@@ -167,6 +181,10 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
       setIsBuffering(false);
       if (selectedServerIndex < availableServers.length - 1) {
         setSelectedServerIndex(prev => prev + 1);
+        setIsBuffering(true);
+      } else if (sameServerRetriesRef.current < MAX_SAME_SERVER_RETRIES) {
+        sameServerRetriesRef.current += 1;
+        setRetryKey(prev => prev + 1);
         setIsBuffering(true);
       } else {
         setHasError(true);
@@ -464,6 +482,12 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         setIsBuffering(false);
         if (selectedServerIndex < availableServers.length - 1) {
           setSelectedServerIndex(prev => prev + 1);
+          setIsBuffering(true);
+        } else if (data.type === 'error' && sameServerRetriesRef.current < MAX_SAME_SERVER_RETRIES) {
+          // 'ended' is a deliberate signal the broadcast is genuinely over - never retry that one,
+          // only a real 'error' (manifest load hiccup, transient network blip, etc.).
+          sameServerRetriesRef.current += 1;
+          setRetryKey(prev => prev + 1);
           setIsBuffering(true);
         } else {
           setHasError(true);

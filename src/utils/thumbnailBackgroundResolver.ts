@@ -213,6 +213,9 @@ export function getLeagueThumbnailKey(
   if (hasWordToken(comp, 'nhl') || comp.includes('stanley cup') || comp.includes('national hockey league')) {
     return 'nhl';
   }
+  if (hasWordToken(comp, 'chl') || comp.includes('champions hockey league')) {
+    return 'chl';
+  }
   if (sp === 'hockey' || sp === 'ice_hockey' || comp.includes('hockey') || comp.includes('khl') || comp.includes('shl')) {
     return 'hockey';
   }
@@ -415,6 +418,37 @@ export function getLeagueThumbnailKey(
     return 'efl_league_one';
   }
 
+  // Carabao Cup — data sources very commonly label this just "League Cup" (its generic,
+  // unsponsored name). Scotland's own "League Cup" has no competition entry in this app, so a
+  // bare match is safe for now, still guarded against a "scot(tish)" mention just in case.
+  if (
+    comp.includes('carabao cup') ||
+    comp.includes('efl cup') ||
+    (comp.includes('league cup') && !comp.includes('scot'))
+  ) {
+    return 'carabao_cup';
+  }
+
+  // Copa del Rey (guarded against DEL, the German ice hockey league, via hasWordToken elsewhere)
+  if (comp.includes('copa del rey') || comp.includes('spanish cup')) {
+    return 'copa_del_rey';
+  }
+
+  // Thai League 1
+  if (comp.includes('thai league') || comp.includes('thailand league') || comp.includes('tha.1')) {
+    return 'thai_league_1';
+  }
+
+  // South African Premiership
+  if (
+    comp.includes('south african') ||
+    comp.includes('dstv premiership') ||
+    comp.includes('betway premiership') ||
+    hasWordToken(comp, 'psl')
+  ) {
+    return 'south_african_league';
+  }
+
   // English Premier League (Strictly guarded against non-English PLs)
   const hasForeignPremierMarker = NON_ENGLISH_PREMIER_TERMS.some(term => comp.includes(term));
   if (
@@ -483,9 +517,23 @@ export function getLeagueThumbnailKey(
     return 'ligue1';
   }
 
-  // EFL Championship (Tier 2 — strictly exclude League One/Two)
+  // EFL Championship (Tier 2 — strictly exclude League One/Two and every non-English
+  // "championship"-named competition: a bare word match here previously caught things like
+  // handball/hockey world championships and gave them EFL's own background and title).
   if (
-    (comp.includes('championship') || comp.includes('efl championship') || comp.includes('eng.2')) &&
+    (comp.includes('efl championship') || comp.includes('eng.2') ||
+      (comp.includes('championship') &&
+        !comp.includes('world') &&
+        !comp.includes('european') &&
+        !comp.includes('uefa') &&
+        !comp.includes('fiba') &&
+        !comp.includes('basketball') &&
+        !comp.includes('hockey') &&
+        !comp.includes('handball') &&
+        !comp.includes('volley') &&
+        !comp.includes('usl') &&
+        !comp.includes('scottish') &&
+        !comp.includes('spfl'))) &&
     !comp.includes('league one') &&
     !comp.includes('league two')
   ) {

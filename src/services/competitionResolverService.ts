@@ -1861,6 +1861,21 @@ export class CompetitionResolverService {
           continue;
         }
 
+        // Carabao Cup is very commonly labeled just "League Cup" by data sources (its generic,
+        // unsponsored name) rather than "Carabao Cup"/"EFL Cup" - confirmed on-device: that bare
+        // label was falling through Stage 1 entirely and landing on Premier League via Stage 2's
+        // club-signature rescue instead, since Carabao Cup deliberately has no club signatures of
+        // its own (see above). Scotland's own "League Cup" has no competition entry in this app at
+        // all right now, so this is safe, but still guarded against a "scot(tish)" mention in case
+        // one is ever added.
+        if (
+          comp.id === 'carabao_cup' &&
+          normCand.includes('league cup') &&
+          !normCand.includes('scot')
+        ) {
+          return this.buildResolved(comp);
+        }
+
         // Strict separation: Champions Super League vs UEFA Champions League / CSL
         if (comp.id === 'champions_super_league') {
           if (normCand.includes('champions super league')) {
