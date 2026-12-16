@@ -71,33 +71,37 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  // Four earlier attempts all failed on-device, each confirmed by a screenshot still showing the
-  // same lopsided dead band: (1) real pixel dimensions on the native view, (2) a JS resize-dispatch
-  // inside the WebView, (3) forcing the internal <video> element to an explicit size, (4) remounting
-  // the WebView keyed only on `isFullscreen`. The remount was the right idea but kept the same bug
-  // for a subtler reason: entering fullscreen calls `enterFullscreenMode()` -> `await
-  // ScreenOrientation.lockAsync(...)`, and that promise resolving does NOT guarantee
-  // `useWindowDimensions()` has already caught up to the new landscape size - there's a real gap
-  // between "the OS accepted the rotation lock" and "RN's own dimensions state updated". The
-  // remount fired the instant `isFullscreen` flipped, which could still be DURING that gap, baking
-  // in stale pre-rotation dimensions into the fresh WebView's birth size - and since the key never
-  // changed again afterward, the later correct dimension update only ever became a resize-in-place
-  // on that already-created WebView, i.e. exactly the original bug.
-  //
-  // Fix: don't key the remount on the boolean. Key it on the settled numeric dimensions themselves,
-  // debounced so a rotation's intermediate dimension readings collapse into exactly one remount
-  // once they've actually stopped changing, instead of trusting the first one.
-  const [stableDims, setStableDims] = useState({ width: windowWidth, height: windowHeight });
+  // Confirmed on-device via a diagnostic readout (not a guess): useWindowDimensions() reports
+  // 'window' metrics that stayed 66x24dp SMALLER than Dimensions.get('screen') while fullscreen -
+  // 931x424 vs the true 997x448 physical display - even though our own immersive-mode call had
+  // already hidden the system bars visually. Android's 'window' size can keep reserving space for
+  // system bars in its own bookkeeping even after an app-triggered immersive transition hides them
+  // at the compositor level; 'screen' always reflects the true physical display regardless of that
+  // reservation state, which is what edge-to-edge fullscreen actually needs. Five earlier attempts
+  // (real pixel dims on the native view, JS resize dispatch, video-element pixel nudge, remount-on-
+  // isFullscreen, remount-on-settled-window-dimensions) all fed the WebView this same undersized
+  // 'window' value, which is why they produced the same dead band regardless of the mechanism used
+  // to apply it - the input was wrong, not the delivery.
+  const [stableDims, setStableDims] = useState<{ width: number; height: number }>(() => {
+    const { width, height } = Dimensions.get('screen');
+    return { width, height };
+  });
   useEffect(() => {
-    const t = setTimeout(() => {
-      setStableDims(prev =>
-        prev.width === windowWidth && prev.height === windowHeight
-          ? prev
-          : { width: windowWidth, height: windowHeight }
-      );
-    }, 180);
-    return () => clearTimeout(t);
-  }, [windowWidth, windowHeight]);
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const settle = () => {
+      const { width, height } = Dimensions.get('screen');
+      setStableDims(prev => (prev.width === width && prev.height === height ? prev : { width, height }));
+    };
+    const sub = Dimensions.addEventListener('change', () => {
+      if (t) clearTimeout(t);
+      t = setTimeout(settle, 180);
+    });
+    settle();
+    return () => {
+      if (t) clearTimeout(t);
+      sub.remove();
+    };
+  }, []);
 
   const fullscreenFrame = { width: stableDims.width, height: stableDims.height };
   const fullscreenControlInsets = resolveFullscreenControlInsets(insets);
