@@ -69,69 +69,36 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  // Fullscreen is sized from live window metrics, applied both to the outer frame and (via the
-  // WebView's `key`, below) by forcing a fresh WebView on the fullscreen transition.
+  // Four earlier attempts all failed on-device, each confirmed by a screenshot still showing the
+  // same lopsided dead band: (1) real pixel dimensions on the native view, (2) a JS resize-dispatch
+  // inside the WebView, (3) forcing the internal <video> element to an explicit size, (4) remounting
+  // the WebView keyed only on `isFullscreen`. The remount was the right idea but kept the same bug
+  // for a subtler reason: entering fullscreen calls `enterFullscreenMode()` -> `await
+  // ScreenOrientation.lockAsync(...)`, and that promise resolving does NOT guarantee
+  // `useWindowDimensions()` has already caught up to the new landscape size - there's a real gap
+  // between "the OS accepted the rotation lock" and "RN's own dimensions state updated". The
+  // remount fired the instant `isFullscreen` flipped, which could still be DURING that gap, baking
+  // in stale pre-rotation dimensions into the fresh WebView's birth size - and since the key never
+  // changed again afterward, the later correct dimension update only ever became a resize-in-place
+  // on that already-created WebView, i.e. exactly the original bug.
   //
-  // Three earlier attempts tried to resize the EXISTING WebView in place on rotation (real pixel
-  // dimensions on the native view, then a JS resize-dispatch, then forcing the internal <video>
-  // element to an explicit size) and none of them held up on-device. The actual structural reason:
-  // TV always renders this component with isFullscreen=true from its very first mount, so its
-  // WebView is only ever born once, already at its final size - it never goes through a live
-  // resize at all, which is exactly why TV never had this bug. Mobile mounts small/inline first
-  // and only becomes fullscreen on rotation, which means resizing an ALREADY-CREATED Android
-  // WebView surface - a well-documented class of bug (e.g. Mozilla bug 1656223: a post-rotation
-  // reflow racing the content viewer's own size update) that CSS/JS-level workarounds keep failing
-  // to reliably work around. Making the WebView's `key` include `isFullscreen` (below) makes mobile
-  // behave like TV: a brand new WebView is born already at the correct fullscreen size instead of
-  // trying to coerce the old one. Trade-off: the stream briefly reloads on entering/exiting
-  // fullscreen - a visible but short rebuffer, in exchange for actually being correct.
-  const fullscreenFrame = { width: windowWidth, height: windowHeight };
-  const fullscreenControlInsets = resolveFullscreenControlInsets(insets);
-
-  // Secondary, best-effort insurance only - covers dimension changes that happen WITHOUT a
-  // fullscreen toggle (e.g. a foldable unfolding, a software nav bar showing/hiding) that the
-  // remount above wouldn't catch since `isFullscreen` itself didn't change.
-  const nudgeWebViewLayout = useCallback((w: number, h: number) => {
-    webViewRef.current?.injectJavaScript(`
-      (function() {
-        try {
-          window.dispatchEvent(new Event('resize'));
-          var video = document.getElementById('streamVideo');
-          if (video) {
-            video.style.width = '${w}px';
-            video.style.height = '${h}px';
-            void video.offsetHeight;
-            video.style.width = '100%';
-            video.style.height = '100%';
-          }
-          var frame = document.getElementById('embedFrame');
-          if (frame) {
-            frame.style.width = '${w}px';
-            frame.style.height = '${h}px';
-            void frame.offsetHeight;
-            frame.style.width = '100%';
-            frame.style.height = '100%';
-          }
-          document.body.style.display = 'none';
-          void document.body.offsetHeight;
-          document.body.style.display = 'flex';
-        } catch (e) {}
-      })();
-      true;
-    `);
-  }, []);
-
+  // Fix: don't key the remount on the boolean. Key it on the settled numeric dimensions themselves,
+  // debounced so a rotation's intermediate dimension readings collapse into exactly one remount
+  // once they've actually stopped changing, instead of trusting the first one.
+  const [stableDims, setStableDims] = useState({ width: windowWidth, height: windowHeight });
   useEffect(() => {
-    const run = () => nudgeWebViewLayout(windowWidth, windowHeight);
-    const t1 = setTimeout(run, 120);
-    const t2 = setTimeout(run, 500);
-    const t3 = setTimeout(run, 1200);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-    };
-  }, [isFullscreen, windowWidth, windowHeight, nudgeWebViewLayout]);
+    const t = setTimeout(() => {
+      setStableDims(prev =>
+        prev.width === windowWidth && prev.height === windowHeight
+          ? prev
+          : { width: windowWidth, height: windowHeight }
+      );
+    }, 180);
+    return () => clearTimeout(t);
+  }, [windowWidth, windowHeight]);
+
+  const fullscreenFrame = { width: stableDims.width, height: stableDims.height };
+  const fullscreenControlInsets = resolveFullscreenControlInsets(insets);
 
   // Normalize server list
   const availableServers: StreamMirror[] = useMemo(() => {
@@ -587,7 +554,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         {!isOffline ? (
           <View style={[StyleSheet.absoluteFill, isFullscreen && fullscreenFrame]}>
             <WebView
-              key={`webview-${activeStream?.url || 'none'}-${selectedServerIndex}-${retryKey}-${isFullscreen ? 'fs' : 'inline'}`}
+              key={`webview-${activeStream?.url || 'none'}-${selectedServerIndex}-${retryKey}-${isFullscreen ? `fs-${Math.round(stableDims.width)}x${Math.round(stableDims.height)}` : 'inline'}`}
               ref={webViewRef}
               originWhitelist={['*']}
               source={{ html: playerHtml, baseUrl: 'https://s-u.in/' }}
