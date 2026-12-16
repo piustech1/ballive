@@ -8,6 +8,8 @@ import {
   Platform,
   TouchableWithoutFeedback,
   useWindowDimensions,
+  Dimensions,
+  LayoutChangeEvent,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -99,6 +101,21 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
 
   const fullscreenFrame = { width: stableDims.width, height: stableDims.height };
   const fullscreenControlInsets = resolveFullscreenControlInsets(insets);
+
+  // TEMP DIAGNOSTIC - remove once the fullscreen width bug is confirmed fixed. Five straight
+  // on-device fix attempts (native pixel dims, JS resize dispatch, video-element pixel nudge,
+  // remount-on-isFullscreen, remount-on-settled-dimensions) have all produced the exact same
+  // right-side dead band at roughly the same proportion every time - too consistent to be a
+  // timing race. This surfaces the actual numbers RN is using so the next report shows which
+  // layer is wrong instead of guessing again: the hook's width, the debounced width actually
+  // applied to the containers, Dimensions.get('screen') (can diverge from 'window' on Android),
+  // and what the outer container itself was really measured at via onLayout.
+  const [measuredLayout, setMeasuredLayout] = useState({ width: 0, height: 0 });
+  const onContainerLayout = useCallback((e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setMeasuredLayout(prev => (prev.width === width && prev.height === height ? prev : { width, height }));
+  }, []);
+  const screenDims = Dimensions.get('screen');
 
   // Normalize server list
   const availableServers: StreamMirror[] = useMemo(() => {
@@ -534,6 +551,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
   return (
     <View
       testID="live-stream-player"
+      onLayout={onContainerLayout}
       style={[
         styles.container,
         effectiveRadius > 0 && { borderRadius: effectiveRadius, overflow: 'hidden' },
@@ -542,6 +560,16 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         isFullscreen && fullscreenFrame,
       ]}
     >
+      {isFullscreen && (
+        <View pointerEvents="none" style={styles.debugDimsOverlay}>
+          <Text style={styles.debugDimsText}>
+            {`hook ${Math.round(windowWidth)}x${Math.round(windowHeight)}\n` +
+              `stable ${Math.round(stableDims.width)}x${Math.round(stableDims.height)}\n` +
+              `screen ${Math.round(screenDims.width)}x${Math.round(screenDims.height)}\n` +
+              `laidout ${Math.round(measuredLayout.width)}x${Math.round(measuredLayout.height)}`}
+          </Text>
+        </View>
+      )}
       {/* ── 1. WIDESCREEN 16:9 VIDEO VIEWPORT ── */}
       <View
         style={[
@@ -700,6 +728,22 @@ const styles = StyleSheet.create({
   container: {
     width: '100%',
     backgroundColor: '#000000',
+  },
+  debugDimsOverlay: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    zIndex: 9999,
+    elevation: 9999,
+    backgroundColor: 'rgba(255,0,0,0.75)',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    borderRadius: 4,
+  },
+  debugDimsText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontFamily: Platform.OS === 'android' ? 'monospace' : 'Courier',
   },
   fullscreenContainer: {
     flex: 1,
