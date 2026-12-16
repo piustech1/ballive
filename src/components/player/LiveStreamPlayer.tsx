@@ -120,6 +120,7 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
     setMeasuredLayout(prev => (prev.width === width && prev.height === height ? prev : { width, height }));
   }, []);
   const screenDims = Dimensions.get('screen');
+  const [webDims, setWebDims] = useState({ innerW: 0, innerH: 0, videoW: 0, videoH: 0 });
 
   // Normalize server list
   const availableServers: StreamMirror[] = useMemo(() => {
@@ -331,6 +332,24 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             }
           }
 
+          // TEMP DIAGNOSTIC - remove once the fullscreen width bug is confirmed fixed. The native
+          // Android WebView surface is now confirmed correctly sized (measured via onLayout on the
+          // RN side), but the video can still render narrower than that - this reports what
+          // Chromium's OWN internal viewport and the video element's actual box think their size
+          // is, so we can tell whether the remaining gap is inside the page's own layout engine.
+          function reportDims() {
+            var rect = video.getBoundingClientRect();
+            sendMessage('dims', {
+              innerW: window.innerWidth,
+              innerH: window.innerHeight,
+              videoW: Math.round(rect.width),
+              videoH: Math.round(rect.height),
+            });
+          }
+          window.addEventListener('resize', reportDims);
+          setInterval(reportDims, 1000);
+          reportDims();
+
           function stopPlaybackWithError(type, message) {
             if (watchdogTimer) {
               clearInterval(watchdogTimer);
@@ -526,6 +545,8 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
         setHasError(false);
       } else if (data.type === 'buffering') {
         setIsBuffering(true);
+      } else if (data.type === 'dims') {
+        setWebDims(data.payload);
       } else if (data.type === 'error' || data.type === 'ended') {
         setIsBuffering(false);
         if (selectedServerIndex < availableServers.length - 1) {
@@ -570,7 +591,9 @@ export const LiveStreamPlayer: React.FC<LiveStreamPlayerProps> = ({
             {`hook ${Math.round(windowWidth)}x${Math.round(windowHeight)}\n` +
               `stable ${Math.round(stableDims.width)}x${Math.round(stableDims.height)}\n` +
               `screen ${Math.round(screenDims.width)}x${Math.round(screenDims.height)}\n` +
-              `laidout ${Math.round(measuredLayout.width)}x${Math.round(measuredLayout.height)}`}
+              `laidout ${Math.round(measuredLayout.width)}x${Math.round(measuredLayout.height)}\n` +
+              `webInner ${webDims.innerW}x${webDims.innerH}\n` +
+              `webVideo ${webDims.videoW}x${webDims.videoH}`}
           </Text>
         </View>
       )}
